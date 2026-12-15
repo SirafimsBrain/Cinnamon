@@ -1,0 +1,12 @@
+{
+    "section-output": {
+        "type": "header",
+        "description": "Output"
+    },
+    "save-directory": {
+        "type": "entry",
+        "default": "~/Pictures/Screenshots",
+        "description": "Save directory",
+        "tooltip": "Directory where screenshots are saved. Created automatically if missing."
+    }
+}
