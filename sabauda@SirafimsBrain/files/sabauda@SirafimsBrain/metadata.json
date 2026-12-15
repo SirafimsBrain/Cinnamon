@@ -2,7 +2,7 @@
     "uuid": "sabauda@SirafimsBrain",
     "name": "Sabauda",
     "description": "Screenshot applet: full-screen, window and area capture with save and clipboard support.",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "author": "SirafimsBrain",
     "url": "https://github.com/SirafimsBrain/Cinnamon",
     "max-instances": 1,

@@ -1,10 +1,11 @@
 # Sabauda — technical documentation
 
-> Status: **scaffold only.** Directory structure, metadata and a non-functional
-> `applet.js` stub exist so the spice passes upstream `validate-spice`.
-> No capture functionality is implemented yet. This document records the
-> intended architecture, interfaces and compatibility contract so the
-> implementation does not have to be re-decided later.
+> Status: **base implementation (0.2.0).** The `Cinnamon.Screenshot`
+> backend implements fullscreen, window and area capture; the applet menu
+> triggers them and saves PNG files to the configured directory. Portal/CLI
+> fallbacks, delay, clipboard, notifications and extra settings are still
+> planned. This document records the architecture, interfaces and
+> compatibility contract so later steps do not have to re-decide them.
 
 Project documentation (not shipped to users): this file lives in the spice
 root (`sabauda@SirafimsBrain/__doc.md`), **outside** `files/`, exactly like
@@ -32,7 +33,7 @@ Reference spices consulted for structure/metadata only (no code copied):
 | UUID (directory names everywhere) | `sabauda@SirafimsBrain` |
 | Display name (`metadata.json:name`) | `Sabauda` |
 | Author (`info.json:author`, GitHub user) | `SirafimsBrain` |
-| Version (`metadata.json:version`) | `0.1.0` (bump rules: see repo `AGENTS.md`) |
+| Version (`metadata.json:version`) | `0.2.0` (bump rules: see repo `AGENTS.md`) |
 | License | GPLv3 (repo root `LICENSE`) |
 | Repository | https://github.com/SirafimsBrain/Cinnamon |
 
@@ -91,22 +92,16 @@ sabauda@SirafimsBrain/
         ├── metadata.json
         ├── icon.png                # PLACEHOLDER, square; replace with final artwork
         ├── settings-schema.json
-        ├── lib/                    # PLANNED, not yet created (empty dirs are not shipped)
-        │   ├── capture.js          # PLANNED: backend selection + CaptureBackend interface
-        │   ├── captureCinnamon.js  # PLANNED: compositor-native backend (§5.1, preferred)
-        │   ├── capturePortal.js    # PLANNED: xdg-desktop-portal backend (§5.3)
-        │   ├── captureCli.js       # PLANNED: gnome-screenshot CLI fallback, X11 only (§5.3)
-        │   ├── output.js           # PLANNED: filename pattern, save, clipboard, notification
-        │   └── settings.js         # PLANNED: typed accessors over settings-schema keys
-        └── po/                     # PLANNED (not yet created): translations; generate <UUID>.pot via cinnamon-spices-makepot
+        ├── lib/
+        │   ├── capture.js          # Cinnamon.Screenshot backend + CaptureError
+        │   └── areaSelector.js     # modal area-selection overlay for "area" mode
+        └── po/                     # gettext: <UUID>.pot and *.po (generated via cinnamon-spices-makepot)
 ```
 
-Module loading inside Cinnamon: sibling modules are loaded the standard
-xlet way (verify the exact import form against a 6.6 system applet when
-`lib/` is first populated, e.g. `imports.ui.applet` style with the applet's
-own directory on the search path provided by Cinnamon's xlet loader).
-The exact mechanism must be confirmed empirically — do not invent a Node
-`require()`-style loader.
+Module loading inside Cinnamon: `main()` reads the installed applet path
+from `imports.ui.appletManager.appletMeta[uuid].path`, adds it to
+`imports.searchPath` and loads `imports.lib.capture` and
+`imports.lib.areaSelector`. No `require()` is used.
 
 Entry-point contract (applet.js):
 
@@ -116,8 +111,13 @@ function main(metadata, orientation, panel_height, instance_id) {
 }
 ```
 
-Current `applet.js` is a stub: icon + tooltip + context menu with
-"not implemented yet" placeholders. It proves loadability only.
+Current `applet.js`: icon + tooltip + context menu with "Full screen",
+"Window" and "Select area". Each item closes the menu, waits 200 ms for
+the popdown animation, builds an output path (`<save-directory>/Sabauda_<timestamp>.png`,
+creating the directory if needed) and calls the `Cinnamon.Screenshot`
+backend. Area mode first shows `lib/areaSelector.js`; Escape cancels
+(not an error). Results and errors are written with `global.log()` /
+`global.logError()`.
 
 ## 5. Capture backends (the core design decision)
 
@@ -253,8 +253,11 @@ Planned keys (not yet in schema — add with the feature that uses them):
    When UI strings land: bind the `sabauda@SirafimsBrain` domain the
    xlet-standard way and generate `po/sabauda@SirafimsBrain.pot` with
    upstream `cinnamon-spices-makepot`.
-3. Exact sibling-module (`lib/`) loading form under Cinnamon 6.6's xlet
-   loader must be confirmed on a real system before writing `lib/*.js`.
+3. Sibling modules (`lib/`) are loaded through `imports.searchPath` with
+the installed applet path; this follows the xlet loader contract in
+   Cinnamon 6.6 (`extension.js` sets `appletMeta[uuid].path` before
+   evaluating `applet.js`). Runtime confirmation on a live Cinnamon
+   session is still required.
 4. Whether `Cinnamon.Screenshot` under Muffin-Wayland (6.8) keeps the
    6.6 signature is an upstream unknown; the portal backend (§5.2) is
    the hedge. Re-check `cinnamon/src` changelog when 6.8 is testable.
