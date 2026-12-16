@@ -33,7 +33,7 @@ Reference spices consulted for structure/metadata only (no code copied):
 | UUID (directory names everywhere) | `sabauda@SirafimsBrain` |
 | Display name (`metadata.json:name`) | `Sabauda` |
 | Author (`info.json:author`, GitHub user) | `SirafimsBrain` |
-| Version (`metadata.json:version`) | `0.2.0` (bump rules: see repo `AGENTS.md`) |
+| Version (`metadata.json:version`) | `0.2.0` |
 | License | GPLv3 (repo root `LICENSE`) |
 | Repository | https://github.com/SirafimsBrain/Cinnamon |
 
@@ -288,8 +288,8 @@ JS syntax check without loading Cinnamon (parses only):
 cjs -c files/sabauda@SirafimsBrain/applet.js 2>/dev/null || node --check files/sabauda@SirafimsBrain/applet.js
 ```
 
-Release gate before bumping version / tagging (see `AGENTS.md` for the
-versioning + `sabauda@<version>` tag rules): `validate-spice` clean,
+Release gate before bumping version / tagging (versioning +
+`sabauda@<version>` tag rules): `validate-spice` clean,
 loads on Cinnamon 6.6.9/X11, and — once claiming it — behaves on a
 6.8/Wayland session.
 
