@@ -1,11 +1,14 @@
 # Sabauda — technical documentation
 
-> Status: **base implementation (0.3.0).** The `Cinnamon.Screenshot`
+> Status: **base implementation (0.4.0).** The `Cinnamon.Screenshot`
 > backend implements fullscreen, window and area capture. The applet menu
 > triggers them, saves PNG files to the configured directory, copies the
 > image to the clipboard, shows notifications and supports delay, pointer,
-> frame and flash settings. Portal/CLI fallbacks and filename settings
-> beyond the current GLib pattern are still planned.
+> frame and flash settings. A native annotation editor (rectangle,
+> ellipse, arrow, line, highlight, text) is implemented on top of
+> Cairo/Pango inside the Cinnamon process — no extra package is needed.
+> Portal/CLI fallbacks and filename settings beyond the current GLib
+> pattern are still planned.
 
 Project documentation (not shipped to users): this file lives in the spice
 root (`sabauda@SirafimsBrain/__doc.md`), **outside** `files/`, exactly like
@@ -18,9 +21,8 @@ full screen, active window, selected area, and delayed capture, with the
 result saved to disk and copied to the clipboard. Why a separate applet
 when Cinnamon ships screenshot shortcuts? The panel entry point, configurable
 defaults (output directory, file name pattern, delay, options, notification)
-and a single place to extend (annotation is a possible later feature, not a
-v1 goal) are the product. A capture *engine* is deliberately not reinvented —
-see §5.
+and a single place to extend (the annotation editor, see §11) are the
+product. A capture *engine* is deliberately not reinvented — see §5.
 
 Reference spices consulted for structure/metadata only (no code copied):
 `mint-screenshot@khumnath` (applet) and `cinnamon-screenshot@hilyxx`
@@ -33,7 +35,7 @@ Reference spices consulted for structure/metadata only (no code copied):
 | UUID (directory names everywhere) | `sabauda@SirafimsBrain` |
 | Display name (`metadata.json:name`) | `Sabauda` |
 | Author (`info.json:author`, GitHub user) | `SirafimsBrain` |
-| Version (`metadata.json:version`) | `0.3.0` |
+| Version (`metadata.json:version`) | `0.4.0` |
 | License | GPLv3 (repo root `LICENSE`) |
 | Repository | https://github.com/SirafimsBrain/Cinnamon |
 
@@ -96,15 +98,19 @@ sabauda@SirafimsBrain/
         ├── lib/
         │   ├── capture.js          # Cinnamon.Screenshot backend + CaptureError
         │   ├── clipboard.js        # copy saved PNG to clipboard via St.Clipboard
-        │   └── areaSelector.js     # modal area-selection overlay for "area" mode
-        └── po/                     # gettext: <UUID>.pot and *.po (generated via cinnamon-spices-makepot)
+        │   ├── areaSelector.js     # modal area-selection overlay for "area" mode
+        │   ├── annotationEditor.js # modal Cairo/Pango annotation editor
+        │   └── capabilities.js     # optional-feature detection (never crash on a missing lib)
+        └── po/                     # gettext: <UUID>.pot and *.po (generated via cinnamon-xlet-makepot)
 ```
 
 Module loading inside Cinnamon: `main()` reads the installed applet path
 from `imports.ui.appletManager.appletMeta[uuid].path`, adds it to
-`imports.searchPath` and loads `imports.lib.capture`,
-`imports.lib.clipboard` and `imports.lib.areaSelector`. No `require()` is
-used. Exported module symbols use `var`, as required by Cinnamon's legacy
+`imports.searchPath` and loads the core capture, clipboard and area-selector
+modules. The capability probe is loaded before the annotation module; the
+latter is imported in a guarded `try`/`catch`, so a missing Cairo/Pango
+library cannot prevent the screenshot applet from loading. No `require()`
+is used. Exported module symbols use `var`, as required by Cinnamon's legacy
 module loader.
 
 Entry-point contract (applet.js):
@@ -122,8 +128,10 @@ applies the configured delay, optionally shows the area selector, builds an
 output path (`<save-directory>/<filename-pattern>.png`, creating the
 directory if needed) and calls the `Cinnamon.Screenshot` backend. After a
 successful capture it optionally flashes the captured area, copies the PNG
-to the clipboard through `lib/clipboard.js`, and shows a notification.
-Escape cancels area selection (not an error). Results and errors are written
+to the clipboard through `lib/clipboard.js`, and shows a notification. If
+`annotate-after-capture` is enabled and the native editor is available, the
+editor opens after the PNG is saved; cancelling leaves that original PNG
+untouched. Escape cancels area selection (not an error). Results and errors are written
 with `global.log()` / `global.logError()`.
 
 Icon pipeline: `sabauda@SirafimsBrain/sabauda.png` (2048x2048 RGBA) is
@@ -246,6 +254,8 @@ Implemented keys (bound in `applet.js` via `Settings.AppletSettings`):
 | `include-pointer` | switch | `false` | draw mouse pointer |
 | `include-frame` | switch | `true` | include window border/title bar in window mode |
 | `flash` | switch | `false` | flash the captured area after capture |
+| `annotate-after-capture` | switch | `false` | open the annotation editor right after a capture |
+| `annotation-color` | entry | `#df2b2b` | default annotation colour, hexadecimal RGB |
 
 ## 7. Output and clipboard behaviour
 
@@ -280,6 +290,8 @@ Implemented keys (bound in `applet.js` via `Settings.AppletSettings`):
 6. Multi-monitor "all monitors" stitching and window-shadow trimming
    (the known `gnome-screenshot` corner-transparency artefact on
    server-side decorations) are follow-ups, not v1 scope.
+7. The annotation editor writes PNG only, and supports neither moving an
+   already drawn annotation nor cropping. Both are planned (§11.3).
 
 ## 9. Development workflow
 
@@ -288,7 +300,7 @@ Implemented keys (bound in `applet.js` via `Settings.AppletSettings`):
 ./validate-spice sabauda@SirafimsBrain        # structural validation
 ./test-spice    sabauda@SirafimsBrain          # validate + install as devtest-… locally
 ./test-spice -r                                # remove all devtest- copies
-./cinnamon-spices-makepot sabauda@SirafimsBrain  # refresh po/*.pot
+cinnamon-xlet-makepot sabauda@SirafimsBrain/files/sabauda@SirafimsBrain  # refresh po/*.pot
 ```
 
 Local dev install from the git `dev` checkout uses
@@ -316,6 +328,11 @@ Recorded dev install (2026-12-16, Cinnamon 6.6.9/X11):
   - area backend with fixed rect `(100,100,300,200)`: PNG 300x200 saved.
 - No applet errors in `~/.xsession-errors` after the final reload.
 
+The `validate-spice`/`test-spice` scripts were not present in this checkout
+when the annotation work was verified; local syntax, JSON and gettext
+checks were run instead. The translation extractor `cinnamon-xlet-makepot`
+requires Python `polib`.
+
 JS syntax check without loading Cinnamon (parses only):
 
 ```bash
@@ -327,7 +344,178 @@ Release gate before bumping version / tagging (versioning +
 loads on Cinnamon 6.6.9/X11, and — once claiming it — behaves on a
 6.8/Wayland session.
 
-## 10. References
+## 10. Annotation editor
+
+Implemented in `files/sabauda@SirafimsBrain/lib/annotationEditor.js` as a
+modal, full-screen overlay on top of `Main.uiGroup`, opened with
+`Main.pushModal()` and dismissed with `Main.popModal()`.
+
+Rendering stack (all of it already present in Cinnamon):
+
+| Layer | API | Used for |
+|---|---|---|
+| Widgets | `St.DrawingArea`, `St.Button`, `St.Entry`, `St.BoxLayout` | toolbar, canvas |
+| Drawing | `imports.gi.cairo` (`Cairo.Context`) | shapes |
+| Background | `Gdk.pixbuf_get_from_surface`, `Gdk.cairo_set_source_pixbuf` | the captured PNG |
+| Text | `PangoCairo.create_layout`, `PangoCairo.show_layout` | text annotations |
+
+There is no `St.Dialog` in Cinnamon 6.6, so the editor is a custom
+overlay, exactly like `lib/areaSelector.js`.
+
+### 10.1 Geometry
+
+Annotations are stored as **vector data in the coordinates of the original
+screenshot**, not in screen pixels. The canvas scale is applied by the
+Cairo context, so the same drawing code renders the on-screen preview and
+the full-resolution export. Text layouts are created on a scratch context
+with an identity transformation matrix, so the Pango metrics stay in
+screenshot pixels regardless of the canvas scale.
+
+On a multi-monitor setup the editor stays on **one** monitor — the one the
+pointer is on, otherwise the primary one (`global.display.get_monitor_geometry()`).
+Stretching the canvas over two screens would cut the screenshot in half.
+
+### 10.2 Tools and history
+
+Rectangle, ellipse, arrow, freehand line, highlighter (translucent) and
+text. Six colours, undo/redo (`Ctrl+Z` / `Ctrl+Y`), clear, save and
+cancel. `Escape` cancels without touching the saved file.
+
+The ellipse is built as a polyline instead of `cairo.arc()` under a
+scaled context, because scaling a Cairo context also scales the pen width.
+
+### 10.3 Saving
+
+The result is rendered into an offscreen `Cairo.ImageSurface` at the
+original resolution and written to a temporary file, which is then renamed
+over the original. A failed render therefore never destroys the captured
+screenshot, and cancelling the editor leaves the original file untouched.
+
+## 11. План функционала (Functionality plan)
+
+This section is the working plan: what is already implemented, what is
+still open, and — most importantly — **how every feature depends on
+external libraries**.
+
+### 11.1 Dependency policy
+
+**The applet must never crash because a third-party library is missing.**
+
+If a dependency is absent, the corresponding feature is **blocked**, the
+reason is shown to the user (menu entry greyed out, notification with the
+cause), and the rest of the applet keeps working. The base functionality —
+everything achievable without installing third-party libraries — must
+always work.
+
+The rules in practice:
+
+1. Every optional dependency is probed once at load time in
+   `lib/capabilities.js` (guarded `imports.gi[namespace]` access inside
+   `try`/`catch`).
+2. A probe returns `{ available, reason, package }`. The `reason` is the
+   text shown to the user; the `package` is the `.deb` that would enable
+   the feature.
+3. A blocked feature is disabled in the UI; it never throws at use time.
+4. The probe result is logged once via `global.log()` so bug reports show
+   which optional features were active.
+5. Base functionality never depends on a probe result.
+
+### 11.2 Dependency categories
+
+Each implementation path belongs to one category. A capability may have
+multiple implementation paths (for example, Python Pillow versus
+ImageMagick for GIF output), which are listed separately.
+
+**Category A — native, no installation required.**
+Everything Cinnamon already provides. This is the base functionality and
+must always work.
+
+| Feature | Depends on | Status |
+|---|---|---|
+| Fullscreen / window / area capture | `imports.gi.Cinnamon.Screenshot` | done (§5.1) |
+| Save PNG, filename pattern, directory | `GLib` | done (§6, §7) |
+| Copy to clipboard | `St.Clipboard` | done (§7) |
+| Notifications, flash | `imports.ui.main`, `imports.ui.flashspot` | done |
+| Area selection overlay | `St`, `Clutter` | done |
+| Annotation editor | `Cairo`, `Pango`, `PangoCairo`, `St`, `GdkPixbuf` | done (§10) |
+| Undo/redo, crop-free vector annotations | in-process JS | done (§10) |
+| Desktop notifications of blocked features | `Main.notify` | done |
+
+**Category B — Python, no user installation required.**
+`python3-gi`, `python3-gi-cairo`, `python3-cairo`, `python3-pil` and
+`python3-dbus` are already **direct dependencies of the `cinnamon`
+package** on Mint/LMDE, so they are present on every system that runs
+Cinnamon at all. A Python implementation therefore also needs no
+installation — but it does need a separate process, an IPC channel and a
+GTK event loop, which is why Category A is preferred wherever the same
+result is reachable.
+
+| Feature | Python modules / package | Status |
+|---|---|---|
+| Screenshot → PNG conversion, image post-processing | `python3-pil` (Pillow; direct dependency of `cinnamon` on Mint/LMDE) | open; GIF can be written from Python without an extra install on supported systems |
+| Portal calls over D-Bus | `python3-dbus` (direct dependency of `cinnamon`) | open (better done in GJS via `Gio.DBusProxy`) |
+| Extra X11 capture backend (`Gdk.pixbuf_get_from_window`) | `python3-gi` (direct dependency of `cinnamon`) | open |
+
+**Category C — requires installing a `.deb` on the supported Cinnamon
+system.** These are genuinely optional; the applet must degrade gracefully
+without them.
+
+| Feature | Package | Without the package |
+|---|---|---|
+| Window enumeration / highlighting on hover (from GJS or Python GI) | `gir1.2-wnck-3.0` | feature disabled, explanation shown |
+| CLI capture fallback | `gnome-screenshot` | fallback unavailable |
+| Optional GIF backend when Python is not used | `imagemagick` | GIF export remains unavailable; PNG/JPEG suggested |
+
+Image crop / resize / rotate do **not** require ImageMagick: implement them
+with Cairo/GdkPixbuf natively. Python Pillow is an alternative post-processing
+path, but adds a subprocess and IPC layer. `gir1.2-wnck-3.0` is not a direct
+dependency of the `cinnamon` package, so it must be installed separately;
+it is the only currently identified `.deb` needed for a planned interactive
+feature.
+
+### 11.3 Roadmap
+
+Ordered by value and by how much they depend on other work.
+
+1. **Annotation editor** — done (§10). Rectangle, ellipse, arrow, line,
+   highlight, text, undo/redo, native export.
+2. **Annotation refinement** — move / resize / rotate existing annotations,
+   crop, thickness and font-size controls, per-annotation selection.
+3. **Output formats** — JPEG / WebP through `GdkPixbuf.savev` (no extra
+   package). GIF can be written with the already-present Python Pillow on
+   supported Mint/LMDE systems, but requires a Python integration path;
+   ImageMagick is the optional `.deb` alternative (§11.2).
+4. **Capture options** — timer with a visible countdown, custom delay,
+   multi-monitor "all screens" stitching.
+5. **Wayland fallback** — `org.freedesktop.portal.Screenshot` over
+   `Gio.DBusProxy` in GJS (no `python-dbus` needed) for Cinnamon 6.8.
+6. **Window capture refinements** — window list, window highlighting
+   (needs `gir1.2-wnck-3.0`, blocked gracefully until installed).
+7. **Share / upload** — deliberately last: it introduces a network
+   dependency and a privacy question that this project has not answered.
+
+### 11.4 Verification record for the annotation editor (2026-12-16)
+
+Tested in the live session (Cinnamon 6.6.9, X11, two monitors):
+
+- `lib/capabilities.js` probe reports `annotation-editor: available`,
+  `wnck-typelib: available` (Wnck is present here),
+  `gif-export: disabled` (not implemented; GdkPixbuf cannot write GIF),
+  `gnome-screenshot-binary: available`.
+- Applet loads, menu shows `Full screen | Window | Select area | Annotate
+  the last screenshot`.
+- The editor opens as a modal overlay; the toolbar and the canvas are
+  drawn over the desktop on the monitor under the pointer.
+- All six annotation types render correctly (verified on a generated PNG).
+- Event handling was driven through the real handlers: press → motion →
+  release creates a rectangle, an arrow, an ellipse and a text annotation.
+- Undo/redo sequence `4 → 3 → 2 → 3 → 4` and `clear → 0 → undo → 4`
+  behaves correctly.
+- Save renders at the original resolution, writes the temporary file and
+  renames it over the original; the temporary file is gone afterwards and
+  the original is intact when the editor is cancelled.
+
+## 12. References
 
 - Upstream structure + validation:
   https://github.com/linuxmint/cinnamon-spices-applets (README, `validate-spice`, `test-spice`)

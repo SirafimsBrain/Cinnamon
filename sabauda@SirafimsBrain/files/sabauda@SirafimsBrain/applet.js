@@ -1,6 +1,7 @@
 // Sabauda - screenshot applet for Cinnamon.
 // Base implementation: capture fullscreen/window/area, save to disk,
-// copy to clipboard, desktop notification and delay. See ../../__doc.md.
+// copy to clipboard, desktop notification and delay, plus a native
+// annotation editor. See ../../__doc.md.
 
 const Applet = imports.ui.applet;
 const AppletManager = imports.ui.appletManager;
@@ -20,6 +21,11 @@ let Capture = null;
 let Clipboard = null;
 let AreaSelectorModule = null;
 let AreaSelectorClass = null;
+let AnnotationEditorModule = null;
+let AnnotationEditorClass = null;
+let AnnotationEditorLoadError = "";
+let CapabilitiesModule = null;
+let CapabilitiesClass = null;
 
 class SabaudaApplet extends Applet.IconApplet {
     constructor(metadata, orientation, panel_height, instance_id) {
@@ -39,6 +45,8 @@ class SabaudaApplet extends Applet.IconApplet {
         this._settings.bind("copy-clipboard", "copyClipboard");
         this._settings.bind("notify", "notifyOnSave");
         this._settings.bind("flash", "flashOnCapture");
+        this._settings.bind("annotate-after-capture", "annotateAfterCapture");
+        this._settings.bind("annotation-color", "annotationColor");
 
         this._capturing = false;
         this._delaySourceId = 0;
@@ -49,6 +57,18 @@ class SabaudaApplet extends Applet.IconApplet {
         } else {
             global.logError("Sabauda: Cinnamon.Screenshot backend is not available in this session");
         }
+
+        // Optional features are probed, never assumed. A feature whose
+        // dependency is missing is disabled and the reason is shown to the
+        // user instead of failing later with an error.
+        this._capabilities = new CapabilitiesClass();
+        global.log("Sabauda: optional features:\n" + this._capabilities.summary());
+        this._annotationReason = this._capabilities.reason("annotation-editor");
+        if (AnnotationEditorLoadError) {
+            this._annotationReason = AnnotationEditorLoadError;
+        }
+        this._annotationAvailable = this._capabilities.isAvailable("annotation-editor")
+            && !AnnotationEditorLoadError;
 
         this.menu = new Applet.AppletPopupMenu(this, orientation);
         this._menuManager.addMenu(this.menu);
@@ -66,6 +86,27 @@ class SabaudaApplet extends Applet.IconApplet {
             item.connect("activate", () => this._onCaptureItem(mode));
             this.menu.addMenuItem(item);
         }
+
+        this._annotateItem = new PopupMenu.PopupMenuItem(_("Annotate the last screenshot"));
+        this._annotateItem.connect("activate", () => this._onAnnotateItem());
+        this.menu.addMenuItem(this._annotateItem);
+        this._updateAnnotateItem();
+    }
+
+    _updateAnnotateItem() {
+        if (!this._annotateItem) {
+            return;
+        }
+        if (!this._annotationAvailable) {
+            // The dependency is missing: disable the entry and say why.
+            this._annotateItem.setSensitive(false);
+            this._annotateItem.setLabel(_("Annotation unavailable") + ": " + this._annotationReason);
+            this._annotateItem.label.set_style("font-style: italic;");
+            return;
+        }
+        this._annotateItem.setSensitive(true);
+        this._annotateItem.setLabel(_("Annotate the last screenshot"));
+        this._annotateItem.label.set_style("font-style: normal;");
     }
 
     _onCaptureItem(mode) {
@@ -119,6 +160,81 @@ class SabaudaApplet extends Applet.IconApplet {
         });
     }
 
+    // Annotation of the most recent capture. The capture itself never
+    // depends on this feature: when the editor is unavailable the last
+    // screenshot is simply left untouched.
+    async _onAnnotateItem() {
+        this.menu.close();
+        if (!this._annotationAvailable) {
+            const reason = this._annotationReason || this._capabilities.reason("annotation-editor");
+            global.logError("Sabauda: annotation disabled: " + reason);
+            if (this.notifyOnSave) {
+                Main.notify(_("Annotation is not available"), reason);
+            }
+            return;
+        }
+        if (!this._lastScreenshotPath) {
+            const message = _("There is no screenshot to annotate yet.");
+            global.log("Sabauda: " + message);
+            if (this.notifyOnSave) {
+                Main.notify(_("Nothing to annotate"), message);
+            }
+            return;
+        }
+        await this._annotateFile(this._lastScreenshotPath);
+    }
+
+    async _annotateFile(path) {
+        let editor = null;
+        try {
+            editor = new AnnotationEditorClass({
+                path: path,
+                color: this._parseColor(this.annotationColor),
+            });
+            const result = await editor.open();
+            if (result && result.saved) {
+                global.log("Sabauda: annotated screenshot saved to " + path);
+                if (this.notifyOnSave) {
+                    Main.notify(_("Annotated screenshot saved"), path);
+                }
+                if (this.copyClipboard) {
+                    try {
+                        await Clipboard.copyFile(path);
+                    } catch (clipboardError) {
+                        global.logError("Sabauda: clipboard copy failed: " +
+                            (clipboardError && clipboardError.message ? clipboardError.message : clipboardError));
+                    }
+                }
+            } else {
+                global.log("Sabauda: annotation cancelled, the original screenshot is kept");
+            }
+        } catch (e) {
+            const message = e && e.message ? e.message : String(e);
+            global.logError("Sabauda: annotation failed: " + message);
+            if (this.notifyOnSave) {
+                Main.notify(_("Annotation failed"), message);
+            }
+        } finally {
+            editor = null;
+        }
+    }
+
+    // Parses a hexadecimal RGB value into the RGBA list the editor uses.
+    // An invalid value falls back to the default red.
+    _parseColor(value) {
+        const fallback = [0.87, 0.17, 0.17, 1.0];
+        const text = (value || "").trim().replace(/^#/, "");
+        if (!/^[0-9a-fA-F]{6}$/.test(text)) {
+            return fallback;
+        }
+        return [
+            parseInt(text.slice(0, 2), 16) / 255,
+            parseInt(text.slice(2, 4), 16) / 255,
+            parseInt(text.slice(4, 6), 16) / 255,
+            1.0,
+        ];
+    }
+
     async _capture(mode) {
         if (this._capturing) {
             return;
@@ -158,6 +274,7 @@ class SabaudaApplet extends Applet.IconApplet {
                 includeFrame: this.includeFrame !== false,
             });
             const result = await backend.capture(mode, options);
+            this._lastScreenshotPath = result.path;
             global.log("Sabauda: screenshot saved to " + result.path);
 
             if (this.flashOnCapture && result.area) {
@@ -181,6 +298,16 @@ class SabaudaApplet extends Applet.IconApplet {
 
             if (this.notifyOnSave) {
                 Main.notify(_("Screenshot saved"), result.path);
+            }
+
+            // The annotation editor opens only after the screenshot is
+            // safely on disk, so cancelling it never loses the capture.
+            if (this.annotateAfterCapture === true) {
+                if (this._annotationAvailable) {
+                    await this._annotateFile(result.path);
+                } else if (this.notifyOnSave) {
+                    Main.notify(_("Annotation is not available"), this._annotationReason);
+                }
             }
         } catch (e) {
             if (e && e.cancelled) {
@@ -225,6 +352,24 @@ function main(metadata, orientation, panel_height, instance_id) {
     Clipboard = imports.lib.clipboard;
     AreaSelectorModule = imports.lib.areaSelector;
     AreaSelectorClass = AreaSelectorModule.AreaSelector;
+    CapabilitiesModule = imports.lib.capabilities;
+    CapabilitiesClass = CapabilitiesModule.Capabilities;
+    CapabilitiesModule.setGettext(_);
+
+    // The editor uses optional Cairo/Pango typelibs. Keep its import guarded
+    // so a missing typelib cannot prevent the core screenshot applet loading.
+    try {
+        AnnotationEditorModule = imports.lib.annotationEditor;
+        AnnotationEditorClass = AnnotationEditorModule.AnnotationEditor;
+        AnnotationEditorModule.setGettext(_);
+    } catch (e) {
+        AnnotationEditorModule = null;
+        AnnotationEditorClass = null;
+        AnnotationEditorLoadError = _("The annotation editor could not load its Cairo/Pango dependencies: ")
+            + (e && e.message ? e.message : String(e));
+        global.logError("Sabauda: " + AnnotationEditorLoadError);
+    }
+
     Capture.setGettext(_);
     Clipboard.setGettext(_);
     AreaSelectorModule.setGettext(_);

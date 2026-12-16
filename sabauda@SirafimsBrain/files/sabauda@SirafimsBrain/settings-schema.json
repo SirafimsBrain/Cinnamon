@@ -58,5 +58,21 @@
         "default": false,
         "description": "Flash after capture",
         "tooltip": "Show a short screen flash after the screenshot is taken."
+    },
+    "section-annotation": {
+        "type": "header",
+        "description": "Annotation"
+    },
+    "annotate-after-capture": {
+        "type": "switch",
+        "default": false,
+        "description": "Annotate after capture",
+        "tooltip": "Open the annotation editor right after a screenshot is taken. The screenshot is always saved first, so cancelling the editor keeps the original file."
+    },
+    "annotation-color": {
+        "type": "entry",
+        "default": "#df2b2b",
+        "description": "Annotation color",
+        "tooltip": "Default color of the annotations, as a hexadecimal RGB value."
     }
 }
