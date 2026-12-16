@@ -1,14 +1,14 @@
 # SABAUDA
 # This file is put in the public domain.
-# SirafimsBrain, 2026
+# SirafimsBrain, 2016
 #
 #, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: sabauda@SirafimsBrain 0.2.0\n"
+"Project-Id-Version: sabauda@SirafimsBrain 0.3.0\n"
 "Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/"
 "issues\n"
-"POT-Creation-Date: 2026-12-15 21:20+0200\n"
+"POT-Creation-Date: 2026-12-16 19:22+0200\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -17,74 +17,184 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#. metadata.json->name
-#. applet.js:25
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->metadata.json->name
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:30
 msgid "Sabauda"
 msgstr ""
 
-#. applet.js:50
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:61
 msgid "Full screen"
 msgstr ""
 
-#. applet.js:51
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:62
 msgid "Window"
 msgstr ""
 
-#. applet.js:52
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:63
 msgid "Select area"
 msgstr ""
 
-#. applet.js:80
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:91
 #, javascript-format
 msgid "Could not create the screenshot directory %s."
 msgstr ""
 
-#. lib/areaSelector.js:72
-msgid "Could not start area selection."
-msgstr ""
-
-#. lib/capture.js:41
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:128
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capture.js:41
 msgid "The Cinnamon screenshot service is not available."
 msgstr ""
 
-#. lib/capture.js:47
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:131
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:193
+msgid "Screenshot failed"
+msgstr ""
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:177
+msgid "Screenshot saved, but the clipboard copy failed"
+msgstr ""
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:184
+msgid "Screenshot saved"
+msgstr ""
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/areaSelector.js:72
+msgid "Could not start area selection."
+msgstr ""
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capture.js:47
 msgid "No output file was given for the screenshot."
 msgstr ""
 
-#. lib/capture.js:59
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capture.js:60
 #, javascript-format
 msgid "Failed to save the screenshot to %s."
 msgstr ""
 
-#. lib/capture.js:72
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capture.js:73
 msgid "The selected area is empty."
 msgstr ""
 
-#. lib/capture.js:88
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capture.js:89
 #, javascript-format
 msgid "Unknown capture mode: %s"
 msgstr ""
 
-#. lib/capture.js:91
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capture.js:92
 #, javascript-format
 msgid "Screenshot request failed: %s"
 msgstr ""
 
-#. metadata.json->description
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/clipboard.js:30
+#, javascript-format
+msgid "Could not read the screenshot file %s."
+msgstr ""
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/clipboard.js:40
+#, javascript-format
+msgid "Could not copy the screenshot to the clipboard: %s"
+msgstr ""
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->metadata.json->description
 msgid ""
 "Screenshot applet: full-screen, window and area capture with save and "
 "clipboard support."
 msgstr ""
 
-#. settings-schema.json->section-output->description
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->section-output->description
 msgid "Output"
 msgstr ""
 
-#. settings-schema.json->save-directory->description
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->save-directory->description
 msgid "Save directory"
 msgstr ""
 
-#. settings-schema.json->save-directory->tooltip
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->save-directory->tooltip
 msgid ""
 "Directory where screenshots are saved. Created automatically if missing."
+msgstr ""
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->filename-pattern->description
+msgid "File name pattern"
+msgstr ""
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->filename-pattern->tooltip
+msgid ""
+"GLib date and time format for the file name. The .png extension is added "
+"automatically."
+msgstr ""
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->copy-clipboard->description
+msgid "Copy to clipboard"
+msgstr ""
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->copy-clipboard->tooltip
+msgid "Copy each saved screenshot to the clipboard as an image."
+msgstr ""
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->notify->description
+msgid "Show notifications"
+msgstr ""
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->notify->tooltip
+msgid ""
+"Show a desktop notification after a screenshot is saved or an error occurs."
+msgstr ""
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->section-capture->description
+msgid "Capture"
+msgstr ""
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->delay-seconds->units
+msgid "seconds"
+msgstr ""
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->delay-seconds->description
+msgid "Delay before capture"
+msgstr ""
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->delay-seconds->tooltip
+msgid "Wait this many seconds before taking the screenshot."
+msgstr ""
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->include-pointer->description
+msgid "Include mouse pointer"
+msgstr ""
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->include-pointer->tooltip
+msgid "Draw the mouse pointer in the screenshot."
+msgstr ""
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->include-frame->description
+msgid "Include window frame"
+msgstr ""
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->include-frame->tooltip
+msgid "Include the window border and title bar in window mode."
+msgstr ""
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->flash->description
+msgid "Flash after capture"
+msgstr ""
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->flash->tooltip
+msgid "Show a short screen flash after the screenshot is taken."
 msgstr ""

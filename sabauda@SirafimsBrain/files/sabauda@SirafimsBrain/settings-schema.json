@@ -8,5 +8,55 @@
         "default": "~/Pictures/Screenshots",
         "description": "Save directory",
         "tooltip": "Directory where screenshots are saved. Created automatically if missing."
+    },
+    "filename-pattern": {
+        "type": "entry",
+        "default": "Sabauda_%Y-%m-%d_%H-%M-%S",
+        "description": "File name pattern",
+        "tooltip": "GLib date and time format for the file name. The .png extension is added automatically."
+    },
+    "copy-clipboard": {
+        "type": "switch",
+        "default": true,
+        "description": "Copy to clipboard",
+        "tooltip": "Copy each saved screenshot to the clipboard as an image."
+    },
+    "notify": {
+        "type": "switch",
+        "default": true,
+        "description": "Show notifications",
+        "tooltip": "Show a desktop notification after a screenshot is saved or an error occurs."
+    },
+    "section-capture": {
+        "type": "header",
+        "description": "Capture"
+    },
+    "delay-seconds": {
+        "type": "spinbutton",
+        "default": 0,
+        "min": 0,
+        "max": 60,
+        "step": 1,
+        "units": "seconds",
+        "description": "Delay before capture",
+        "tooltip": "Wait this many seconds before taking the screenshot."
+    },
+    "include-pointer": {
+        "type": "switch",
+        "default": false,
+        "description": "Include mouse pointer",
+        "tooltip": "Draw the mouse pointer in the screenshot."
+    },
+    "include-frame": {
+        "type": "switch",
+        "default": true,
+        "description": "Include window frame",
+        "tooltip": "Include the window border and title bar in window mode."
+    },
+    "flash": {
+        "type": "switch",
+        "default": false,
+        "description": "Flash after capture",
+        "tooltip": "Show a short screen flash after the screenshot is taken."
     }
 }

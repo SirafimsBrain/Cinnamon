@@ -15,7 +15,7 @@ function setGettext(translate) {
     _ = translate;
 }
 
-class AreaSelector {
+var AreaSelector = class AreaSelector {
     constructor() {
         this._startX = -1;
         this._startY = -1;

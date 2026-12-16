@@ -1,6 +1,6 @@
 // Sabauda - screenshot applet for Cinnamon.
-// Base implementation: Cinnamon.Screenshot backend for fullscreen, window
-// and area capture. See ../../__doc.md for the architecture and plan.
+// Base implementation: capture fullscreen/window/area, save to disk,
+// copy to clipboard, desktop notification and delay. See ../../__doc.md.
 
 const Applet = imports.ui.applet;
 const AppletManager = imports.ui.appletManager;
@@ -8,6 +8,8 @@ const PopupMenu = imports.ui.popupMenu;
 const Settings = imports.ui.settings;
 const Gettext = imports.gettext;
 const GLib = imports.gi.GLib;
+const Main = imports.ui.main;
+const Flashspot = imports.ui.flashspot;
 
 let _ = function(str) {
     return str;
@@ -15,23 +17,32 @@ let _ = function(str) {
 
 // Loaded in main() after the applet directory is added to imports.searchPath.
 let Capture = null;
+let Clipboard = null;
+let AreaSelectorModule = null;
 let AreaSelectorClass = null;
 
 class SabaudaApplet extends Applet.IconApplet {
     constructor(metadata, orientation, panel_height, instance_id) {
         super(orientation, panel_height, instance_id);
 
-        this.set_applet_icon_name("camera-photo");
+        const appletPath = AppletManager.appletMeta[metadata.uuid].path;
+        this.set_applet_icon_path(GLib.build_filenamev([appletPath, "icon.png"]));
         this.set_applet_tooltip(_("Sabauda"));
         this.setAllowedLayout(Applet.AllowedLayout.BOTH);
 
         this._settings = new Settings.AppletSettings(this, metadata.uuid, instance_id);
-        this._capturing = false;
+        this._settings.bind("save-directory", "saveDirectory");
+        this._settings.bind("filename-pattern", "filenamePattern");
+        this._settings.bind("delay-seconds", "delaySeconds");
+        this._settings.bind("include-pointer", "includePointer");
+        this._settings.bind("include-frame", "includeFrame");
+        this._settings.bind("copy-clipboard", "copyClipboard");
+        this._settings.bind("notify", "notifyOnSave");
+        this._settings.bind("flash", "flashOnCapture");
 
-        this._backend = new Capture.CinnamonScreenshotBackend({
-            includeCursor: false,
-            includeFrame: true,
-        });
+        this._capturing = false;
+        this._delaySourceId = 0;
+
         this._backendAvailable = Capture.CinnamonScreenshotBackend.detect();
         if (this._backendAvailable) {
             global.log("Sabauda: using Cinnamon.Screenshot capture backend");
@@ -39,9 +50,8 @@ class SabaudaApplet extends Applet.IconApplet {
             global.logError("Sabauda: Cinnamon.Screenshot backend is not available in this session");
         }
 
-        this._menuManager = new PopupMenu.PopupMenuManager(this);
-        this._menu = new PopupMenu.AppletMenu(this, orientation);
-        this._menuManager.addMenu(this._menu);
+        this.menu = new Applet.AppletPopupMenu(this, orientation);
+        this._menuManager.addMenu(this.menu);
         this._buildMenu();
     }
 
@@ -54,13 +64,13 @@ class SabaudaApplet extends Applet.IconApplet {
         for (const [label, mode] of items) {
             const item = new PopupMenu.PopupMenuItem(label);
             item.connect("activate", () => this._onCaptureItem(mode));
-            this._menu.addMenuItem(item);
+            this.menu.addMenuItem(item);
         }
     }
 
     _onCaptureItem(mode) {
         // Let the menu close first so it does not show up in the screenshot.
-        this._menu.close();
+        this.menu.close();
         GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
             this._capture(mode);
             return GLib.SOURCE_REMOVE;
@@ -68,7 +78,7 @@ class SabaudaApplet extends Applet.IconApplet {
     }
 
     _buildOutputPath() {
-        const configured = (this._settings.getValue("save-directory") || "").trim();
+        const configured = (this.saveDirectory || "").trim();
         let dir = configured || "~/Pictures/Screenshots";
         if (dir === "~") {
             dir = GLib.get_home_dir();
@@ -80,15 +90,33 @@ class SabaudaApplet extends Applet.IconApplet {
             throw new Capture.CaptureError(_("Could not create the screenshot directory %s.").format(dir));
         }
 
-        const stamp = GLib.DateTime.new_now_local().format("%Y-%m-%d_%H-%M-%S");
-        const base = "Sabauda_" + stamp;
-        let path = GLib.build_filenamev([dir, base + ".png"]);
+        const pattern = (this.filenamePattern || "").trim() || "Sabauda_%Y-%m-%d_%H-%M-%S";
+        let base = GLib.DateTime.new_now_local().format(pattern);
+        base = base.replace(/\//g, "_").replace(/^\.+/, "");
+        if (!base || base === ".png") {
+            base = "Sabauda";
+        }
+        if (!base.toLowerCase().endsWith(".png")) {
+            base += ".png";
+        }
+        let path = GLib.build_filenamev([dir, base]);
+        let stem = base.slice(0, -4);
         let counter = 1;
         while (GLib.file_test(path, GLib.FileTest.EXISTS)) {
-            path = GLib.build_filenamev([dir, base + "_" + counter + ".png"]);
+            path = GLib.build_filenamev([dir, stem + "_" + counter + ".png"]);
             counter++;
         }
         return path;
+    }
+
+    _waitForDelay(seconds) {
+        return new Promise((resolve) => {
+            this._delaySourceId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, seconds, () => {
+                this._delaySourceId = 0;
+                resolve();
+                return GLib.SOURCE_REMOVE;
+            });
+        });
     }
 
     async _capture(mode) {
@@ -96,12 +124,22 @@ class SabaudaApplet extends Applet.IconApplet {
             return;
         }
         if (!this._backendAvailable) {
-            global.logError("Sabauda: cannot capture, Cinnamon.Screenshot backend is unavailable");
+            const message = _("The Cinnamon screenshot service is not available.");
+            global.logError("Sabauda: cannot capture, " + message);
+            if (this.notifyOnSave) {
+                Main.notify(_("Screenshot failed"), message);
+            }
             return;
         }
 
         this._capturing = true;
         try {
+            const delay = Math.max(0, parseInt(this.delaySeconds, 10) || 0);
+            if (delay > 0) {
+                global.log("Sabauda: waiting " + delay + " s before capture");
+                await this._waitForDelay(delay);
+            }
+
             const options = { filename: this._buildOutputPath() };
 
             if (mode === "area") {
@@ -115,13 +153,44 @@ class SabaudaApplet extends Applet.IconApplet {
                 options.rect = rect;
             }
 
-            const result = await this._backend.capture(mode, options);
+            const backend = new Capture.CinnamonScreenshotBackend({
+                includeCursor: this.includePointer === true,
+                includeFrame: this.includeFrame !== false,
+            });
+            const result = await backend.capture(mode, options);
             global.log("Sabauda: screenshot saved to " + result.path);
+
+            if (this.flashOnCapture && result.area) {
+                const flashspot = new Flashspot.Flashspot(result.area);
+                flashspot.fire();
+            }
+
+            if (this.copyClipboard) {
+                try {
+                    await Clipboard.copyFile(result.path);
+                    global.log("Sabauda: screenshot copied to clipboard");
+                } catch (clipboardError) {
+                    global.logError("Sabauda: clipboard copy failed: " +
+                        (clipboardError && clipboardError.message ? clipboardError.message : clipboardError));
+                    if (this.notifyOnSave) {
+                        Main.notify(_("Screenshot saved, but the clipboard copy failed"),
+                            clipboardError && clipboardError.message ? clipboardError.message : "");
+                    }
+                }
+            }
+
+            if (this.notifyOnSave) {
+                Main.notify(_("Screenshot saved"), result.path);
+            }
         } catch (e) {
             if (e && e.cancelled) {
                 global.log("Sabauda: capture cancelled");
             } else {
-                global.logError("Sabauda: capture failed: " + (e && e.message ? e.message : e));
+                const message = e && e.message ? e.message : String(e);
+                global.logError("Sabauda: capture failed: " + message);
+                if (this.notifyOnSave) {
+                    Main.notify(_("Screenshot failed"), message);
+                }
             }
         } finally {
             this._capturing = false;
@@ -129,12 +198,15 @@ class SabaudaApplet extends Applet.IconApplet {
     }
 
     on_applet_clicked() {
-        this._menu.toggle();
+        this.menu.toggle();
     }
 
-    on_applet_removed() {
-        this._menuManager.removeMenu(this._menu);
-        this._menu.destroy();
+    on_applet_removed_from_panel() {
+        if (this._delaySourceId) {
+            GLib.source_remove(this._delaySourceId);
+            this._delaySourceId = 0;
+        }
+        this._settings.finalize();
     }
 }
 
@@ -150,9 +222,12 @@ function main(metadata, orientation, panel_height, instance_id) {
         imports.searchPath.unshift(appletPath);
     }
     Capture = imports.lib.capture;
-    AreaSelectorClass = imports.lib.areaSelector.AreaSelector;
+    Clipboard = imports.lib.clipboard;
+    AreaSelectorModule = imports.lib.areaSelector;
+    AreaSelectorClass = AreaSelectorModule.AreaSelector;
     Capture.setGettext(_);
-    AreaSelectorClass.setGettext(_);
+    Clipboard.setGettext(_);
+    AreaSelectorModule.setGettext(_);
 
     return new SabaudaApplet(metadata, orientation, panel_height, instance_id);
 }

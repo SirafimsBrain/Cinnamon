@@ -1,11 +1,11 @@
 # Sabauda — technical documentation
 
-> Status: **base implementation (0.2.0).** The `Cinnamon.Screenshot`
-> backend implements fullscreen, window and area capture; the applet menu
-> triggers them and saves PNG files to the configured directory. Portal/CLI
-> fallbacks, delay, clipboard, notifications and extra settings are still
-> planned. This document records the architecture, interfaces and
-> compatibility contract so later steps do not have to re-decide them.
+> Status: **base implementation (0.3.0).** The `Cinnamon.Screenshot`
+> backend implements fullscreen, window and area capture. The applet menu
+> triggers them, saves PNG files to the configured directory, copies the
+> image to the clipboard, shows notifications and supports delay, pointer,
+> frame and flash settings. Portal/CLI fallbacks and filename settings
+> beyond the current GLib pattern are still planned.
 
 Project documentation (not shipped to users): this file lives in the spice
 root (`sabauda@SirafimsBrain/__doc.md`), **outside** `files/`, exactly like
@@ -15,9 +15,9 @@ root (`sabauda@SirafimsBrain/__doc.md`), **outside** `files/`, exactly like
 
 Sabauda is a Cinnamon **panel applet** for taking desktop screenshots:
 full screen, active window, selected area, and delayed capture, with the
-result saved to disk and/or copied to the clipboard. Why a separate applet
+result saved to disk and copied to the clipboard. Why a separate applet
 when Cinnamon ships screenshot shortcuts? The panel entry point, configurable
-defaults (output directory, file name pattern, delay, formats, notification)
+defaults (output directory, file name pattern, delay, options, notification)
 and a single place to extend (annotation is a possible later feature, not a
 v1 goal) are the product. A capture *engine* is deliberately not reinvented —
 see §5.
@@ -33,7 +33,7 @@ Reference spices consulted for structure/metadata only (no code copied):
 | UUID (directory names everywhere) | `sabauda@SirafimsBrain` |
 | Display name (`metadata.json:name`) | `Sabauda` |
 | Author (`info.json:author`, GitHub user) | `SirafimsBrain` |
-| Version (`metadata.json:version`) | `0.2.0` (bump rules: see repo `AGENTS.md`) |
+| Version (`metadata.json:version`) | `0.3.0` (bump rules: see repo `AGENTS.md`) |
 | License | GPLv3 (repo root `LICENSE`) |
 | Repository | https://github.com/SirafimsBrain/Cinnamon |
 
@@ -41,7 +41,7 @@ Reference spices consulted for structure/metadata only (no code copied):
 
 ### 3.1 Baseline (development and primary test target)
 
-Verified on the development machine (2026-12-15):
+Verified on the development machine (2026-12-16):
 
 | Component | Observed |
 |---|---|
@@ -49,11 +49,11 @@ Verified on the development machine (2026-12-15):
 | Desktop | Cinnamon **6.6.9**, session `x11` / `cinnamon` |
 | Window manager | Muffin `6.6.3+gigi` (`gir1.2-meta-muffin`) |
 | JS runtime | `cjs 128.0` (SpiderMonkey 128; there is no standalone `gjs` binary) |
-| `gnome-screenshot` | `41.0+mint2+gigi` |
+| `gnome-screenshot` | `41.0+mint2+gigi` (fallback for future use only) |
 | `xdg-desktop-portal` | `1.20.3+ds-1` with `xapp` 1.1.3 and `gtk` 1.15.3 backends; `org.freedesktop.portal.Screenshot` reports `version 2` |
 | `grim` | 1.4.0 (present, but wlroots-only — see §5.4) |
 | `flameshot` | present on this machine, **not** a hard dependency |
-| Python3 + Pillow | build-time only (image generation/validation), not a runtime dependency of the applet |
+| Python3 + Pillow | build-time only (icon generation/validation), not a runtime dependency of the applet |
 
 JavaScript syntax must stay within what Cinnamon 6.6's `cjs` supports
 (ES2020-class features are safe; no top-level `await`, no Node APIs).
@@ -66,42 +66,46 @@ JavaScript syntax must stay within what Cinnamon 6.6's `cjs` supports
   experimental"; X11 remains fully supported.
 - Consequences for Sabauda:
   - `metadata.json` declares `"cinnamon-version": ["6.6", "6.8"]`.
-  - No X11-only API or external X11 tool may be used without a
-    session-independent preferred path and a detected fallback (§5).
+  - No X11-only API or external X11 tool is used without a
+    session-independent path and a detected fallback (§5).
   - Upstream reports around the 6.7/6.8 cycle describe a first-party
     `cinnamon-screenshot` utility replacing `gnome-screenshot`, exposed
     over the XDG portal on Wayland. **Treat this as unverified until
     checked against a real 6.8 system** — the backend abstraction (§5.2)
     exists precisely so this can be adopted by adding one backend, not by
     rewriting the applet.
-- Cinnamon 6.8 testing is a release gate (§9), not an assumption: do not
+- Cinnamon 6.8 testing is a release gate, not an assumption: do not
   claim Wayland support in `README.md` until tested on a 6.8 Wayland
   session.
 
-## 4. Intended architecture
+## 4. Architecture
 
 ```text
 sabauda@SirafimsBrain/
 ├── README.md                       # user-facing (English)
 ├── __doc.md                        # this file (project-internal)
 ├── info.json                       # {"author": "SirafimsBrain"}
-├── screenshot.png                  # PLACEHOLDER — replace with a real screenshot before publishing
+├── screenshot.png                  # placeholder — replace with a real screenshot before publishing
+├── sabauda.png                     # original 2048x2048 icon source (not shipped)
 └── files/
     └── sabauda@SirafimsBrain/
         ├── applet.js               # entry point + panel UI (only this runs at load)
         ├── metadata.json
-        ├── icon.png                # PLACEHOLDER, square; replace with final artwork
+        ├── icon.png                # 256x256 RGBA square applet icon (generated from sabauda.png)
         ├── settings-schema.json
         ├── lib/
         │   ├── capture.js          # Cinnamon.Screenshot backend + CaptureError
+        │   ├── clipboard.js        # copy saved PNG to clipboard via St.Clipboard
         │   └── areaSelector.js     # modal area-selection overlay for "area" mode
         └── po/                     # gettext: <UUID>.pot and *.po (generated via cinnamon-spices-makepot)
 ```
 
 Module loading inside Cinnamon: `main()` reads the installed applet path
 from `imports.ui.appletManager.appletMeta[uuid].path`, adds it to
-`imports.searchPath` and loads `imports.lib.capture` and
-`imports.lib.areaSelector`. No `require()` is used.
+`imports.searchPath` and loads `imports.lib.capture`,
+`imports.lib.clipboard` and `imports.lib.areaSelector`. No `require()` is
+used. Exported module symbols use `var`, as required by Cinnamon's legacy
+module loader.
 
 Entry-point contract (applet.js):
 
@@ -111,13 +115,23 @@ function main(metadata, orientation, panel_height, instance_id) {
 }
 ```
 
-Current `applet.js`: icon + tooltip + context menu with "Full screen",
-"Window" and "Select area". Each item closes the menu, waits 200 ms for
-the popdown animation, builds an output path (`<save-directory>/Sabauda_<timestamp>.png`,
-creating the directory if needed) and calls the `Cinnamon.Screenshot`
-backend. Area mode first shows `lib/areaSelector.js`; Escape cancels
-(not an error). Results and errors are written with `global.log()` /
-`global.logError()`.
+Current `applet.js`: applet icon from `icon.png` + tooltip + context menu
+(`new Applet.AppletPopupMenu`) with "Full screen", "Window" and "Select
+area". Each item closes the menu, waits 200 ms for the popdown animation,
+applies the configured delay, optionally shows the area selector, builds an
+output path (`<save-directory>/<filename-pattern>.png`, creating the
+directory if needed) and calls the `Cinnamon.Screenshot` backend. After a
+successful capture it optionally flashes the captured area, copies the PNG
+to the clipboard through `lib/clipboard.js`, and shows a notification.
+Escape cancels area selection (not an error). Results and errors are written
+with `global.log()` / `global.logError()`.
+
+Icon pipeline: `sabauda@SirafimsBrain/sabauda.png` (2048x2048 RGBA) is
+cropped to its non-transparent bounds, centered on a square transparent
+canvas with 4% padding, resized to 256x256 with Lanczos filtering and saved
+as `files/sabauda@SirafimsBrain/icon.png`. `applet.js` loads it with
+`set_applet_icon_path`. The source file stays in the spice root and is not
+shipped; `files/` contains only the UUID directory.
 
 ## 5. Capture backends (the core design decision)
 
@@ -126,7 +140,7 @@ stay in one place:
 
 ```text
 CaptureBackend.detect()        -> bool   (usable in this session?)
-CaptureBackend.capture(mode)   -> Promise<{ path: string }>  (or throws CaptureError)
+CaptureBackend.capture(mode)   -> Promise<{ path, width, height, area }>  (or throws CaptureError)
 mode ∈ "fullscreen" | "window" | "area"
 ```
 
@@ -155,13 +169,16 @@ build must keep working for its own `org.gnome.Shell.Screenshot`
 compatibility (that service is also what makes the GNOME portal backend
 work on Cinnamon at all — see linuxmint/cinnamon-desktop#202).
 
-Notes / to verify during implementation:
+Notes:
 
-- Coordinate scaling: `screenshot.js` multiplies by `global.ui_scale`;
-  area selection on HiDPI/multi-monitor must apply the same scaling.
-- `include_cursor` / `include_frame` / `flash` parameters exist; the
-  applet's settings map onto them (delay is handled applet-side, before
-  calling the backend).
+- Coordinate scaling: `screenshot.js` multiplies by `global.ui_scale` for
+  external callers; the applet calls `Cinnamon.Screenshot.screenshot_area`
+  with Clutter stage coordinates directly and expects the same units.
+  HiDPI/multi-monitor area scaling still needs a manual test on such a
+  display.
+- `include_cursor` / `include_frame` parameters are wired to settings.
+  Flash is implemented applet-side with `imports.ui.flashspot.Flashspot`
+  using the area returned by the screenshot callback.
 
 ### 5.2 Wayland (6.8) strategy
 
@@ -207,9 +224,9 @@ not part of a stock Mint install.
   portal `Screenshot` interface version → `gnome-screenshot` binary on
   an X11 session.
 - Cache the probe result per applet instance; re-probe only on
-  `on_applet_removed` / re-add (sessions do not change at runtime).
-- Log the chosen backend once at startup via `Util.lbr` /
-  `global.log()` so bug reports show the active path.
+  reload/re-add (sessions do not change at runtime).
+- Log the chosen backend once at startup via `global.log()` so bug
+  reports show the active path.
 
 ## 6. Settings
 
@@ -217,51 +234,50 @@ Settings are defined **only** in `settings-schema.json` (Cinnamon xlet
 settings UI). No GSettings schemas, no hand-editing of
 `~/.config/cinnamon/spices/sabauda@SirafimsBrain/*.json`.
 
-Current schema (scaffold): `save-directory` (string, default
-`~/Pictures/Screenshots` — confirm `GLib.get_user_special_dir` behaviour
-on LMDE during implementation).
+Implemented keys (bound in `applet.js` via `Settings.AppletSettings`):
 
-Planned keys (not yet in schema — add with the feature that uses them):
+| Key | Type | Default | Purpose |
+|---|---|---|---|
+| `save-directory` | entry | `~/Pictures/Screenshots` | output directory, created on demand |
+| `filename-pattern` | entry | `Sabauda_%Y-%m-%d_%H-%M-%S` | GLib `DateTime` format; `.png` added if missing |
+| `copy-clipboard` | switch | `true` | copy saved PNG to clipboard via `St.Clipboard` |
+| `notify` | switch | `true` | desktop notification on save or error |
+| `delay-seconds` | spinbutton | `0` | 0–60 s wait before capture |
+| `include-pointer` | switch | `false` | draw mouse pointer |
+| `include-frame` | switch | `true` | include window border/title bar in window mode |
+| `flash` | switch | `false` | flash the captured area after capture |
 
-| Key | Type | Purpose |
-|---|---|---|
-| `capture-mode` | combobox | default mode: fullscreen / window / area |
-| `delay-seconds` | spinbutton | 0–60 s countdown before capture |
-| `include-pointer` | switch | draw mouse pointer into the shot |
-| `include-frame` | switch | window border/frame in window mode |
-| `flash` | switch | screen flash feedback after capture |
-| `notify` | switch | desktop notification on save |
-| `filename-pattern` | entry | e.g. `Sabauda-%Y%m%d-%H%M%S.png` (GLib `DateTime` formatting) |
+## 7. Output and clipboard behaviour
 
-## 7. Output behaviour (planned)
-
-- Default directory `~/Pictures/Screenshots`, created on demand.
-- PNG default (lossless); format options only via settings, using
-  backend-native output where possible.
-- Clipboard copy after save behind a setting (mechanism to confirm:
-  `St.Clipboard` vs spawning a clipboard tool — verify on 6.6 first).
-- Errors (no backend, unwritable directory, cancelled area selection)
-  surface as a notification + log line; a cancelled interactive area
-  selection is **not** an error.
+- Default directory `~/Pictures/Screenshots`, created on demand with
+  `GLib.mkdir_with_parents(dir, 0o755)`.
+- PNG output only for now; the file name is generated from
+  `filename-pattern` with local date/time, `/` replaced by `_`, and a
+  numeric suffix added if the file already exists.
+- Clipboard copy reads the saved PNG asynchronously
+  (`Gio.File.load_contents_async`) and calls
+  `St.Clipboard.get_default().set_content(St.ClipboardType.CLIPBOARD,
+  "image/png", GLib.Bytes.new(contents))`. No external clipboard tool is
+  needed; works through Cinnamon's own clipboard on X11 and Wayland.
+- Errors (no backend, unwritable directory, failed clipboard copy) surface
+  as a notification (when enabled) plus a log line; a cancelled interactive
+  area selection is **not** an error.
 
 ## 8. Known limitations / open questions
 
-1. `icon.png` and `screenshot.png` are generated placeholders (PIL-drawn).
-   Replace both with real artwork / a real screenshot before any spices
-   submission; `validate-spice` only checks existence + squareness.
-2. `po/` does not exist yet; strings in the stub are not yet wrapped for gettext.
-   When UI strings land: bind the `sabauda@SirafimsBrain` domain the
-   xlet-standard way and generate `po/sabauda@SirafimsBrain.pot` with
-   upstream `cinnamon-spices-makepot`.
-3. Sibling modules (`lib/`) are loaded through `imports.searchPath` with
-the installed applet path; this follows the xlet loader contract in
-   Cinnamon 6.6 (`extension.js` sets `appletMeta[uuid].path` before
-   evaluating `applet.js`). Runtime confirmation on a live Cinnamon
-   session is still required.
-4. Whether `Cinnamon.Screenshot` under Muffin-Wayland (6.8) keeps the
+1. `screenshot.png` in the spice root is still a generated placeholder.
+   Replace it with a real screenshot before any spices submission.
+2. Portal and `gnome-screenshot` fallback backends are not implemented yet;
+   only `Cinnamon.Screenshot` exists.
+3. Interactive area selection overlay (`lib/areaSelector.js`) was syntax
+   checked and the backend area capture was tested with a fixed rectangle,
+   but the drag/Escape interaction still needs a manual test in Cinnamon.
+4. HiDPI and multi-monitor area scaling with `global.ui_scale` still needs
+   a manual test on such a display setup.
+5. Whether `Cinnamon.Screenshot` under Muffin-Wayland (6.8) keeps the
    6.6 signature is an upstream unknown; the portal backend (§5.2) is
    the hedge. Re-check `cinnamon/src` changelog when 6.8 is testable.
-5. Multi-monitor "all monitors" stitching and window-shadow trimming
+6. Multi-monitor "all monitors" stitching and window-shadow trimming
    (the known `gnome-screenshot` corner-transparency artefact on
    server-side decorations) are follow-ups, not v1 scope.
 
@@ -272,20 +288,38 @@ the installed applet path; this follows the xlet loader contract in
 ./validate-spice sabauda@SirafimsBrain        # structural validation
 ./test-spice    sabauda@SirafimsBrain          # validate + install as devtest-… locally
 ./test-spice -r                                # remove all devtest- copies
-./cinnamon-spices-makepot sabauda@SirafimsBrain  # refresh po/*.pot (once strings exist)
+./cinnamon-spices-makepot sabauda@SirafimsBrain  # refresh po/*.pot
 ```
 
-Manual install equivalent (what `test-spice` does):
-copy `files/sabauda@SirafimsBrain/` to
-`~/.local/share/cinnamon/applets/sabauda@SirafimsBrain/`, then restart
-Cinnamon (X11: Alt+F2 → `r`; Wayland: log out/in) and add the applet
-from System Settings → Applets. Debug output: `~/.cinnamon/glass.log`
-and `~/.xsession-errors`.
+Local dev install from the git `dev` checkout uses
+`scripts/install-dev.sh`: it symlinks `files/sabauda@SirafimsBrain/` to
+`~/.local/share/cinnamon/applets/sabauda@SirafimsBrain/`, adds
+`panel1:right:12:sabauda@SirafimsBrain:15` to `org.cinnamon
+enabled-applets` if missing, and calls `org.Cinnamon.ReloadXlet`. After a
+change to files in `lib/`, restart Cinnamon with
+`org.Cinnamon.RestartCinnamon true` because Cinnamon caches loaded
+imports (ReloadXlet alone kept the old module).
+
+Recorded dev install (2026-12-16, Cinnamon 6.6.9/X11):
+
+- Symlink installed at `~/.local/share/cinnamon/applets/sabauda@SirafimsBrain`
+  pointing to the repo `files/` directory.
+- Applet enabled on `panel1` right side, instance id `15`.
+- Cinnamon restarted through `org.Cinnamon.RestartCinnamon true`; log line
+  `Sabauda: using Cinnamon.Screenshot capture backend` and
+  `Loaded applet sabauda@SirafimsBrain` appeared in `~/.xsession-errors`.
+- Capture tests through the loaded applet:
+  - fullscreen: PNG saved to `~/Pictures/Screenshots/`, 4480x1440,
+    clipboard `TARGETS` showed `image/png`, `xclip -t image/png -o` returned
+    a valid PNG;
+  - window: PNG saved, 2560x1440, clipboard updated with a valid PNG;
+  - area backend with fixed rect `(100,100,300,200)`: PNG 300x200 saved.
+- No applet errors in `~/.xsession-errors` after the final reload.
 
 JS syntax check without loading Cinnamon (parses only):
 
 ```bash
-cjs -c files/sabauda@SirafimsBrain/applet.js 2>/dev/null || node --check files/sabauda@SirafimsBrain/applet.js
+node --check files/sabauda@SirafimsBrain/applet.js
 ```
 
 Release gate before bumping version / tagging (see `AGENTS.md` for the
@@ -304,6 +338,7 @@ loads on Cinnamon 6.6.9/X11, and — once claiming it — behaves on a
 - Portal-uses-`org.gnome.Shell.Screenshot` on Cinnamon:
   https://github.com/linuxmint/cinnamon-desktop/issues/202
 - Local (6.6.9) ground truth: `/usr/share/cinnamon/js/ui/screenshot.js`,
-  `/usr/share/cinnamon/js/ui/cinnamonDBus.js`
+  `/usr/share/cinnamon/js/ui/cinnamonDBus.js`,
+  `/usr/share/cinnamon/js/ui/settings.js`, `/usr/share/cinnamon/St-1.0.gir`
 - Reference layouts only (no code copied): `mint-screenshot@khumnath`,
   `cinnamon-screenshot@hilyxx`

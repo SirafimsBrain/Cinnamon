@@ -14,7 +14,7 @@ function setGettext(translate) {
     _ = translate;
 }
 
-class CaptureError extends Error {
+var CaptureError = class CaptureError extends Error {
     constructor(message, cancelled = false) {
         super(message);
         this.name = "CaptureError";
@@ -22,7 +22,7 @@ class CaptureError extends Error {
     }
 }
 
-class CinnamonScreenshotBackend {
+var CinnamonScreenshotBackend = class CinnamonScreenshotBackend {
     constructor(options = {}) {
         this._includeCursor = options.includeCursor === true;
         this._includeFrame = options.includeFrame !== false;
@@ -54,6 +54,7 @@ class CinnamonScreenshotBackend {
                         path: filename,
                         width: area ? area.width : 0,
                         height: area ? area.height : 0,
+                        area: area,
                     });
                 } else {
                     reject(new CaptureError(_("Failed to save the screenshot to %s.").format(filename)));
