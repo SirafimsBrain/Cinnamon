@@ -30,8 +30,7 @@ the start (session-independent backends, feature detection).
 
 Technical details, interfaces and open questions for each spice live in
 its `__doc.md` next to the code; user-facing descriptions in its
-`README.md`. Project rules (structure, versioning, tagging) are in
-`AGENTS.md`.
+`README.md`.
 
 ## License
 
