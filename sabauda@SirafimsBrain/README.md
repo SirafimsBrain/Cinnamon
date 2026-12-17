@@ -4,35 +4,42 @@ Screenshot applet for the Cinnamon desktop (Linux Mint / LMDE):
 quick full-screen, window and area captures from the panel, saved to
 disk and copied to the clipboard.
 
-> **Status: under development (0.6.0).** Basic capture works on
-> Cinnamon 6.6 / X11: full screen, window and area modes, save to disk,
-> clipboard copy, notifications, delay and capture settings. The native
-> annotation editor now has a floating, movable icon toolbar, a color
-> palette with recent colors, and selectable, draggable and editable
+> **Status: under development (0.7.0).** Basic capture works on
+> Cinnamon 6.6 / X11: full screen, window and area modes, optional save to
+> disk, clipboard copy, notifications, delay and capture settings. The
+> native annotation editor has a floating, movable icon toolbar with a
+> thickness control, a color palette with recent colors, blur tools
+> (rectangle, ellipse, brush) and selectable, resizable and editable
 > annotation objects; it opens automatically after a capture by default.
-> UI strings are localized into
-> Russian, German and Traditional Chinese, with English as the source and
-> fallback language. See `__doc.md` in this directory for the technical
-> details and known limitations.
+> UI strings are localized into Russian, German and Traditional Chinese,
+> with English as the source and fallback language. See `__doc.md` in this
+> directory for the technical details and known limitations.
 
 ## Features
 
 - Full screen, active window and selected area capture from the panel menu
-- Screenshots saved as PNG to a configurable directory and file name pattern
-  (the default follows the user's localized Pictures folder)
+- Screenshots optionally saved as PNG to a configurable directory and file
+  name pattern (the default follows the user's localized Pictures folder);
+  saving is off by default, clipboard copy is on by default
 - Screenshot copied to the clipboard as an image
 - Optional desktop notifications, delay, mouse pointer, window frame and flash
-- Built-in annotation editor: rectangle, ellipse, arrow, straight line,
-  freehand line, highlighter and text, with undo and redo
-- Floating annotation toolbar with icon buttons, the last four chosen
-  colours, a colour palette button (grayscale, 16 classic web colours,
-  lighter and darker half-tone rows, HTML/RGB custom color; remembered
-  between sessions) and a drag handle; it opens with the editor after each
-  capture (enabled by default) and can be moved anywhere on the monitor
-  with the mouse
+- Built-in annotation editor: pointer, rectangle, ellipse, arrow, straight
+  line, freehand line, highlighter, text and blur tools (rectangle, ellipse,
+  brush), with undo and redo
+- Floating annotation toolbar with icon buttons, a thickness input (1-64 px)
+  with large plus/minus buttons, the last four chosen colours, a colour
+  palette button (grayscale, 16 classic web colours, lighter and darker
+  half-tone rows, HTML/RGB custom color; remembered between sessions) and
+  a drag handle; it opens with the editor after each capture (enabled by
+  default) and can be moved anywhere on the monitor with the mouse
+- Annotation editing: arrow and line endpoints can be dragged, rectangles,
+  ellipses and blur areas resize with handles, the mouse wheel changes the
+  thickness of the selected object, and the pointer tool only selects
+  objects on the canvas
 - Annotation object list: type icon and base parameter (color or text
   start) for each object; objects can be selected, dragged, deleted and
   recolored, and text objects can be edited
+- Tabbed settings window: Basic settings, Annotations, Tools and About
 
 - Localized interface: English (default fallback), Russian, German and
   Traditional Chinese, following the user's Cinnamon locale

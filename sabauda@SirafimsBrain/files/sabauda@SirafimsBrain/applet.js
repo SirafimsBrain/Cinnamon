@@ -42,17 +42,19 @@ class SabaudaApplet extends Applet.IconApplet {
         this._settings.bind("delay-seconds", "delaySeconds");
         this._settings.bind("include-pointer", "includePointer");
         this._settings.bind("include-frame", "includeFrame");
+        this._settings.bind("save-to-file", "saveToFile");
         this._settings.bind("copy-clipboard", "copyClipboard");
         this._settings.bind("notify", "notifyOnSave");
         this._settings.bind("flash", "flashOnCapture");
         this._settings.bind("annotate-after-capture", "annotateAfterCapture");
         this._settings.bind("annotation-color", "annotationColor");
         this._settings.bind("recent-colors", "recentColors");
-        this._settings.bind("custom-color", "customColor");
 
         this._capturing = false;
         this._delaySourceId = 0;
         this._editor = null;
+        this._temporaryScreenshotPath = null;
+        this._lastScreenshotPath = null;
 
         this._backendAvailable = Capture.CinnamonScreenshotBackend.detect();
         if (this._backendAvailable) {
@@ -204,7 +206,11 @@ class SabaudaApplet extends Applet.IconApplet {
         await this._annotateFile(this._lastScreenshotPath);
     }
 
-    async _annotateFile(path) {
+    // Opens the annotation editor on path. With persist=true the annotated
+    // image replaces the file and the user is told that it was saved. With
+    // persist=false the editor works on a temporary file: the result is only
+    // copied to the clipboard and never written to the save directory.
+    async _annotateFile(path, persist = true) {
         let editor = null;
         try {
             const recent = (this.recentColors || "").split(",")
@@ -214,22 +220,30 @@ class SabaudaApplet extends Applet.IconApplet {
                 path: path,
                 color: this._parseColor(this.annotationColor),
                 recentColors: recent,
-                customColor: this.customColor,
-                onColorsChanged: (recentColors, customColor) => {
+                onColorsChanged: (recentColors) => {
                     this.recentColors = recentColors.join(",");
-                    this.customColor = customColor;
                 },
             });
             this._editor = editor;
             const result = await editor.open();
             if (result && result.saved) {
-                global.log("Sabauda: annotated screenshot saved to " + path);
-                if (this.notifyOnSave) {
-                    Main.notify(_("Annotated screenshot saved"), path);
+                if (persist) {
+                    global.log("Sabauda: annotated screenshot saved to " + path);
+                    if (this.notifyOnSave) {
+                        Main.notify(_("Annotated screenshot saved"), path);
+                    }
+                } else {
+                    global.log("Sabauda: annotated screenshot is not saved to disk (save to file is disabled)");
+                    if (this.notifyOnSave && !this.copyClipboard) {
+                        Main.notify(_("Screenshot taken"), _("Save to file is disabled, so the image was not kept."));
+                    }
                 }
                 if (this.copyClipboard) {
                     try {
                         await Clipboard.copyFile(path);
+                        if (!persist && this.notifyOnSave) {
+                            Main.notify(_("Annotated screenshot copied to clipboard"));
+                        }
                     } catch (clipboardError) {
                         global.logError("Sabauda: clipboard copy failed: " +
                             (clipboardError && clipboardError.message ? clipboardError.message : clipboardError));
@@ -252,18 +266,34 @@ class SabaudaApplet extends Applet.IconApplet {
         }
     }
 
-    // Parses a hexadecimal RGB value into the RGBA list the editor uses.
-    // An invalid value falls back to the default red.
+    // Parses a color value into the RGBA list the editor uses. The settings
+    // color chooser writes rgb()/rgba() strings, older values are hexadecimal
+    // RGB. An invalid value falls back to the default red.
     _parseColor(value) {
         const fallback = [0.87, 0.17, 0.17, 1.0];
-        const text = (value || "").trim().replace(/^#/, "");
-        if (!/^[0-9a-fA-F]{6}$/.test(text)) {
+        const raw = String(value || "").trim();
+        const rgbMatch = raw.match(/^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*([0-9.]+))?\s*\)$/i);
+        if (rgbMatch) {
+            const channel = (text) => Math.max(0, Math.min(255, parseInt(text, 10))) / 255;
+            let alpha = rgbMatch[4] !== undefined ? parseFloat(rgbMatch[4]) : 1.0;
+            if (!isFinite(alpha)) {
+                alpha = 1.0;
+            }
+            return [channel(rgbMatch[1]), channel(rgbMatch[2]), channel(rgbMatch[3]),
+                Math.max(0, Math.min(1, alpha))];
+        }
+        const text = raw.replace(/^#/, "");
+        let hex = text;
+        if (/^[0-9a-fA-F]{3}$/.test(text)) {
+            hex = text[0] + text[0] + text[1] + text[1] + text[2] + text[2];
+        }
+        if (!/^[0-9a-fA-F]{6}$/.test(hex)) {
             return fallback;
         }
         return [
-            parseInt(text.slice(0, 2), 16) / 255,
-            parseInt(text.slice(2, 4), 16) / 255,
-            parseInt(text.slice(4, 6), 16) / 255,
+            parseInt(hex.slice(0, 2), 16) / 255,
+            parseInt(hex.slice(2, 4), 16) / 255,
+            parseInt(hex.slice(4, 6), 16) / 255,
             1.0,
         ];
     }
@@ -289,7 +319,22 @@ class SabaudaApplet extends Applet.IconApplet {
                 await this._waitForDelay(delay);
             }
 
-            const options = { filename: this._buildOutputPath() };
+            // When saving is disabled the capture goes to a temporary file
+            // and is removed after the clipboard copy and the annotation
+            // editor have finished, so nothing lands in the save directory.
+            let targetPath = null;
+            if (this.saveToFile === true) {
+                targetPath = this._buildOutputPath();
+            }
+            let temporaryPath = null;
+            let captureFilename = targetPath;
+            if (!captureFilename) {
+                temporaryPath = GLib.build_filenamev([GLib.get_tmp_dir(),
+                    "sabauda-capture-" + GLib.DateTime.new_now_local().to_unix()
+                    + "-" + Math.floor(Math.random() * 1000000) + ".png"]);
+                captureFilename = temporaryPath;
+            }
+            const options = { filename: captureFilename };
 
             if (mode === "area") {
                 const selector = new AreaSelectorClass();
@@ -307,8 +352,13 @@ class SabaudaApplet extends Applet.IconApplet {
                 includeFrame: this.includeFrame !== false,
             });
             const result = await backend.capture(mode, options);
-            this._lastScreenshotPath = result.path;
-            global.log("Sabauda: screenshot saved to " + result.path);
+            this._temporaryScreenshotPath = temporaryPath;
+            if (targetPath) {
+                this._lastScreenshotPath = result.path;
+                global.log("Sabauda: screenshot saved to " + result.path);
+            } else {
+                global.log("Sabauda: screenshot captured to temporary file " + result.path);
+            }
 
             if (this.flashOnCapture && result.area) {
                 const flashspot = new Flashspot.Flashspot(result.area);
@@ -319,6 +369,9 @@ class SabaudaApplet extends Applet.IconApplet {
                 try {
                     await Clipboard.copyFile(result.path);
                     global.log("Sabauda: screenshot copied to clipboard");
+                    if (!targetPath && this.notifyOnSave) {
+                        Main.notify(_("Screenshot copied to clipboard"));
+                    }
                 } catch (clipboardError) {
                     global.logError("Sabauda: clipboard copy failed: " +
                         (clipboardError && clipboardError.message ? clipboardError.message : clipboardError));
@@ -330,14 +383,18 @@ class SabaudaApplet extends Applet.IconApplet {
             }
 
             if (this.notifyOnSave) {
-                Main.notify(_("Screenshot saved"), result.path);
+                if (targetPath) {
+                    Main.notify(_("Screenshot saved"), result.path);
+                } else if (!this.copyClipboard) {
+                    Main.notify(_("Screenshot taken"), _("Save to file is disabled, so the image was not kept."));
+                }
             }
 
             // The annotation editor opens only after the screenshot is
             // safely on disk, so cancelling it never loses the capture.
             if (this.annotateAfterCapture === true) {
                 if (this._annotationAvailable) {
-                    await this._annotateFile(result.path);
+                    await this._annotateFile(result.path, targetPath !== null);
                 } else if (this.notifyOnSave) {
                     Main.notify(_("Annotation is not available"), this._annotationReason);
                 }
@@ -354,6 +411,14 @@ class SabaudaApplet extends Applet.IconApplet {
             }
         } finally {
             this._capturing = false;
+            if (this._temporaryScreenshotPath) {
+                try {
+                    GLib.unlink(this._temporaryScreenshotPath);
+                } catch (e) {
+                    global.logError("Sabauda: could not remove the temporary screenshot: " + e.message);
+                }
+                this._temporaryScreenshotPath = null;
+            }
         }
     }
 

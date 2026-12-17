@@ -4,7 +4,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: sabauda@SirafimsBrain 0.6.0\n"
+"Project-Id-Version: sabauda@SirafimsBrain 0.7.0\n"
 "Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
 "POT-Creation-Date: 2026-12-17 19:11+0200\n"
 "PO-Revision-Date: 2026-12-17 19:00+0200\n"
@@ -375,34 +375,14 @@ msgid "Show a short screen flash after the screenshot is taken."
 msgstr "截圖後顯示短暫的螢幕閃光。"
 
 #. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->section-annotation->description
-msgid "Annotation"
-msgstr "標註"
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
 #. schema.json->annotate-after-capture->description
 msgid "Annotate after capture"
 msgstr "截圖後標註"
 
 #. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->annotate-after-capture->tooltip
-msgid ""
-"Open the annotation editor right after a screenshot is taken. The screenshot"
-" is always saved first, so cancelling the editor keeps the original file."
-msgstr "截圖後立即開啟標註編輯器。截圖一律會先儲存，因此取消編輯器時仍會保留原始檔案。"
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
 #. schema.json->annotation-color->description
 msgid "Annotation color"
 msgstr "標註顏色"
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->annotation-color->tooltip
-msgid "Default color of the annotations, as a hexadecimal RGB value."
-msgstr "標註的預設顏色，以十六進位 RGB 值表示。"
-
-msgid "Select object"
-msgstr "選取物件"
 
 msgid "Colors"
 msgstr "色彩"
@@ -433,10 +413,82 @@ msgid ""
 "hexadecimal values. Managed by the annotation editor."
 msgstr "標註調色盤中最近選取的四種色彩，以逗號分隔的十六進位值表示。由標註編輯器管理。"
 
-msgid "Custom annotation color"
-msgstr "自訂標註色彩"
-
 msgid ""
 "Last custom color entered in the annotation palette, as a hexadecimal value."
 "Managed by the annotation editor."
 msgstr "標註調色盤中最後輸入的自訂色彩，以十六進位值表示。由標註編輯器管理。"
+
+msgid "Pointer"
+msgstr "指標"
+
+msgid "Thickness"
+msgstr "粗細"
+
+msgid "Increase thickness"
+msgstr "增加粗細"
+
+msgid "Decrease thickness"
+msgstr "減少粗細"
+
+msgid "Blur rectangle"
+msgstr "矩形模糊"
+
+msgid "Blur ellipse"
+msgstr "橢圓模糊"
+
+msgid "Blur brush"
+msgstr "模糊筆刷"
+
+msgid "Screenshot taken"
+msgstr "已擷取畫面"
+
+msgid "Save to file is disabled, so the image was not kept."
+msgstr "已停用儲存至檔案，因此影像未保留。"
+
+msgid "Screenshot copied to clipboard"
+msgstr "畫面已複製到剪貼簿"
+
+msgid "Annotated screenshot copied to clipboard"
+msgstr "已註解的畫面已複製到剪貼簿"
+
+msgid "Basic settings"
+msgstr "基本設定"
+
+msgid "Annotations"
+msgstr "註解"
+
+msgid "Tools"
+msgstr "工具"
+
+msgid "About"
+msgstr "關於"
+
+msgid "Save to file"
+msgstr "儲存至檔案"
+
+msgid "Save screenshots as files in the save directory without asking. When"
+"disabled, the screenshot is not saved to the directory; it is only copied"
+"to the clipboard when clipboard copy is enabled, and the annotation editor"
+"works on a temporary file."
+msgstr "不詢問就將螢幕擷取儲存為儲存資料夾中的檔案。停用時，擷取不會儲存到資料夾；只在啟用複製時複製到剪貼簿，而註解編輯器會使用暫存檔案。"
+
+msgid "Open the annotation editor right after a screenshot is taken. When save to"
+"file is enabled, the screenshot is saved first, so cancelling the editor"
+"keeps the original file."
+msgstr "擷取後立即開啟註解編輯器。啟用儲存至檔案時，擷取會先儲存，因此取消編輯器會保留原始檔案。"
+
+msgid "Default color of the annotations. Click the swatch to choose a color."
+msgstr "註解的預設顏色。按一下色塊即可選擇顏色。"
+
+msgid "Tool settings will be added in a future version."
+msgstr "工具設定將在未來的版本中加入。"
+
+msgid "Sabauda is a screenshot applet for the Cinnamon desktop. It captures the"
+"full screen, a window or a selected area, copies the result to the"
+"clipboard, optionally saves it to a file and opens a built-in annotation"
+"editor with drawing, blur and text tools."
+msgstr "Sabauda 是 Cinnamon"
+"桌面的螢幕擷取程式。它可擷取整個畫面、視窗或選取區域，將結果複製到剪貼簿，可選擇儲存為檔案，並開啟內建註解編輯器，提供繪圖、模糊與文字工具。"
+
+msgid "Version 0.7.0"
+msgstr "版本 0.7.0"

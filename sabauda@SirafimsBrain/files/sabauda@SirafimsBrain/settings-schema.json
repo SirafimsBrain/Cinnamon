@@ -1,7 +1,52 @@
 {
-    "section-output": {
-        "type": "header",
-        "description": "Output"
+    "layout1": {
+        "type": "layout",
+        "pages": ["page-basic", "page-annotations", "page-tools", "page-about"],
+        "page-basic": {
+            "type": "page",
+            "title": "Basic settings",
+            "sections": ["section-output", "section-capture"]
+        },
+        "page-annotations": {
+            "type": "page",
+            "title": "Annotations",
+            "sections": ["section-annotation"]
+        },
+        "page-tools": {
+            "type": "page",
+            "title": "Tools",
+            "sections": ["section-tools"]
+        },
+        "page-about": {
+            "type": "page",
+            "title": "About",
+            "sections": ["section-about"]
+        },
+        "section-output": {
+            "type": "section",
+            "title": "Output",
+            "keys": ["save-directory", "filename-pattern", "save-to-file", "copy-clipboard", "notify"]
+        },
+        "section-capture": {
+            "type": "section",
+            "title": "Capture",
+            "keys": ["delay-seconds", "include-pointer", "include-frame", "flash"]
+        },
+        "section-annotation": {
+            "type": "section",
+            "title": "Annotations",
+            "keys": ["annotate-after-capture", "annotation-color", "recent-colors"]
+        },
+        "section-tools": {
+            "type": "section",
+            "title": "Tools",
+            "keys": ["tools-placeholder"]
+        },
+        "section-about": {
+            "type": "section",
+            "title": "About",
+            "keys": ["about-description", "about-version"]
+        }
     },
     "save-directory": {
         "type": "entry",
@@ -15,21 +60,23 @@
         "description": "File name pattern",
         "tooltip": "GLib date and time format for the file name. The .png extension is added automatically."
     },
+    "save-to-file": {
+        "type": "switch",
+        "default": false,
+        "description": "Save to file",
+        "tooltip": "Save screenshots as files in the save directory without asking. When disabled, the screenshot is not saved to the directory; it is only copied to the clipboard when clipboard copy is enabled, and the annotation editor works on a temporary file."
+    },
     "copy-clipboard": {
         "type": "switch",
         "default": true,
         "description": "Copy to clipboard",
-        "tooltip": "Copy each saved screenshot to the clipboard as an image."
+        "tooltip": "Copy each screenshot to the clipboard as an image."
     },
     "notify": {
         "type": "switch",
         "default": true,
         "description": "Show notifications",
         "tooltip": "Show a desktop notification after a screenshot is saved or an error occurs."
-    },
-    "section-capture": {
-        "type": "header",
-        "description": "Capture"
     },
     "delay-seconds": {
         "type": "spinbutton",
@@ -59,21 +106,17 @@
         "description": "Flash after capture",
         "tooltip": "Show a short screen flash after the screenshot is taken."
     },
-    "section-annotation": {
-        "type": "header",
-        "description": "Annotation"
-    },
     "annotate-after-capture": {
         "type": "switch",
         "default": true,
         "description": "Annotate after capture",
-        "tooltip": "Open the annotation editor right after a screenshot is taken. The screenshot is always saved first, so cancelling the editor keeps the original file."
+        "tooltip": "Open the annotation editor right after a screenshot is taken. When save to file is enabled, the screenshot is saved first, so cancelling the editor keeps the original file."
     },
     "annotation-color": {
-        "type": "entry",
+        "type": "colorchooser",
         "default": "#df2b2b",
         "description": "Annotation color",
-        "tooltip": "Default color of the annotations, as a hexadecimal RGB value."
+        "tooltip": "Default color of the annotations. Click the swatch to choose a color."
     },
     "recent-colors": {
         "type": "entry",
@@ -81,10 +124,16 @@
         "description": "Recent annotation colors",
         "tooltip": "Last four colors chosen in the annotation palette, as comma separated hexadecimal values. Managed by the annotation editor."
     },
-    "custom-color": {
-        "type": "entry",
-        "default": "#df2b2b",
-        "description": "Custom annotation color",
-        "tooltip": "Last custom color entered in the annotation palette, as a hexadecimal value. Managed by the annotation editor."
+    "tools-placeholder": {
+        "type": "label",
+        "description": "Tool settings will be added in a future version."
+    },
+    "about-description": {
+        "type": "label",
+        "description": "Sabauda is a screenshot applet for the Cinnamon desktop. It captures the full screen, a window or a selected area, copies the result to the clipboard, optionally saves it to a file and opens a built-in annotation editor with drawing, blur and text tools."
+    },
+    "about-version": {
+        "type": "label",
+        "description": "Version 0.7.0"
     }
 }

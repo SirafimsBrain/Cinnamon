@@ -4,7 +4,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: sabauda@SirafimsBrain 0.6.0\n"
+"Project-Id-Version: sabauda@SirafimsBrain 0.7.0\n"
 "Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
 "POT-Creation-Date: 2026-12-17 19:11+0200\n"
 "PO-Revision-Date: 2026-12-17 19:00+0200\n"
@@ -402,37 +402,14 @@ msgstr ""
 "Nach dem Erstellen des Screenshots einen kurzen Bildschirmblitz anzeigen."
 
 #. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->section-annotation->description
-msgid "Annotation"
-msgstr "Annotation"
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
 #. schema.json->annotate-after-capture->description
 msgid "Annotate after capture"
 msgstr "Nach der Aufnahme annotieren"
 
 #. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->annotate-after-capture->tooltip
-msgid ""
-"Open the annotation editor right after a screenshot is taken. The screenshot"
-" is always saved first, so cancelling the editor keeps the original file."
-msgstr ""
-"Den Annotationseditor direkt nach der Aufnahme öffnen. Der Screenshot wird "
-"immer zuerst gespeichert, daher bleibt die Originaldatei beim Abbrechen des "
-"Editors erhalten."
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
 #. schema.json->annotation-color->description
 msgid "Annotation color"
 msgstr "Annotationsfarbe"
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->annotation-color->tooltip
-msgid "Default color of the annotations, as a hexadecimal RGB value."
-msgstr "Standardfarbe der Annotationen als hexadezimaler RGB-Wert."
-
-msgid "Select object"
-msgstr "Objekt auswählen"
 
 msgid "Colors"
 msgstr "Farben"
@@ -465,12 +442,93 @@ msgstr ""
 "Die letzten vier in der Annotationspalette gewählten Farben als hexadezimale"
 "Werte, durch Kommas getrennt. Wird vom Annotationseditor verwaltet."
 
-msgid "Custom annotation color"
-msgstr "Eigene Annotationsfarbe"
-
 msgid ""
 "Last custom color entered in the annotation palette, as a hexadecimal value."
 "Managed by the annotation editor."
 msgstr ""
 "Die letzte in der Annotationspalette eingegebene eigene Farbe als"
 "hexadezimaler Wert. Wird vom Annotationseditor verwaltet."
+
+msgid "Pointer"
+msgstr "Zeiger"
+
+msgid "Thickness"
+msgstr "Stärke"
+
+msgid "Increase thickness"
+msgstr "Stärke erhöhen"
+
+msgid "Decrease thickness"
+msgstr "Stärke verringern"
+
+msgid "Blur rectangle"
+msgstr "Rechteck weichzeichnen"
+
+msgid "Blur ellipse"
+msgstr "Ellipse weichzeichnen"
+
+msgid "Blur brush"
+msgstr "Unschärfepinsel"
+
+msgid "Screenshot taken"
+msgstr "Screenshot aufgenommen"
+
+msgid "Save to file is disabled, so the image was not kept."
+msgstr "In Datei speichern ist deaktiviert, daher wurde das Bild nicht behalten."
+
+msgid "Screenshot copied to clipboard"
+msgstr "Screenshot in die Zwischenablage kopiert"
+
+msgid "Annotated screenshot copied to clipboard"
+msgstr "Anmerkungs-Screenshot in die Zwischenablage kopiert"
+
+msgid "Basic settings"
+msgstr "Grundeinstellungen"
+
+msgid "Annotations"
+msgstr "Anmerkungen"
+
+msgid "Tools"
+msgstr "Werkzeuge"
+
+msgid "About"
+msgstr "Über"
+
+msgid "Save to file"
+msgstr "In Datei speichern"
+
+msgid "Save screenshots as files in the save directory without asking. When"
+"disabled, the screenshot is not saved to the directory; it is only copied"
+"to the clipboard when clipboard copy is enabled, and the annotation editor"
+"works on a temporary file."
+msgstr "Screenshots ohne Rückfrage als Datei im Speicherordner speichern. Wenn"
+"deaktiviert, wird der Screenshot nicht im Ordner gespeichert; er wird nur"
+"in die Zwischenablage kopiert, wenn Kopieren aktiviert ist, und der"
+"Anmerkungseditor arbeitet mit einer temporären Datei."
+
+msgid "Open the annotation editor right after a screenshot is taken. When save to"
+"file is enabled, the screenshot is saved first, so cancelling the editor"
+"keeps the original file."
+msgstr "Den Anmerkungseditor direkt nach einem Screenshot öffnen. Wenn In Datei"
+"speichern aktiviert ist, wird der Screenshot zuerst gespeichert, sodass"
+"Abbrechen die Originaldatei behält."
+
+msgid "Default color of the annotations. Click the swatch to choose a color."
+msgstr "Standardfarbe der Anmerkungen. Klicken Sie auf das Farbfeld, um eine Farbe"
+"zu wählen."
+
+msgid "Tool settings will be added in a future version."
+msgstr "Werkzeugeinstellungen werden in einer späteren Version hinzugefügt."
+
+msgid "Sabauda is a screenshot applet for the Cinnamon desktop. It captures the"
+"full screen, a window or a selected area, copies the result to the"
+"clipboard, optionally saves it to a file and opens a built-in annotation"
+"editor with drawing, blur and text tools."
+msgstr "Sabauda ist ein Screenshot-Applet für die Cinnamon-Arbeitsumgebung. Es"
+"erfasst den gesamten Bildschirm, ein Fenster oder einen ausgewählten"
+"Bereich, kopiert das Ergebnis in die Zwischenablage, speichert es optional"
+"in eine Datei und öffnet einen integrierten Anmerkungseditor mit Zeichen-,"
+"Unschärfe- und Textwerkzeugen."
+
+msgid "Version 0.7.0"
+msgstr "Version 0.7.0"

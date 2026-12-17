@@ -1,20 +1,21 @@
 # Sabauda — technical documentation
 
-> Status: **base implementation (0.6.0).** The `Cinnamon.Screenshot`
+> Status: **base implementation (0.7.0).** The `Cinnamon.Screenshot`
 > backend implements fullscreen, window and area capture. The applet menu
-> triggers them, saves PNG files to the configured directory, copies the
-> image to the clipboard, shows notifications and supports delay, pointer,
-> frame and flash settings. A native annotation editor (rectangle,
-> ellipse, arrow, straight line, freehand line, highlight, text) is
-> implemented on top of Cairo/Pango inside the Cinnamon process — no extra
-> package is needed. It has a floating, movable toolbar with icon buttons,
-> a color palette (last four colors, grayscale, classic web colors, lighter
-> and darker tones, HTML/RGB custom color), and selectable, draggable,
-> editable annotation objects with an object list. It opens after a capture
-> by default. UI strings are localized into
-> Russian, German and Traditional Chinese, with English as the default
-> fallback. Portal/CLI fallbacks and filename settings beyond the current
-> GLib pattern are still planned.
+> triggers them, optionally saves PNG files to the configured directory,
+> copies the image to the clipboard, shows notifications and supports delay,
+> pointer, frame and flash settings. A native annotation editor (pointer,
+> rectangle, ellipse, arrow, straight line, freehand line, highlight, text,
+> blur rectangle, blur ellipse, blur brush) is implemented on top of
+> Cairo/Pango inside the Cinnamon process — no extra package is needed. It
+> has a floating, movable toolbar with icon buttons, a thickness control
+> (1-64 px), a color palette (last four colors, grayscale, classic web
+> colors, lighter and darker tones, HTML/RGB custom color), resizable
+> objects with drag handles and an object list. It opens after a capture by
+> default. The settings window has tabs: Basic settings, Annotations, Tools
+> and About. UI strings are localized into Russian, German and Traditional
+> Chinese, with English as the default fallback. Portal/CLI fallbacks and
+> filename settings beyond the current GLib pattern are still planned.
 
 Project documentation (not shipped to users): this file lives in the spice
 root (`sabauda@SirafimsBrain/__doc.md`), **outside** `files/`, exactly like
@@ -41,7 +42,7 @@ Reference spices consulted for structure/metadata only (no code copied):
 | UUID (directory names everywhere) | `sabauda@SirafimsBrain` |
 | Display name (`metadata.json:name`) | `Sabauda` |
 | Author (`info.json:author`, GitHub user) | `SirafimsBrain` |
-| Version (`metadata.json:version`) | `0.6.0` (bump rules: see repo `AGENTS.md`) |
+| Version (`metadata.json:version`) | `0.7.0` (bump rules: see repo `AGENTS.md`) |
 | License | GPLv3 (repo root `LICENSE`) |
 | Repository | https://github.com/SirafimsBrain/Cinnamon |
 
@@ -257,20 +258,33 @@ Settings are defined **only** in `settings-schema.json` (Cinnamon xlet
 settings UI). No GSettings schemas, no hand-editing of
 `~/.config/cinnamon/spices/sabauda@SirafimsBrain/*.json`.
 
+The window is grouped with the Cinnamon `layout` setting type into tabs:
+**Basic settings** (sections Output and Capture), **Annotations**
+(section Annotations), **Tools** (empty placeholder for future tool
+settings) and **About** (description and version labels). All layout
+page and section titles are translated through the xlet gettext domain.
+
 Implemented keys (bound in `applet.js` via `Settings.AppletSettings`):
 
 | Key | Type | Default | Purpose |
 |---|---|---|---|
 | `save-directory` | entry | `~/Pictures/Screenshots` | output directory, created on demand; the default resolves to the localized XDG Pictures folder + `Screenshots` |
 | `filename-pattern` | entry | `Sabauda_%Y-%m-%d_%H-%M-%S` | GLib `DateTime` format; `.png` added if missing |
-| `copy-clipboard` | switch | `true` | copy saved PNG to clipboard via `St.Clipboard` |
+| `save-to-file` | switch | `false` | save captures as files without asking; when off, captures use a temporary file that is deleted afterwards |
+| `copy-clipboard` | switch | `true` | copy the PNG to the clipboard via `St.Clipboard` |
 | `notify` | switch | `true` | desktop notification on save or error |
 | `delay-seconds` | spinbutton | `0` | 0–60 s wait before capture |
 | `include-pointer` | switch | `false` | draw mouse pointer |
 | `include-frame` | switch | `true` | include window border/title bar in window mode |
 | `flash` | switch | `false` | flash the captured area after capture |
 | `annotate-after-capture` | switch | `true` | open the annotation editor right after a capture |
-| `annotation-color` | entry | `#df2b2b` | default annotation colour, hexadecimal RGB |
+| `annotation-color` | colorchooser | `#df2b2b` | default annotation colour (colour swatch button); the applet parser accepts both `rgb()/rgba()` values written by the chooser and hexadecimal RGB values |
+| `recent-colors` | entry | `""` | last four palette colors as comma separated hex values, managed by the editor |
+| `tools-placeholder` | label | — | placeholder text in the Tools tab |
+| `about-description`, `about-version` | label | — | About tab content |
+
+The former `custom-color` setting was removed: the editor now seeds its
+custom palette color from `annotation-color`.
 
 ## 7. Output and clipboard behaviour
 
@@ -280,6 +294,12 @@ default `~/Pictures/Screenshots`, the applet uses
 on a Russian desktop), created on demand with
 `GLib.mkdir_with_parents(dir, 0o755)`. An explicitly configured custom path
 is used as written.
+- `save-to-file` is off by default. When it is off, the capture goes to a
+  temporary PNG in the system temp directory: it is copied to the clipboard
+  when `copy-clipboard` is on, the annotation editor edits that temporary
+  file, and the temporary file is deleted when the capture flow finishes.
+  Nothing is written to `save-directory` in that mode. When `save-to-file`
+  is on, the capture is saved to `save-directory` without a prompt as before.
 - PNG output only for now; the file name is generated from
   `filename-pattern` with local date/time, `/` replaced by `_`, and a
   numeric suffix added if the file already exists.
@@ -399,13 +419,31 @@ Stretching the canvas over two screens would cut the screenshot in half.
 
 ### 10.2 Tools and history
 
-Rectangle, ellipse, arrow, straight line, freehand line (pen), highlighter
-(translucent) and text, plus a select tool. The toolbar shows the last four
-colors, undo/redo (`Ctrl+Z` / `Ctrl+Y`), clear, delete selected, the text
-entry, save and cancel. `Escape` cancels without touching the saved file
-(or closes an open popup first). Tool labels are used as translated
-tooltips/accessible names; the toolbar itself shows icons, not text
-buttons.
+Pointer (the default tool: a click only selects objects on the canvas and
+starts dragging or resizing), rectangle, ellipse, arrow, straight line,
+freehand line (pen), highlighter (translucent), text, blur rectangle,
+blur ellipse and blur brush (freehand blur). The blur tools clip a blurred
+copy of the screenshot (scaled down and back up with bilinear interpolation,
+built once per editor session) to the drawn shape; the brush uses a union
+of circles along the stroke as clip mask.
+
+The toolbar shows a thickness input (1-64 px, default 4) with large plus
+and minus buttons, the last four colors, undo/redo (`Ctrl+Z` / `Ctrl+Y`),
+clear, delete selected, the text entry, save and cancel. Changing the
+thickness applies to the active tool and to the selected object; the mouse
+wheel over the canvas changes the thickness of the selected object. For
+highlight and blur brush the stored annotation width is the visible stroke
+width (6x and 4x the toolbar value). `Escape` cancels without touching the
+saved file (or closes an open popup first). Tool labels are used as
+translated tooltips/accessible names; the toolbar itself shows icons, not
+text buttons.
+
+In the pointer tool the selected arrow and line show two square handles at
+their endpoints (drag changes length and direction, not thickness);
+rectangles, ellipses and blur rectangles/ellipses show eight resize handles
+like a vector editor. Selecting an annotation also copies its logical
+width into the toolbar thickness input. Placing text with the text tool
+clears the entry field, so the old text is not placed again.
 
 The ellipse is built as a polyline instead of `cairo.arc()` under a
 scaled context, because scaling a Cairo context also scales the pen width.
@@ -419,19 +457,21 @@ and tooltips, `Clutter` for events and `Cairo` (`St.DrawingArea` repaint)
 for the vector icons and colour swatches. No extra package, external icon
 theme or binary asset is needed.
 
-- Icon buttons: drag grip, select, rectangle, ellipse, arrow, straight
-  line, freehand line, highlighter, text, color palette, object list, undo,
-  redo, clear, delete selected, save and cancel. The icons are drawn by
-  `_drawIcon()` at 20x20 with Cairo; the selected tool gets a blue
-  highlight, hover gets a lighter background, and a small `St.Label`
-  tooltip shows the localized tool name.
+- Icon buttons: drag grip, thickness entry with plus/minus buttons,
+  pointer, rectangle, ellipse, arrow, straight line, freehand line,
+  highlighter, text, blur rectangle, blur ellipse, blur brush, color
+  palette, object list, undo, redo, clear, delete selected, save and cancel.
+  The icons are drawn by `_drawIcon()` at 20x20 with Cairo; the selected
+  tool gets a blue highlight, hover gets a lighter background, and a small
+  `St.Label` tooltip shows the localized tool name.
 - The last four chosen colors are shown as swatches on the toolbar. The
   palette button opens a panel with four rows of 16 swatches: grayscale
   from white to black, the 16 classic web colors, lighter and darker
   half-tone rows of those colors, and a row with HTML and R/G/B entries
   (kept in sync in both directions) plus a custom color preview. Recent
-  and custom colors are stored in the applet settings (`recent-colors`,
-  `custom-color`), so they persist between Cinnamon sessions.
+  colors are stored in the applet setting `recent-colors`, so they persist
+  between Cinnamon sessions; the custom palette color starts from
+  `annotation-color`.
 - The object list button opens a panel listing annotations topmost first
   with a type icon and the base parameter (color hex or truncated text
   start, plus a delete button). Selecting an object switches to the select
@@ -665,6 +705,34 @@ review (export/widgets → event handlers → settings) found and fixed:
    delivered to the overlay.
 7. Translation catalogs were missing entirely; English source + ru/de/zh_TW
    catalogs and dev install compilation were added.
+
+### 13.2 Changes in 0.7.0
+
+- Settings window uses tabs via the schema `layout`: Basic settings
+  (Output, Capture), Annotations, Tools (placeholder) and About
+  (description and version).
+- Added `save-to-file` (off by default): when off, captures use a temporary
+  file that is removed after the clipboard copy/annotation, so nothing is
+  written to the save directory. `copy-clipboard` stays on by default.
+- `annotation-color` is now a `colorchooser` (native swatch button); the
+  applet parses `rgb()/rgba()` and hex values. Removed the redundant
+  `custom-color` setting; recent colors remain in `recent-colors`.
+- Floating toolbar: thickness numeric input (1-64 px, default 4) directly
+  after the drag grip, followed by large plus/minus buttons.
+- Added blur tools: rectangle, ellipse and freehand brush.
+- Pointer tool is the default and only selects objects; placing text clears
+  the entry field. Arrow/line endpoints drag through two square handles;
+  rectangle, ellipse and blur areas resize through eight handles; the mouse
+  wheel changes the thickness of the selected object; changing thickness
+  in the toolbar also updates the selected object.
+- Verified in the live session (`node --check`, JSON validation,
+  `msgfmt -c` for all catalogs, Cinnamon restart, editor open, toolbar
+  width entry default 4, plus/minus steps, clamping to 1 and 64, blur pixbuf
+  build, blur export written, arrow 2 handles with endpoint drag, rectangle
+  8 handles with corner resize, selected width change with undo, object
+  list rows, settings window starts without errors, no Sabauda errors in
+  `~/.xsession-errors`). Manual visual check of the tabs, blur result and
+  pointer dragging in Cinnamon is still needed.
 
 ### 13.1 Changes in 0.6.0
 

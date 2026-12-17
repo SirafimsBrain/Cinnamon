@@ -58,6 +58,9 @@ const TOOL_LINE = "line";
 const TOOL_PEN = "pen";
 const TOOL_HIGHLIGHT = "highlight";
 const TOOL_TEXT = "text";
+const TOOL_BLUR_RECT = "blur-rect";
+const TOOL_BLUR_ELLIPSE = "blur-ellipse";
+const TOOL_BLUR_FINGER = "blur-finger";
 
 const RECENT_LIMIT = 4;
 const DEFAULT_RECENT = ["#df2b2b", "#1c70d9", "#30c279", "#edb336"];
@@ -71,10 +74,14 @@ const BASIC_COLORS = [
     "#000080", "#0000ff", "#008080", "#00ffff",
 ];
 
+const MIN_WIDTH = 1;
+const MAX_WIDTH = 64;
 const DEFAULT_WIDTH = 4;
+const HIGHLIGHT_WIDTH_FACTOR = 6;
+const BLUR_FINGER_WIDTH_FACTOR = 4;
 const DEFAULT_FONT_SIZE = 32;
 const ICON_BOX = 20;
-const TOOLBAR_TOP_RESERVE = 76;
+const TOOLBAR_TOP_RESERVE = 104;
 const SWATCH_STYLE = "padding: 0; width: 18px; height: 18px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.28);";
 
 function normalizeHex(value) {
@@ -139,7 +146,8 @@ var AnnotationEditor = class AnnotationEditor {
         this._undoStack = [];
         this._redoStack = [];
         this._selected = null;
-        this._tool = TOOL_RECT;
+        this._tool = TOOL_SELECT;
+        this._syncingWidth = false;
         this._color = hexToRgba(options.color ? rgbaToHex([
             options.color[0], options.color[1], options.color[2], 1.0,
         ]) : DEFAULT_RECENT[0]);
@@ -164,7 +172,8 @@ var AnnotationEditor = class AnnotationEditor {
         if (this._recentColors.length === 0) {
             this._recentColors = DEFAULT_RECENT.slice();
         }
-        this._customColor = normalizeHex(options.customColor) || DEFAULT_CUSTOM;
+        this._customColor = normalizeHex(options.customColor)
+            || normalizeHex(rgbaToHex(this._color)) || DEFAULT_CUSTOM;
         this._onColorsChanged = typeof options.onColorsChanged === "function"
             ? options.onColorsChanged : null;
         this._syncingCustom = false;
@@ -174,6 +183,7 @@ var AnnotationEditor = class AnnotationEditor {
         this._draft = null;
         this._textAnchor = null;
         this._pixbuf = null;
+        this._blurPixbuf = null;
         this._imageWidth = 0;
         this._imageHeight = 0;
         this._scale = 1;
@@ -275,6 +285,7 @@ var AnnotationEditor = class AnnotationEditor {
         this._drawingArea.connect("motion-event", (actor, event) => this._onMotion(event));
         this._drawingArea.connect("button-release-event", (actor, event) => this._onRelease(event));
         this._drawingArea.connect("key-press-event", (actor, event) => this._onKeyPress(event));
+        this._drawingArea.connect("scroll-event", (actor, event) => this._onScroll(event));
 
         this._toolbar = new St.BoxLayout({
             vertical: false,
@@ -316,8 +327,13 @@ var AnnotationEditor = class AnnotationEditor {
         this._toolbar.add_child(grip);
         this._makeTooltip(grip, _("Drag to move"));
 
+        // Thickness control: numeric input (1-64 px) and two large buttons
+        // to change the width of the active tool or the selected object.
+        this._buildWidthControl();
+        this._toolbar.add_child(this._makeSeparator());
+
         const tools = [
-            [TOOL_SELECT, _("Select object"), "select"],
+            [TOOL_SELECT, _("Pointer"), "select"],
             [TOOL_RECT, _("Rectangle"), "rect"],
             [TOOL_ELLIPSE, _("Ellipse"), "ellipse"],
             [TOOL_ARROW, _("Arrow"), "arrow"],
@@ -325,6 +341,9 @@ var AnnotationEditor = class AnnotationEditor {
             [TOOL_PEN, _("Freehand line"), "pen"],
             [TOOL_HIGHLIGHT, _("Highlight"), "highlight"],
             [TOOL_TEXT, _("Text"), "text"],
+            [TOOL_BLUR_RECT, _("Blur rectangle"), "blur-rect"],
+            [TOOL_BLUR_ELLIPSE, _("Blur ellipse"), "blur-ellipse"],
+            [TOOL_BLUR_FINGER, _("Blur brush"), "blur-finger"],
         ];
 
         this._toolButtons = {};
@@ -372,6 +391,145 @@ var AnnotationEditor = class AnnotationEditor {
 
         this._makeIconButton("save", _("Save"), () => this._save(), [0.42, 0.81, 0.56, 1.0]);
         this._makeIconButton("cancel", _("Cancel"), () => this._cancel(), [0.94, 0.45, 0.47, 1.0]);
+    }
+
+    _buildWidthControl() {
+        this._widthEntry = new St.Entry({
+            text: String(this._width),
+            style: "width: 40px; font-size: 15px;",
+        });
+        this._makeTooltip(this._widthEntry, _("Thickness"));
+        this._widthEntry.connect("key-press-event", (actor, event) => this._onKeyPress(event));
+        this._widthEntry.clutter_text.connect("text-changed", () => this._onWidthEntryChanged());
+        this._toolbar.add_child(this._widthEntry);
+
+        this._makeBigButton("+", _("Increase thickness"), () => this._stepWidth(1));
+        this._makeBigButton("−", _("Decrease thickness"), () => this._stepWidth(-1));
+    }
+
+    _makeBigButton(text, tooltip, onClick) {
+        const button = new St.Button({
+            reactive: true,
+            can_focus: true,
+            style: "padding: 8px 12px; border-radius: 6px; background-color: rgba(255, 255, 255, 0.12);",
+        });
+        const label = new St.Label({
+            text: text,
+            style: "font-size: 18px; color: #f0f0f0;",
+        });
+        button.set_child(label);
+        button.connect("clicked", onClick);
+        button.connect("enter-event", () => {
+            button.set_style("padding: 8px 12px; border-radius: 6px; background-color: rgba(255, 255, 255, 0.24);");
+            return Clutter.EVENT_PROPAGATE;
+        });
+        button.connect("leave-event", () => {
+            button.set_style("padding: 8px 12px; border-radius: 6px; background-color: rgba(255, 255, 255, 0.12);");
+            return Clutter.EVENT_PROPAGATE;
+        });
+        this._makeTooltip(button, tooltip);
+        this._toolbar.add_child(button);
+        return button;
+    }
+
+    _widthFactor(type) {
+        if (type === TOOL_HIGHLIGHT) {
+            return HIGHLIGHT_WIDTH_FACTOR;
+        }
+        if (type === TOOL_BLUR_FINGER) {
+            return BLUR_FINGER_WIDTH_FACTOR;
+        }
+        return 1;
+    }
+
+    _syncWidthEntry() {
+        if (!this._widthEntry) {
+            return;
+        }
+        this._syncingWidth = true;
+        try {
+            this._widthEntry.set_text(String(this._width));
+        } finally {
+            this._syncingWidth = false;
+        }
+    }
+
+    _onWidthEntryChanged() {
+        if (this._syncingWidth || !this._widthEntry) {
+            return;
+        }
+        const text = this._widthEntry.get_text();
+        const digits = text.replace(/[^0-9]/g, "");
+        if (digits !== text) {
+            this._syncingWidth = true;
+            try {
+                this._widthEntry.set_text(digits);
+            } finally {
+                this._syncingWidth = false;
+            }
+        }
+        if (!digits) {
+            return;
+        }
+        const value = parseInt(digits, 10);
+        if (!isFinite(value)) {
+            return;
+        }
+        this._setWidth(value, false);
+    }
+
+    _setWidth(value, clampEntryText) {
+        const clamped = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, Math.round(value)));
+        this._width = clamped;
+        if (this._widthEntry) {
+            const entryText = this._widthEntry.get_text();
+            const current = parseInt(entryText, 10);
+            const outOfRange = !/^\d+$/.test(entryText) || current < MIN_WIDTH || current > MAX_WIDTH;
+            if (clampEntryText || outOfRange || entryText !== String(clamped)) {
+                // Do not rewrite a valid in-range value while the user types.
+                if (clampEntryText || outOfRange) {
+                    this._syncWidthEntry();
+                }
+            }
+        }
+        if (this._selected && this._selected.type !== TOOL_TEXT) {
+            const nextWidth = clamped * this._widthFactor(this._selected.type);
+            if (Math.abs(this._selected.width - nextWidth) > 0.001) {
+                this._pushUndo();
+                this._selected.width = nextWidth;
+                this._drawingArea.queue_repaint();
+            }
+        }
+    }
+
+    _stepWidth(delta) {
+        this._setWidth(this._width + delta, true);
+    }
+
+    _onScroll(event) {
+        if (!this._selected || this._selected.type === TOOL_TEXT) {
+            return Clutter.EVENT_PROPAGATE;
+        }
+        const direction = event.get_scroll_direction();
+        let delta = 0;
+        if (direction === Clutter.ScrollDirection.UP) {
+            delta = 1;
+        } else if (direction === Clutter.ScrollDirection.DOWN) {
+            delta = -1;
+        } else if (direction === Clutter.ScrollDirection.SMOOTH) {
+            const smooth = event.get_scroll_delta();
+            const dy = smooth[1];
+            if (dy < 0) {
+                delta = 1;
+            } else if (dy > 0) {
+                delta = -1;
+            }
+        }
+        if (delta === 0) {
+            return Clutter.EVENT_PROPAGATE;
+        }
+        this._setWidth(this._width + delta, true);
+        return Clutter.EVENT_STOP;
     }
 
     _makeIconButton(iconName, label, onClick, iconColor) {
@@ -800,6 +958,15 @@ var AnnotationEditor = class AnnotationEditor {
         if (type === TOOL_ELLIPSE) {
             return "ellipse";
         }
+        if (type === TOOL_BLUR_RECT) {
+            return "blur-rect";
+        }
+        if (type === TOOL_BLUR_ELLIPSE) {
+            return "blur-ellipse";
+        }
+        if (type === TOOL_BLUR_FINGER) {
+            return "blur-finger";
+        }
         return "rect";
     }
 
@@ -1138,6 +1305,31 @@ var AnnotationEditor = class AnnotationEditor {
             cr.lineTo(10, 16);
             cr.stroke();
             break;
+        case "blur-rect":
+            cr.rectangle(4, 5, 12, 10);
+            cr.stroke();
+            for (const [x, y] of [[7, 8], [10, 7.5], [13, 8.5], [8.5, 11.5], [12, 11.5]]) {
+                cr.arc(x, y, 1.0, 0, 2 * Math.PI);
+                cr.fill();
+            }
+            break;
+        case "blur-ellipse":
+            this._drawIconPolyline(cr, this._iconEllipse(10, 10, 6, 5));
+            for (const [x, y] of [[7.5, 9], [10, 8.2], [12.5, 9.5], [9.5, 11.8], [12, 11.2]]) {
+                cr.arc(x, y, 1.0, 0, 2 * Math.PI);
+                cr.fill();
+            }
+            break;
+        case "blur-finger":
+            cr.setLineWidth(2.6);
+            cr.moveTo(5, 14);
+            cr.curveTo(8, 8, 12, 12, 15, 6);
+            cr.stroke();
+            cr.setLineWidth(1.2);
+            cr.moveTo(4, 17);
+            cr.lineTo(16, 17);
+            cr.stroke();
+            break;
         case "palette":
             cr.arc(10, 10, 6.5, 0, 2 * Math.PI);
             cr.stroke();
@@ -1426,12 +1618,75 @@ var AnnotationEditor = class AnnotationEditor {
             bounds.width + pad * 2, bounds.height + pad * 2);
         cr.stroke();
         cr.restore();
+
+        if (annotation.type !== TOOL_TEXT) {
+            const size = 9 / this._scale;
+            for (const handle of this._handlesFor(annotation)) {
+                cr.save();
+                cr.setSourceRGBA(1.0, 1.0, 1.0, 1.0);
+                cr.rectangle(handle.x - size / 2, handle.y - size / 2, size, size);
+                cr.fillPreserve();
+                cr.setSourceRGBA(0.2, 0.55, 1.0, 1.0);
+                cr.setLineWidth(1.5 / this._scale);
+                cr.stroke();
+                cr.restore();
+            }
+        }
+    }
+
+    // Returns the draggable handles of an annotation in image coordinates.
+    // Arrow and line have two handles at their ends; rectangles, ellipses
+    // and the rectangular/elliptical blur areas have eight resize handles.
+    _handlesFor(annotation) {
+        if (!annotation) {
+            return [];
+        }
+        if (annotation.points) {
+            if ((annotation.type === TOOL_ARROW || annotation.type === TOOL_LINE)
+                && annotation.points.length >= 2) {
+                const first = annotation.points[0];
+                const last = annotation.points[annotation.points.length - 1];
+                return [
+                    { id: "p0", x: first[0], y: first[1] },
+                    { id: "p1", x: last[0], y: last[1] },
+                ];
+            }
+            return [];
+        }
+        if (annotation.type !== TOOL_RECT && annotation.type !== TOOL_ELLIPSE
+            && annotation.type !== TOOL_BLUR_RECT && annotation.type !== TOOL_BLUR_ELLIPSE) {
+            return [];
+        }
+        const left = Math.min(annotation.x1, annotation.x2);
+        const right = Math.max(annotation.x1, annotation.x2);
+        const top = Math.min(annotation.y1, annotation.y2);
+        const bottom = Math.max(annotation.y1, annotation.y2);
+        const midX = (left + right) / 2;
+        const midY = (top + bottom) / 2;
+        return [
+            { id: "nw", x: left, y: top },
+            { id: "n", x: midX, y: top },
+            { id: "ne", x: right, y: top },
+            { id: "e", x: right, y: midY },
+            { id: "se", x: right, y: bottom },
+            { id: "s", x: midX, y: bottom },
+            { id: "sw", x: left, y: bottom },
+            { id: "w", x: left, y: midY },
+        ];
+    }
+
+    _hitHandle(annotation, point) {
+        const tolerance = 10 / this._scale;
+        for (const handle of this._handlesFor(annotation)) {
+            if (Math.abs(point[0] - handle.x) <= tolerance
+                && Math.abs(point[1] - handle.y) <= tolerance) {
+                return handle;
+            }
+        }
+        return null;
     }
 
     _annVisibleWidth(annotation) {
-        if (annotation.type === TOOL_HIGHLIGHT) {
-            return annotation.width * 6;
-        }
         return annotation.width;
     }
 
@@ -1508,8 +1763,94 @@ var AnnotationEditor = class AnnotationEditor {
         case TOOL_TEXT:
             this._drawText(cr, annotation);
             break;
+        case TOOL_BLUR_RECT:
+        case TOOL_BLUR_ELLIPSE:
+        case TOOL_BLUR_FINGER:
+            this._drawBlur(cr, annotation);
+            break;
         default:
             break;
+        }
+    }
+
+    // Builds a blurred copy of the screenshot once. The image is scaled down
+    // and back up with bilinear interpolation, which gives a soft blur
+    // without external tools.
+    _prepareBlurPixbuf() {
+        if (this._blurPixbuf || !this._pixbuf) {
+            return;
+        }
+        try {
+            const smallWidth = Math.max(1, Math.round(this._imageWidth / 10));
+            const smallHeight = Math.max(1, Math.round(this._imageHeight / 10));
+            const small = this._pixbuf.scale_simple(smallWidth, smallHeight, GdkPixbuf.InterpType.BILINEAR);
+            const midWidth = Math.max(1, Math.round(this._imageWidth / 3));
+            const midHeight = Math.max(1, Math.round(this._imageHeight / 3));
+            const mid = small.scale_simple(midWidth, midHeight, GdkPixbuf.InterpType.BILINEAR);
+            this._blurPixbuf = mid.scale_simple(this._imageWidth, this._imageHeight, GdkPixbuf.InterpType.BILINEAR);
+        } catch (e) {
+            global.logError("Sabauda: could not build the blur layer: " + e.message);
+            this._blurPixbuf = this._pixbuf;
+        }
+    }
+
+    _drawBlur(cr, annotation) {
+        this._prepareBlurPixbuf();
+        if (!this._blurPixbuf) {
+            return;
+        }
+        cr.save();
+        cr.newPath();
+        if (annotation.type === TOOL_BLUR_FINGER) {
+            this._blurFingerPath(cr, annotation.points, annotation.width);
+        } else if (annotation.type === TOOL_BLUR_ELLIPSE) {
+            const points = this._ellipsePoints(annotation.x1, annotation.y1, annotation.x2, annotation.y2);
+            cr.moveTo(points[0][0], points[0][1]);
+            for (let i = 1; i < points.length; i++) {
+                cr.lineTo(points[i][0], points[i][1]);
+            }
+            cr.closePath();
+        } else {
+            const left = Math.min(annotation.x1, annotation.x2);
+            const top = Math.min(annotation.y1, annotation.y2);
+            cr.rectangle(left, top,
+                Math.abs(annotation.x2 - annotation.x1), Math.abs(annotation.y2 - annotation.y1));
+        }
+        cr.clip();
+        Gdk.cairo_set_source_pixbuf(cr, this._blurPixbuf, 0, 0);
+        cr.paint();
+        cr.restore();
+    }
+
+    // The brush mask is a union of circles along the stroke. All circles use
+    // the same winding direction, so a clip with the default winding rule
+    // fills their union as one smooth thick stroke.
+    _blurFingerPath(cr, points, width) {
+        if (!points || points.length === 0) {
+            return;
+        }
+        const radius = Math.max(1, width / 2);
+        const step = Math.max(2, radius * 0.6);
+        if (points.length === 1) {
+            cr.newSubPath();
+            cr.arc(points[0][0], points[0][1], radius, 0, 2 * Math.PI);
+            return;
+        }
+        for (let i = 1; i < points.length; i++) {
+            const a = points[i - 1];
+            const b = points[i];
+            const dx = b[0] - a[0];
+            const dy = b[1] - a[1];
+            const length = Math.sqrt(dx * dx + dy * dy);
+            const count = Math.max(1, Math.ceil(length / step));
+            const start = i === 1 ? 0 : 1;
+            for (let j = start; j <= count; j++) {
+                const t = j / count;
+                const x = a[0] + dx * t;
+                const y = a[1] + dy * t;
+                cr.newSubPath();
+                cr.arc(x, y, radius, 0, 2 * Math.PI);
+            }
         }
     }
 
@@ -1658,6 +1999,12 @@ var AnnotationEditor = class AnnotationEditor {
         if (annotation && annotation.type === TOOL_TEXT) {
             this._entry.set_text(annotation.text);
         }
+        if (annotation && annotation.type !== TOOL_TEXT) {
+            const factor = this._widthFactor(annotation.type);
+            this._width = Math.max(MIN_WIDTH,
+                Math.min(MAX_WIDTH, Math.round(annotation.width / factor)));
+            this._syncWidthEntry();
+        }
         if (annotation && switchToSelectTool) {
             this._tool = TOOL_SELECT;
             this._updateToolStates();
@@ -1692,6 +2039,7 @@ var AnnotationEditor = class AnnotationEditor {
 
     _startAnnotationDrag(annotation, point) {
         this._dragState = {
+            mode: "move",
             annotation: annotation,
             lastX: point[0],
             lastY: point[1],
@@ -1699,11 +2047,68 @@ var AnnotationEditor = class AnnotationEditor {
         };
     }
 
+    _startHandleDrag(annotation, handle, point) {
+        // Normalize rectangle-like coordinates so the handle ids match
+        // left/right and top/bottom consistently.
+        if (!annotation.points) {
+            if (annotation.x1 > annotation.x2) {
+                const temp = annotation.x1;
+                annotation.x1 = annotation.x2;
+                annotation.x2 = temp;
+            }
+            if (annotation.y1 > annotation.y2) {
+                const temp = annotation.y1;
+                annotation.y1 = annotation.y2;
+                annotation.y2 = temp;
+            }
+        }
+        this._dragState = {
+            mode: "handle",
+            annotation: annotation,
+            handleId: handle.id,
+            lastX: point[0],
+            lastY: point[1],
+            moved: false,
+        };
+    }
+
+    _applyHandleDrag(annotation, handleId, point) {
+        if (annotation.points) {
+            if (handleId === "p0") {
+                annotation.points[0] = [point[0], point[1]];
+            } else {
+                annotation.points[annotation.points.length - 1] = [point[0], point[1]];
+            }
+            return;
+        }
+        if (handleId.indexOf("w") !== -1) {
+            annotation.x1 = point[0];
+        }
+        if (handleId.indexOf("e") !== -1) {
+            annotation.x2 = point[0];
+        }
+        if (handleId.indexOf("n") !== -1) {
+            annotation.y1 = point[1];
+        }
+        if (handleId.indexOf("s") !== -1) {
+            annotation.y2 = point[1];
+        }
+    }
+
     _moveAnnotationDrag(event) {
         if (!this._dragState) {
             return Clutter.EVENT_PROPAGATE;
         }
         const point = this._eventToImage(event);
+        if (this._dragState.mode === "handle") {
+            if (!this._dragState.moved) {
+                this._pushUndo();
+                this._dragState.moved = true;
+            }
+            this._applyHandleDrag(this._dragState.annotation, this._dragState.handleId, point);
+            this._drawingArea.queue_repaint();
+            return Clutter.EVENT_STOP;
+        }
         const dx = point[0] - this._dragState.lastX;
         const dy = point[1] - this._dragState.lastY;
         if (dx === 0 && dy === 0) {
@@ -1767,6 +2172,15 @@ var AnnotationEditor = class AnnotationEditor {
         const point = this._eventToImage(event);
 
         if (this._tool === TOOL_SELECT) {
+            // Resize and endpoint handles win over the object body, so a
+            // handle on an edge of the selection box stays easy to grab.
+            if (this._selected && this._annotations.indexOf(this._selected) !== -1) {
+                const handle = this._hitHandle(this._selected, point);
+                if (handle) {
+                    this._startHandleDrag(this._selected, handle, point);
+                    return Clutter.EVENT_STOP;
+                }
+            }
             const hit = this._hitTest(point);
             if (hit) {
                 this._selectAnnotation(hit, false);
@@ -1783,8 +2197,10 @@ var AnnotationEditor = class AnnotationEditor {
             }
             const text = this._entry.get_text().trim();
             if (text) {
-                // The text is already typed: place it right away.
+                // The text is already typed: place it right away and clear
+                // the field so the next click does not place it again.
                 this._addTextAnnotation(point, text);
+                this._entry.set_text("");
             } else {
                 this._textAnchor = point;
                 this._entry.grab_key_focus();
@@ -1804,11 +2220,25 @@ var AnnotationEditor = class AnnotationEditor {
                 straight: true,
                 points: [point, point],
             };
-        } else if (this._tool === TOOL_PEN || this._tool === TOOL_HIGHLIGHT) {
+        } else if (this._tool === TOOL_PEN) {
             this._draft = {
                 type: this._tool,
                 color: this._color.slice(),
-                width: this._tool === TOOL_HIGHLIGHT ? this._width * 6 : this._width,
+                width: this._width,
+                points: [point, point],
+            };
+        } else if (this._tool === TOOL_HIGHLIGHT) {
+            this._draft = {
+                type: this._tool,
+                color: this._color.slice(),
+                width: this._width * HIGHLIGHT_WIDTH_FACTOR,
+                points: [point, point],
+            };
+        } else if (this._tool === TOOL_BLUR_FINGER) {
+            this._draft = {
+                type: this._tool,
+                color: this._color.slice(),
+                width: this._width * BLUR_FINGER_WIDTH_FACTOR,
                 points: [point, point],
             };
         } else {
