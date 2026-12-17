@@ -4,11 +4,13 @@ Screenshot applet for the Cinnamon desktop (Linux Mint / LMDE):
 quick full-screen, window and area captures from the panel, saved to
 disk and copied to the clipboard.
 
-> **Status: under development (0.5.0).** Basic capture works on
+> **Status: under development (0.6.0).** Basic capture works on
 > Cinnamon 6.6 / X11: full screen, window and area modes, save to disk,
 > clipboard copy, notifications, delay and capture settings. The native
-> annotation editor now has a floating, movable icon toolbar and opens
-> automatically after a capture by default. UI strings are localized into
+> annotation editor now has a floating, movable icon toolbar, a color
+> palette with recent colors, and selectable, draggable and editable
+> annotation objects; it opens automatically after a capture by default.
+> UI strings are localized into
 > Russian, German and Traditional Chinese, with English as the source and
 > fallback language. See `__doc.md` in this directory for the technical
 > details and known limitations.
@@ -22,9 +24,16 @@ disk and copied to the clipboard.
 - Optional desktop notifications, delay, mouse pointer, window frame and flash
 - Built-in annotation editor: rectangle, ellipse, arrow, straight line,
   freehand line, highlighter and text, with undo and redo
-- Floating annotation toolbar with icon buttons, colour swatches and a drag
-  handle; it opens with the editor after each capture (enabled by default)
-  and can be moved anywhere on the monitor with the mouse
+- Floating annotation toolbar with icon buttons, the last four chosen
+  colours, a colour palette button (grayscale, 16 classic web colours,
+  lighter and darker half-tone rows, HTML/RGB custom color; remembered
+  between sessions) and a drag handle; it opens with the editor after each
+  capture (enabled by default) and can be moved anywhere on the monitor
+  with the mouse
+- Annotation object list: type icon and base parameter (color or text
+  start) for each object; objects can be selected, dragged, deleted and
+  recolored, and text objects can be edited
+
 - Localized interface: English (default fallback), Russian, German and
   Traditional Chinese, following the user's Cinnamon locale
 

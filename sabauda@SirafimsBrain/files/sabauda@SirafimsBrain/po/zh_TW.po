@@ -4,7 +4,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: sabauda@SirafimsBrain 0.5.0\n"
+"Project-Id-Version: sabauda@SirafimsBrain 0.6.0\n"
 "Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
 "POT-Creation-Date: 2026-12-17 19:11+0200\n"
 "PO-Revision-Date: 2026-12-17 19:00+0200\n"
@@ -400,3 +400,43 @@ msgstr "標註顏色"
 #. schema.json->annotation-color->tooltip
 msgid "Default color of the annotations, as a hexadecimal RGB value."
 msgstr "標註的預設顏色，以十六進位 RGB 值表示。"
+
+msgid "Select object"
+msgstr "選取物件"
+
+msgid "Colors"
+msgstr "色彩"
+
+msgid "HTML color"
+msgstr "HTML 色彩"
+
+msgid "Custom color"
+msgstr "自訂色彩"
+
+msgid "Objects"
+msgstr "物件"
+
+msgid "No annotations"
+msgstr "沒有標註"
+
+msgid "Delete"
+msgstr "刪除"
+
+msgid "Delete selected object"
+msgstr "刪除選取的物件"
+
+msgid "Recent annotation colors"
+msgstr "最近的標註色彩"
+
+msgid ""
+"Last four colors chosen in the annotation palette, as comma separated"
+"hexadecimal values. Managed by the annotation editor."
+msgstr "標註調色盤中最近選取的四種色彩，以逗號分隔的十六進位值表示。由標註編輯器管理。"
+
+msgid "Custom annotation color"
+msgstr "自訂標註色彩"
+
+msgid ""
+"Last custom color entered in the annotation palette, as a hexadecimal value."
+"Managed by the annotation editor."
+msgstr "標註調色盤中最後輸入的自訂色彩，以十六進位值表示。由標註編輯器管理。"

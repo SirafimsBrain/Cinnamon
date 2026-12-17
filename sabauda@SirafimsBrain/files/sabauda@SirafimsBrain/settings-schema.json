@@ -74,5 +74,17 @@
         "default": "#df2b2b",
         "description": "Annotation color",
         "tooltip": "Default color of the annotations, as a hexadecimal RGB value."
+    },
+    "recent-colors": {
+        "type": "entry",
+        "default": "",
+        "description": "Recent annotation colors",
+        "tooltip": "Last four colors chosen in the annotation palette, as comma separated hexadecimal values. Managed by the annotation editor."
+    },
+    "custom-color": {
+        "type": "entry",
+        "default": "#df2b2b",
+        "description": "Custom annotation color",
+        "tooltip": "Last custom color entered in the annotation palette, as a hexadecimal value. Managed by the annotation editor."
     }
 }

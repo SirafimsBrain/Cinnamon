@@ -9,7 +9,12 @@
 //
 // The toolbar is a compact floating bar with icon buttons and a drag handle.
 // It appears together with the editor and can be moved anywhere on the
-// monitor with the mouse without leaving the editor.
+// monitor with the mouse without leaving the editor. The toolbar shows the
+// last four chosen colors and a button that opens the color palette; another
+// button opens the list of annotation objects.
+//
+// Annotations can be selected (with the select tool or from the list),
+// dragged, deleted, recolored and text objects can be edited.
 //
 // The editor works on a PNG file on disk: the image is loaded into a
 // GdkPixbuf, the annotations are kept as vector data in image
@@ -45,6 +50,7 @@ function setGettext(translate) {
     _ = translate;
 }
 
+const TOOL_SELECT = "select";
 const TOOL_RECT = "rect";
 const TOOL_ELLIPSE = "ellipse";
 const TOOL_ARROW = "arrow";
@@ -53,19 +59,78 @@ const TOOL_PEN = "pen";
 const TOOL_HIGHLIGHT = "highlight";
 const TOOL_TEXT = "text";
 
-const COLORS = [
-    { name: "red", rgba: [0.87, 0.17, 0.17, 1.0] },
-    { name: "orange", rgba: [0.96, 0.62, 0.11, 1.0] },
-    { name: "yellow", rgba: [0.93, 0.83, 0.21, 1.0] },
-    { name: "green", rgba: [0.19, 0.76, 0.47, 1.0] },
-    { name: "blue", rgba: [0.11, 0.44, 0.85, 1.0] },
-    { name: "white", rgba: [1.0, 1.0, 1.0, 1.0] },
+const RECENT_LIMIT = 4;
+const DEFAULT_RECENT = ["#df2b2b", "#1c70d9", "#30c279", "#edb336"];
+const DEFAULT_CUSTOM = "#df2b2b";
+
+// The sixteen classic web colors (HTML 4 / CSS 2), in the classic order.
+const BASIC_COLORS = [
+    "#000000", "#c0c0c0", "#808080", "#ffffff",
+    "#800000", "#ff0000", "#800080", "#ff00ff",
+    "#008000", "#00ff00", "#808000", "#ffff00",
+    "#000080", "#0000ff", "#008080", "#00ffff",
 ];
 
 const DEFAULT_WIDTH = 4;
 const DEFAULT_FONT_SIZE = 32;
 const ICON_BOX = 20;
 const TOOLBAR_TOP_RESERVE = 76;
+const SWATCH_STYLE = "padding: 0; width: 18px; height: 18px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.28);";
+
+function normalizeHex(value) {
+    let text = String(value || "").trim().replace(/^#/, "");
+    if (/^[0-9a-fA-F]{3}$/.test(text)) {
+        text = text[0] + text[0] + text[1] + text[1] + text[2] + text[2];
+    }
+    if (!/^[0-9a-fA-F]{6}$/.test(text)) {
+        return null;
+    }
+    return "#" + text.toLowerCase();
+}
+
+function hexToRgba(hex) {
+    const normalized = normalizeHex(hex) || DEFAULT_CUSTOM;
+    return [
+        parseInt(normalized.slice(1, 3), 16) / 255,
+        parseInt(normalized.slice(3, 5), 16) / 255,
+        parseInt(normalized.slice(5, 7), 16) / 255,
+        1.0,
+    ];
+}
+
+function rgbaToHex(rgba) {
+    const channel = (value) => {
+        const clamped = Math.max(0, Math.min(255, Math.round(value * 255)));
+        return ("0" + clamped.toString(16)).slice(-2);
+    };
+    return ("#" + channel(rgba[0]) + channel(rgba[1]) + channel(rgba[2])).toLowerCase();
+}
+
+function rgbToHex(red, green, blue) {
+    const channel = (value) => {
+        const clamped = Math.max(0, Math.min(255, Math.round(value)));
+        return ("0" + clamped.toString(16)).slice(-2);
+    };
+    return ("#" + channel(red) + channel(green) + channel(blue)).toLowerCase();
+}
+
+// Mixes a color toward white (target 255) or black (target 0).
+function mixHex(hex, target, amount) {
+    const normalized = normalizeHex(hex) || DEFAULT_CUSTOM;
+    const channels = [1, 3, 5].map((offset) => {
+        const value = parseInt(normalized.slice(offset, offset + 2), 16);
+        return Math.round(value + (target - value) * amount);
+    });
+    return rgbToHex(channels[0], channels[1], channels[2]);
+}
+
+const GRAY_COLORS = [];
+for (let i = 0; i < 16; i++) {
+    const value = Math.round(255 * (1 - i / 15));
+    GRAY_COLORS.push(rgbToHex(value, value, value));
+}
+const LIGHT_COLORS = BASIC_COLORS.map((hex) => mixHex(hex, 255, 0.5));
+const DARK_COLORS = BASIC_COLORS.map((hex) => mixHex(hex, 0, 0.5));
 
 var AnnotationEditor = class AnnotationEditor {
     constructor(options = {}) {
@@ -73,11 +138,37 @@ var AnnotationEditor = class AnnotationEditor {
         this._annotations = [];
         this._undoStack = [];
         this._redoStack = [];
+        this._selected = null;
         this._tool = TOOL_RECT;
-        this._color = COLORS[0].rgba;
+        this._color = hexToRgba(options.color ? rgbaToHex([
+            options.color[0], options.color[1], options.color[2], 1.0,
+        ]) : DEFAULT_RECENT[0]);
         if (options.color && options.color.length >= 3) {
             this._color = [options.color[0], options.color[1], options.color[2], 1.0];
         }
+
+        // Recent and custom colors come from the applet settings, so they
+        // survive a Cinnamon restart. The editor calls onColorsChanged to
+        // persist every change.
+        this._recentColors = [];
+        const initialRecent = Array.isArray(options.recentColors) ? options.recentColors : [];
+        for (const value of initialRecent) {
+            const normalized = normalizeHex(value);
+            if (normalized && this._recentColors.indexOf(normalized) === -1) {
+                this._recentColors.push(normalized);
+            }
+            if (this._recentColors.length >= RECENT_LIMIT) {
+                break;
+            }
+        }
+        if (this._recentColors.length === 0) {
+            this._recentColors = DEFAULT_RECENT.slice();
+        }
+        this._customColor = normalizeHex(options.customColor) || DEFAULT_CUSTOM;
+        this._onColorsChanged = typeof options.onColorsChanged === "function"
+            ? options.onColorsChanged : null;
+        this._syncingCustom = false;
+
         this._width = DEFAULT_WIDTH;
         this._fontSize = DEFAULT_FONT_SIZE;
         this._draft = null;
@@ -102,6 +193,10 @@ var AnnotationEditor = class AnnotationEditor {
         this._dragOffsetX = 0;
         this._dragOffsetY = 0;
         this._tooltip = null;
+
+        this._activePopup = null;
+        this._activePopupAnchor = null;
+        this._dragState = null;
     }
 
     // Public API ------------------------------------------------------------
@@ -189,6 +284,9 @@ var AnnotationEditor = class AnnotationEditor {
         this._group.add_actor(this._toolbar);
         this._buildToolbar();
 
+        this._buildPalettePanel();
+        this._buildObjectPanel();
+
         this._tooltip = new St.Label({
             text: "",
             style: "background-color: rgba(15, 15, 15, 0.96); color: #ffffff; padding: 4px 8px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.18); font-size: 12px;",
@@ -219,6 +317,7 @@ var AnnotationEditor = class AnnotationEditor {
         this._makeTooltip(grip, _("Drag to move"));
 
         const tools = [
+            [TOOL_SELECT, _("Select object"), "select"],
             [TOOL_RECT, _("Rectangle"), "rect"],
             [TOOL_ELLIPSE, _("Ellipse"), "ellipse"],
             [TOOL_ARROW, _("Arrow"), "arrow"],
@@ -240,31 +339,27 @@ var AnnotationEditor = class AnnotationEditor {
 
         this._toolbar.add_child(this._makeSeparator());
 
-        const colorLabels = [
-            _("Red"), _("Orange"), _("Yellow"),
-            _("Green"), _("Blue"), _("White"),
-        ];
-        this._colorButtons = [];
-        for (let i = 0; i < COLORS.length; i++) {
-            const color = COLORS[i];
-            const button = new St.Button({
-                style: this._colorStyle(color.rgba, false),
-            });
-            button.connect("clicked", () => {
-                this._color = color.rgba;
-                this._updateColorStates();
-            });
-            this._makeTooltip(button, colorLabels[i]);
-            this._colorButtons.push({ button: button, color: color });
-            this._toolbar.add_child(button);
-        }
-        this._updateColorStates();
+        // The last four colors chosen in the palette.
+        this._recentBox = new St.BoxLayout({ vertical: false, style: "spacing: 3px;" });
+        this._toolbar.add_child(this._recentBox);
+        this._refreshRecentColors();
+
+        // Button that opens the full color palette.
+        this._paletteButton = this._makeIconButton("palette", _("Colors"), () => {
+            this._togglePopup("palette", this._paletteButton.button);
+        });
+
+        // Button that opens the list of annotation objects.
+        this._objectsButton = this._makeIconButton("list", _("Objects"), () => {
+            this._togglePopup("objects", this._objectsButton.button);
+        });
 
         this._toolbar.add_child(this._makeSeparator());
 
         this._makeIconButton("undo", _("Undo"), () => this._undo());
         this._makeIconButton("redo", _("Redo"), () => this._redo());
         this._makeIconButton("trash", _("Clear all"), () => this._clear());
+        this._makeIconButton("remove", _("Delete selected object"), () => this._deleteSelected());
 
         this._toolbar.add_child(this._makeSeparator());
 
@@ -353,12 +448,455 @@ var AnnotationEditor = class AnnotationEditor {
         return separator;
     }
 
-    _colorStyle(color, selected) {
-        const rgb = "rgb(" + Math.round(color[0] * 255) + ","
-            + Math.round(color[1] * 255) + ","
-            + Math.round(color[2] * 255) + ")";
-        return "padding: 0; width: 18px; height: 18px; border-radius: 11px; background-color: " + rgb + ";"
-            + (selected ? " border: 2px solid rgb(255, 255, 255);" : " border: 2px solid rgba(255, 255, 255, 0.0);");
+    _swatchStyle(hex, selected) {
+        return SWATCH_STYLE + " background-color: " + hex + ";"
+            + (selected ? " border: 2px solid rgb(255, 255, 255);" : "");
+    }
+
+    _makeSwatch(hex, tooltip) {
+        const normalized = normalizeHex(hex) || DEFAULT_CUSTOM;
+        const button = new St.Button({
+            style: this._swatchStyle(normalized, this._isCurrentColor(normalized)),
+        });
+        button.connect("clicked", () => {
+            this._applyColor(normalized);
+        });
+        if (tooltip) {
+            this._makeTooltip(button, tooltip);
+        }
+        return button;
+    }
+
+    _isCurrentColor(hex) {
+        return rgbaToHex(this._color) === normalizeHex(hex);
+    }
+
+    _refreshRecentColors() {
+        if (!this._recentBox) {
+            return;
+        }
+        for (const child of this._recentBox.get_children()) {
+            child.destroy();
+        }
+        const colors = this._recentColors.slice(0, RECENT_LIMIT);
+        while (colors.length < RECENT_LIMIT) {
+            colors.push(DEFAULT_RECENT[colors.length] || DEFAULT_CUSTOM);
+        }
+        for (const hex of colors) {
+            const swatch = this._makeSwatch(hex, hex.toUpperCase());
+            this._recentBox.add_child(swatch);
+        }
+    }
+
+    // Palette panel ----------------------------------------------------------
+
+    _buildPalettePanel() {
+        this._palettePanel = new St.BoxLayout({
+            visible: false,
+            vertical: true,
+            reactive: true,
+            style: "padding: 8px; spacing: 4px; background-color: rgba(24, 24, 24, 0.96); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 10px;",
+        });
+        this._group.add_actor(this._palettePanel);
+
+        this._palettePanel.add_child(this._buildSwatchRow(GRAY_COLORS));
+        this._palettePanel.add_child(this._buildSwatchRow(BASIC_COLORS));
+        this._palettePanel.add_child(this._buildSwatchRow(LIGHT_COLORS));
+        this._palettePanel.add_child(this._buildSwatchRow(DARK_COLORS));
+
+        // Last row: HTML and RGB entries plus the custom color preview.
+        const customRow = new St.BoxLayout({
+            vertical: false,
+            reactive: true,
+            style: "spacing: 4px; padding-top: 4px;",
+        });
+        this._palettePanel.add_child(customRow);
+
+        const htmlLabel = new St.Label({
+            text: "HTML",
+            style: "font-size: 11px; color: #dddddd;",
+        });
+        customRow.add_child(htmlLabel);
+
+        this._htmlEntry = new St.Entry({
+            text: "",
+            style: "width: 76px; font-size: 11px;",
+        });
+        this._makeTooltip(this._htmlEntry, _("HTML color"));
+        customRow.add_child(this._htmlEntry);
+
+        const channels = [["R", "r"], ["G", "g"], ["B", "b"]];
+        this._rgbEntries = {};
+        for (const [label, key] of channels) {
+            const channelEntry = new St.Entry({
+                text: "",
+                style: "width: 34px; font-size: 11px;",
+            });
+            const colorName = label === "R" ? _("Red") : (label === "G" ? _("Green") : _("Blue"));
+            this._makeTooltip(channelEntry, colorName);
+            customRow.add_child(channelEntry);
+            this._rgbEntries[key] = channelEntry;
+            channelEntry.clutter_text.connect("text-changed", () => {
+                if (this._syncingCustom) {
+                    return;
+                }
+                this._onRgbChanged();
+            });
+        }
+
+        this._customSwatch = new St.Button({
+            style: this._swatchStyle(this._customColor, false),
+        });
+        this._makeTooltip(this._customSwatch, _("Custom color"));
+        this._customSwatch.connect("clicked", () => {
+            this._applyColor(this._customColor);
+        });
+        customRow.add_child(this._customSwatch);
+
+        this._htmlEntry.clutter_text.connect("text-changed", () => {
+            if (this._syncingCustom) {
+                return;
+            }
+            this._onHtmlChanged();
+        });
+
+        this._syncCustomEntries(this._customColor);
+    }
+
+    _buildSwatchRow(colors) {
+        const row = new St.BoxLayout({
+            vertical: false,
+            style: "spacing: 2px;",
+        });
+        for (const hex of colors) {
+            row.add_child(this._makeSwatch(hex, hex.toUpperCase()));
+        }
+        return row;
+    }
+
+    _syncCustomEntries(hex) {
+        const normalized = normalizeHex(hex) || DEFAULT_CUSTOM;
+        const red = parseInt(normalized.slice(1, 3), 16);
+        const green = parseInt(normalized.slice(3, 5), 16);
+        const blue = parseInt(normalized.slice(5, 7), 16);
+        this._syncingCustom = true;
+        try {
+            this._htmlEntry.set_text(normalized.toUpperCase());
+            this._rgbEntries.r.set_text(String(red));
+            this._rgbEntries.g.set_text(String(green));
+            this._rgbEntries.b.set_text(String(blue));
+        } finally {
+            this._syncingCustom = false;
+        }
+        this._updateCustomSwatch();
+    }
+
+    _updateCustomSwatch() {
+        if (this._customSwatch) {
+            this._customSwatch.set_style(this._swatchStyle(this._customColor, this._isCurrentColor(this._customColor)));
+        }
+    }
+
+    _onHtmlChanged() {
+        const text = this._htmlEntry.get_text();
+        const normalized = normalizeHex(text);
+        if (!normalized) {
+            return;
+        }
+        this._customColor = normalized;
+        const red = parseInt(normalized.slice(1, 3), 16);
+        const green = parseInt(normalized.slice(3, 5), 16);
+        const blue = parseInt(normalized.slice(5, 7), 16);
+        this._syncingCustom = true;
+        try {
+            this._rgbEntries.r.set_text(String(red));
+            this._rgbEntries.g.set_text(String(green));
+            this._rgbEntries.b.set_text(String(blue));
+        } finally {
+            this._syncingCustom = false;
+        }
+        this._updateCustomSwatch();
+        this._persistColors();
+    }
+
+    _onRgbChanged() {
+        const values = [];
+        for (const key of ["r", "g", "b"]) {
+            const raw = this._rgbEntries[key].get_text().trim();
+            if (!/^\d{1,3}$/.test(raw)) {
+                return;
+            }
+            const value = parseInt(raw, 10);
+            if (value < 0 || value > 255) {
+                return;
+            }
+            values.push(value);
+        }
+        const hex = rgbToHex(values[0], values[1], values[2]);
+        this._customColor = hex;
+        this._syncingCustom = true;
+        try {
+            this._htmlEntry.set_text(hex.toUpperCase());
+        } finally {
+            this._syncingCustom = false;
+        }
+        this._updateCustomSwatch();
+        this._persistColors();
+    }
+
+    _persistColors() {
+        if (this._onColorsChanged) {
+            try {
+                this._onColorsChanged(this._recentColors.slice(), this._customColor);
+            } catch (e) {
+                global.logError("Sabauda: could not save the palette colors: " + e.message);
+            }
+        }
+    }
+
+    _applyColor(hex) {
+        const normalized = normalizeHex(hex);
+        if (!normalized) {
+            return;
+        }
+        this._color = hexToRgba(normalized);
+        this._recentColors = [normalized].concat(
+            this._recentColors.filter((value) => value !== normalized)
+        ).slice(0, RECENT_LIMIT);
+        if (this._selected) {
+            this._pushUndo();
+            this._selected.color = this._color.slice();
+            this._refreshObjectList();
+            this._drawingArea.queue_repaint();
+        }
+        this._refreshRecentColors();
+        this._updateCustomSwatch();
+        this._persistColors();
+    }
+
+    // Object list panel ------------------------------------------------------
+
+    _buildObjectPanel() {
+        this._objectPanel = new St.BoxLayout({
+            visible: false,
+            vertical: true,
+            reactive: true,
+            style: "padding: 6px; background-color: rgba(24, 24, 24, 0.96); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 10px;",
+        });
+        this._group.add_actor(this._objectPanel);
+
+        this._objectScroll = new St.ScrollView({
+            style: "max-height: 300px;",
+            hscrollbar_policy: St.PolicyType.NEVER,
+            vscrollbar_policy: St.PolicyType.AUTOMATIC,
+        });
+        this._objectList = new St.BoxLayout({
+            vertical: true,
+            style: "spacing: 2px; width: 210px;",
+        });
+        this._objectScroll.add_actor(this._objectList);
+        this._objectPanel.add_child(this._objectScroll);
+    }
+
+    _refreshObjectList() {
+        if (!this._objectList) {
+            return;
+        }
+        for (const child of this._objectList.get_children()) {
+            child.destroy();
+        }
+
+        if (this._annotations.length === 0) {
+            const empty = new St.Label({
+                text: _("No annotations"),
+                style: "color: #bbbbbb; font-size: 12px; padding: 6px 4px;",
+            });
+            this._objectList.add_child(empty);
+            return;
+        }
+
+        // Topmost annotation first.
+        for (let i = this._annotations.length - 1; i >= 0; i--) {
+            const annotation = this._annotations[i];
+            const selected = annotation === this._selected;
+            const row = new St.BoxLayout({
+                vertical: false,
+                reactive: true,
+                style: "spacing: 6px; padding: 3px 4px; border-radius: 5px; background-color: "
+                    + (selected ? "rgba(52, 152, 219, 0.58);" : "rgba(255, 255, 255, 0.0);"),
+            });
+
+            const icon = new St.DrawingArea({ reactive: false });
+            icon.set_size(ICON_BOX, ICON_BOX);
+            icon.connect("repaint", (actor) => {
+                this._drawIcon(actor, this._iconForType(annotation.type),
+                    [0.87, 0.87, 0.87, 1.0]);
+            });
+            row.add_child(icon);
+
+            let text = rgbaToHex(annotation.color).toUpperCase();
+            if (annotation.type === TOOL_TEXT) {
+                text = this._truncateText(annotation.text, 18);
+            }
+            const label = new St.Label({
+                text: text,
+                style: "font-size: 12px; color: #eeeeee;",
+            });
+            row.add_child(label);
+
+            const deleteButton = new St.Button({
+                style: "padding: 0px 5px; border-radius: 4px; background-color: rgba(255, 255, 255, 0.10);",
+            });
+            const deleteLabel = new St.Label({
+                text: "×",
+                style: "font-size: 14px; color: #ffaaaa; padding: 0 2px;",
+            });
+            deleteButton.set_child(deleteLabel);
+            this._makeTooltip(deleteButton, _("Delete"));
+            deleteButton.connect("clicked", () => {
+                this._hideTooltip();
+                this._deleteAnnotation(annotation);
+            });
+            row.add_child(deleteButton);
+
+            row.connect("button-press-event", () => {
+                this._selectAnnotation(annotation, true);
+                this._closePopups();
+                return Clutter.EVENT_STOP;
+            });
+            row.connect("enter-event", () => {
+                if (annotation !== this._selected) {
+                    row.set_style("spacing: 6px; padding: 3px 4px; border-radius: 5px; background-color: rgba(255, 255, 255, 0.16);");
+                }
+                return Clutter.EVENT_PROPAGATE;
+            });
+            row.connect("leave-event", () => {
+                if (annotation !== this._selected) {
+                    row.set_style("spacing: 6px; padding: 3px 4px; border-radius: 5px; background-color: rgba(255, 255, 255, 0.0);");
+                }
+                return Clutter.EVENT_PROPAGATE;
+            });
+
+            this._objectList.add_child(row);
+        }
+    }
+
+    _iconForType(type) {
+        if (type === TOOL_TEXT) {
+            return "text";
+        }
+        if (type === TOOL_HIGHLIGHT) {
+            return "highlight";
+        }
+        if (type === TOOL_PEN) {
+            return "pen";
+        }
+        if (type === TOOL_LINE) {
+            return "line";
+        }
+        if (type === TOOL_ARROW) {
+            return "arrow";
+        }
+        if (type === TOOL_ELLIPSE) {
+            return "ellipse";
+        }
+        return "rect";
+    }
+
+    _truncateText(text, maxLength) {
+        const value = String(text || "").replace(/\s+/g, " ").trim();
+        if (value.length <= maxLength) {
+            return "«" + value + "»";
+        }
+        return "«" + value.slice(0, maxLength - 1) + "…»";
+    }
+
+    // Popups -----------------------------------------------------------------
+
+    _togglePopup(name, anchor) {
+        const target = name === "palette" ? this._palettePanel : this._objectPanel;
+        if (this._activePopup === target && this._activePopupAnchor === anchor) {
+            this._closePopups();
+            return;
+        }
+        this._closePopups();
+        this._hideTooltip();
+
+        if (name === "palette") {
+            this._syncCustomEntries(this._customColor);
+            this._refreshRecentColors();
+        } else {
+            this._refreshObjectList();
+        }
+
+        this._activePopup = target;
+        this._activePopupAnchor = anchor;
+        target.show();
+        this._group.set_child_above_sibling(target, null);
+        this._positionPopup(target, anchor);
+    }
+
+    _positionPopup(popup, anchor) {
+        if (!this._monitor) {
+            return;
+        }
+        const monitor = this._monitor;
+        let position = [0, 0];
+        let size = [0, 0];
+        try {
+            position = anchor.get_transformed_position();
+            size = anchor.get_transformed_size();
+        } catch (e) {
+            position = [this._toolbarX, this._toolbarY];
+            size = [this._toolbarWidth, this._toolbarHeight];
+        }
+        const preferred = popup.get_preferred_size();
+        const width = preferred[2] || preferred[0] || 0;
+        const height = preferred[3] || preferred[1] || 0;
+
+        let x = Math.round(position[0] + (size[0] - width) / 2);
+        let y = Math.round(position[1] + size[1] + 6);
+        x = Math.max(monitor.x + 4, Math.min(monitor.x + monitor.width - width - 4, x));
+        if (y + height > monitor.y + monitor.height - 4) {
+            y = Math.round(position[1] - height - 6);
+        }
+        y = Math.max(monitor.y + 4, y);
+        popup.set_position(x, y);
+    }
+
+    _closePopups() {
+        if (this._palettePanel) {
+            this._palettePanel.hide();
+        }
+        if (this._objectPanel) {
+            this._objectPanel.hide();
+        }
+        this._activePopup = null;
+        this._activePopupAnchor = null;
+    }
+
+    _isDescendant(actor, ancestor) {
+        let current = actor;
+        while (current) {
+            if (current === ancestor) {
+                return true;
+            }
+            current = current.get_parent();
+        }
+        return false;
+    }
+
+    _isInPopupOrToolbar(actor) {
+        if (this._toolbar && this._isDescendant(actor, this._toolbar)) {
+            return true;
+        }
+        if (this._palettePanel && this._isDescendant(actor, this._palettePanel)) {
+            return true;
+        }
+        if (this._objectPanel && this._isDescendant(actor, this._objectPanel)) {
+            return true;
+        }
+        return false;
     }
 
     _updateToolStates() {
@@ -366,15 +904,6 @@ var AnnotationEditor = class AnnotationEditor {
             const entry = this._toolButtons[tool];
             entry.selected = tool === this._tool;
             entry.apply();
-        }
-    }
-
-    _updateColorStates() {
-        for (const entry of this._colorButtons) {
-            const selected = entry.color.rgba[0] === this._color[0]
-                && entry.color.rgba[1] === this._color[1]
-                && entry.color.rgba[2] === this._color[2];
-            entry.button.set_style(this._colorStyle(entry.color.rgba, selected));
         }
     }
 
@@ -436,6 +965,7 @@ var AnnotationEditor = class AnnotationEditor {
         this._dragOffsetX = x - this._toolbarX;
         this._dragOffsetY = y - this._toolbarY;
         this._hideTooltip();
+        this._closePopups();
         return Clutter.EVENT_STOP;
     }
 
@@ -488,15 +1018,34 @@ var AnnotationEditor = class AnnotationEditor {
     }
 
     _onCapturedEvent(event) {
-        if (!this._draggingToolbar) {
+        const type = event.type();
+        if (this._draggingToolbar) {
+            if (type === Clutter.EventType.MOTION) {
+                return this._moveToolbarDrag(event);
+            }
+            if (type === Clutter.EventType.BUTTON_RELEASE) {
+                return this._endToolbarDrag();
+            }
             return Clutter.EVENT_PROPAGATE;
         }
-        const type = event.type();
-        if (type === Clutter.EventType.MOTION) {
-            return this._moveToolbarDrag(event);
+
+        if (this._dragState) {
+            if (type === Clutter.EventType.MOTION) {
+                return this._moveAnnotationDrag(event);
+            }
+            if (type === Clutter.EventType.BUTTON_RELEASE) {
+                return this._endAnnotationDrag();
+            }
+            return Clutter.EVENT_PROPAGATE;
         }
-        if (type === Clutter.EventType.BUTTON_RELEASE) {
-            return this._endToolbarDrag();
+
+        if (this._activePopup && type === Clutter.EventType.BUTTON_PRESS) {
+            const source = event.get_source();
+            if (!this._isInPopupOrToolbar(source)) {
+                this._closePopups();
+                this._hideTooltip();
+                return Clutter.EVENT_STOP;
+            }
         }
         return Clutter.EVENT_PROPAGATE;
     }
@@ -536,6 +1085,17 @@ var AnnotationEditor = class AnnotationEditor {
         cr.setLineJoin(Cairo.LineJoin.ROUND);
 
         switch (name) {
+        case "select":
+            cr.moveTo(5, 3);
+            cr.lineTo(5, 15.5);
+            cr.lineTo(8.6, 12.2);
+            cr.lineTo(11, 16.5);
+            cr.lineTo(13.2, 15.4);
+            cr.lineTo(10.8, 11.4);
+            cr.lineTo(15, 11);
+            cr.closePath();
+            cr.stroke();
+            break;
         case "rect":
             cr.rectangle(4, 5, 12, 10);
             cr.stroke();
@@ -576,6 +1136,32 @@ var AnnotationEditor = class AnnotationEditor {
             cr.lineTo(15, 5);
             cr.moveTo(10, 5);
             cr.lineTo(10, 16);
+            cr.stroke();
+            break;
+        case "palette":
+            cr.arc(10, 10, 6.5, 0, 2 * Math.PI);
+            cr.stroke();
+            for (const [x, y] of [[7, 8.5], [10, 6.8], [13, 9]]) {
+                cr.arc(x, y, 1.3, 0, 2 * Math.PI);
+                cr.fill();
+            }
+            cr.arc(12.6, 12.8, 1.2, 0, 2 * Math.PI);
+            cr.fill();
+            break;
+        case "list":
+            for (const y of [6, 10, 14]) {
+                cr.moveTo(9, y);
+                cr.lineTo(16, y);
+                cr.stroke();
+                cr.arc(5, y, 1.25, 0, 2 * Math.PI);
+                cr.fill();
+            }
+            break;
+        case "remove":
+            cr.arc(10, 10, 6.5, 0, 2 * Math.PI);
+            cr.stroke();
+            cr.moveTo(6.8, 10);
+            cr.lineTo(13.2, 10);
             cr.stroke();
             break;
         case "undo":
@@ -820,7 +1406,66 @@ var AnnotationEditor = class AnnotationEditor {
         if (this._draft) {
             this._drawAnnotation(cr, this._draft);
         }
+        if (this._selected && this._annotations.indexOf(this._selected) !== -1) {
+            this._drawSelection(cr, this._selected);
+        }
         cr.restore();
+    }
+
+    _drawSelection(cr, annotation) {
+        const bounds = this._annotationBounds(annotation);
+        if (!bounds) {
+            return;
+        }
+        const pad = 4;
+        cr.save();
+        cr.setSourceRGBA(0.35, 0.68, 1.0, 0.95);
+        cr.setLineWidth(1.6 / this._scale);
+        cr.setDash([6 / this._scale, 4 / this._scale], 0);
+        cr.rectangle(bounds.x - pad, bounds.y - pad,
+            bounds.width + pad * 2, bounds.height + pad * 2);
+        cr.stroke();
+        cr.restore();
+    }
+
+    _annVisibleWidth(annotation) {
+        if (annotation.type === TOOL_HIGHLIGHT) {
+            return annotation.width * 6;
+        }
+        return annotation.width;
+    }
+
+    _annotationBounds(annotation) {
+        if (annotation.points && annotation.points.length > 0) {
+            let minX = Infinity;
+            let minY = Infinity;
+            let maxX = -Infinity;
+            let maxY = -Infinity;
+            const half = this._annVisibleWidth(annotation) / 2;
+            for (const point of annotation.points) {
+                minX = Math.min(minX, point[0] - half);
+                minY = Math.min(minY, point[1] - half);
+                maxX = Math.max(maxX, point[0] + half);
+                maxY = Math.max(maxY, point[1] + half);
+            }
+            return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+        }
+        if (annotation.type === TOOL_TEXT) {
+            const layout = this._createTextLayout(annotation.text, annotation.fontSize);
+            if (!layout) {
+                return { x: annotation.x, y: annotation.y, width: 1, height: 1 };
+            }
+            const [width, height] = layout.get_pixel_size();
+            return { x: annotation.x, y: annotation.y, width: width, height: height };
+        }
+        const x = Math.min(annotation.x1, annotation.x2);
+        const y = Math.min(annotation.y1, annotation.y2);
+        return {
+            x: x,
+            y: y,
+            width: Math.abs(annotation.x2 - annotation.x1),
+            height: Math.abs(annotation.y2 - annotation.y1),
+        };
     }
 
     _drawImage(cr) {
@@ -951,6 +1596,163 @@ var AnnotationEditor = class AnnotationEditor {
         return layout;
     }
 
+    // Selection and hit testing ---------------------------------------------
+
+    _distanceToSegment(point, start, end) {
+        const dx = end[0] - start[0];
+        const dy = end[1] - start[1];
+        const lengthSquared = dx * dx + dy * dy;
+        if (lengthSquared === 0) {
+            return Math.sqrt((point[0] - start[0]) * (point[0] - start[0])
+                + (point[1] - start[1]) * (point[1] - start[1]));
+        }
+        let t = ((point[0] - start[0]) * dx + (point[1] - start[1]) * dy) / lengthSquared;
+        t = Math.max(0, Math.min(1, t));
+        const px = start[0] + t * dx;
+        const py = start[1] + t * dy;
+        return Math.sqrt((point[0] - px) * (point[0] - px) + (point[1] - py) * (point[1] - py));
+    }
+
+    _hitAnnotation(annotation, point) {
+        const tolerance = 8 / this._scale + this._annVisibleWidth(annotation) / 2;
+
+        if (annotation.points) {
+            const points = annotation.type === TOOL_ARROW
+                ? annotation.points.slice(-2)
+                : annotation.points;
+            for (let i = 1; i < points.length; i++) {
+                if (this._distanceToSegment(point, points[i - 1], points[i]) <= tolerance) {
+                    return true;
+                }
+            }
+            if (points.length === 1) {
+                const dx = point[0] - points[0][0];
+                const dy = point[1] - points[0][1];
+                return Math.sqrt(dx * dx + dy * dy) <= tolerance;
+            }
+            return false;
+        }
+
+        if (annotation.type === TOOL_TEXT) {
+            const bounds = this._annotationBounds(annotation);
+            return point[0] >= bounds.x - tolerance && point[0] <= bounds.x + bounds.width + tolerance
+                && point[1] >= bounds.y - tolerance && point[1] <= bounds.y + bounds.height + tolerance;
+        }
+
+        const bounds = this._annotationBounds(annotation);
+        return point[0] >= bounds.x - tolerance && point[0] <= bounds.x + bounds.width + tolerance
+            && point[1] >= bounds.y - tolerance && point[1] <= bounds.y + bounds.height + tolerance;
+    }
+
+    _hitTest(point) {
+        for (let i = this._annotations.length - 1; i >= 0; i--) {
+            if (this._hitAnnotation(this._annotations[i], point)) {
+                return this._annotations[i];
+            }
+        }
+        return null;
+    }
+
+    _selectAnnotation(annotation, switchToSelectTool) {
+        this._selected = annotation || null;
+        if (annotation && annotation.type === TOOL_TEXT) {
+            this._entry.set_text(annotation.text);
+        }
+        if (annotation && switchToSelectTool) {
+            this._tool = TOOL_SELECT;
+            this._updateToolStates();
+        }
+        this._refreshObjectList();
+        if (this._drawingArea) {
+            this._drawingArea.queue_repaint();
+        }
+    }
+
+    _shiftAnnotation(annotation, dx, dy) {
+        if (dx === 0 && dy === 0) {
+            return;
+        }
+        if (annotation.points) {
+            for (const point of annotation.points) {
+                point[0] += dx;
+                point[1] += dy;
+            }
+            return;
+        }
+        if (annotation.type === TOOL_TEXT) {
+            annotation.x += dx;
+            annotation.y += dy;
+            return;
+        }
+        annotation.x1 += dx;
+        annotation.y1 += dy;
+        annotation.x2 += dx;
+        annotation.y2 += dy;
+    }
+
+    _startAnnotationDrag(annotation, point) {
+        this._dragState = {
+            annotation: annotation,
+            lastX: point[0],
+            lastY: point[1],
+            moved: false,
+        };
+    }
+
+    _moveAnnotationDrag(event) {
+        if (!this._dragState) {
+            return Clutter.EVENT_PROPAGATE;
+        }
+        const point = this._eventToImage(event);
+        const dx = point[0] - this._dragState.lastX;
+        const dy = point[1] - this._dragState.lastY;
+        if (dx === 0 && dy === 0) {
+            return Clutter.EVENT_STOP;
+        }
+        if (!this._dragState.moved) {
+            this._pushUndo();
+            this._dragState.moved = true;
+        }
+        this._shiftAnnotation(this._dragState.annotation, dx, dy);
+        this._dragState.lastX = point[0];
+        this._dragState.lastY = point[1];
+        this._drawingArea.queue_repaint();
+        return Clutter.EVENT_STOP;
+    }
+
+    _endAnnotationDrag() {
+        if (!this._dragState) {
+            return Clutter.EVENT_PROPAGATE;
+        }
+        const moved = this._dragState.moved;
+        this._dragState = null;
+        if (moved) {
+            this._refreshObjectList();
+        }
+        return Clutter.EVENT_STOP;
+    }
+
+    _deleteSelected() {
+        if (!this._selected) {
+            return;
+        }
+        this._deleteAnnotation(this._selected);
+    }
+
+    _deleteAnnotation(annotation) {
+        const index = this._annotations.indexOf(annotation);
+        if (index === -1) {
+            return;
+        }
+        this._pushUndo();
+        this._annotations.splice(index, 1);
+        if (this._selected === annotation) {
+            this._selected = null;
+        }
+        this._refreshObjectList();
+        this._drawingArea.queue_repaint();
+    }
+
     // Interaction ------------------------------------------------------------
 
     _eventToImage(event) {
@@ -964,7 +1766,21 @@ var AnnotationEditor = class AnnotationEditor {
     _onPress(event) {
         const point = this._eventToImage(event);
 
+        if (this._tool === TOOL_SELECT) {
+            const hit = this._hitTest(point);
+            if (hit) {
+                this._selectAnnotation(hit, false);
+                this._startAnnotationDrag(hit, point);
+            } else {
+                this._selectAnnotation(null);
+            }
+            return Clutter.EVENT_STOP;
+        }
+
         if (this._tool === TOOL_TEXT) {
+            if (this._selected) {
+                this._selectAnnotation(null);
+            }
             const text = this._entry.get_text().trim();
             if (text) {
                 // The text is already typed: place it right away.
@@ -974,6 +1790,10 @@ var AnnotationEditor = class AnnotationEditor {
                 this._entry.grab_key_focus();
             }
             return Clutter.EVENT_STOP;
+        }
+
+        if (this._selected) {
+            this._selectAnnotation(null);
         }
 
         if (this._tool === TOOL_LINE || this._tool === TOOL_ARROW) {
@@ -1007,7 +1827,7 @@ var AnnotationEditor = class AnnotationEditor {
     }
 
     _onMotion(event) {
-        if (!this._draft) {
+        if (!this._draft || this._dragState) {
             return Clutter.EVENT_PROPAGATE;
         }
         const point = this._eventToImage(event);
@@ -1031,7 +1851,7 @@ var AnnotationEditor = class AnnotationEditor {
     }
 
     _onRelease(event) {
-        if (!this._draft) {
+        if (!this._draft || this._dragState) {
             return Clutter.EVENT_PROPAGATE;
         }
         const draft = this._draft;
@@ -1052,8 +1872,26 @@ var AnnotationEditor = class AnnotationEditor {
 
         this._pushUndo();
         this._annotations.push(draft);
+        this._refreshObjectList();
         this._drawingArea.queue_repaint();
         return Clutter.EVENT_STOP;
+    }
+
+    _isTextInputFocused() {
+        let focused = null;
+        try {
+            focused = global.stage.get_key_focus();
+        } catch (e) {
+            return false;
+        }
+        let current = focused;
+        while (current) {
+            if (current instanceof St.Entry) {
+                return true;
+            }
+            current = current.get_parent();
+        }
+        return false;
     }
 
     _onKeyPress(event) {
@@ -1062,9 +1900,25 @@ var AnnotationEditor = class AnnotationEditor {
         const ctrl = (state & Clutter.ModifierType.CONTROL_MASK) !== 0;
 
         if (symbol === Clutter.KEY_Escape) {
+            if (this._activePopup) {
+                this._closePopups();
+                return Clutter.EVENT_STOP;
+            }
             this._cancel();
             return Clutter.EVENT_STOP;
         }
+
+        const typing = this._isTextInputFocused();
+        if (!typing && (symbol === Clutter.KEY_Delete || symbol === Clutter.KEY_BackSpace)) {
+            if (this._selected) {
+                this._deleteSelected();
+                return Clutter.EVENT_STOP;
+            }
+        }
+        if (typing) {
+            return Clutter.EVENT_PROPAGATE;
+        }
+
         if (ctrl && (symbol === Clutter.KEY_z || symbol === Clutter.KEY_Z)) {
             this._undo();
             return Clutter.EVENT_STOP;
@@ -1081,10 +1935,24 @@ var AnnotationEditor = class AnnotationEditor {
     }
 
     _commitText() {
+        const text = this._entry.get_text().trim();
+
+        // Enter updates the selected text annotation instead of adding a new
+        // one, so the text of an existing object can be edited.
+        if (this._selected && this._selected.type === TOOL_TEXT) {
+            if (text && text !== this._selected.text) {
+                this._pushUndo();
+                this._selected.text = text;
+                this._refreshObjectList();
+                this._drawingArea.queue_repaint();
+            }
+            this._textAnchor = null;
+            return;
+        }
+
         if (!this._textAnchor) {
             return;
         }
-        const text = this._entry.get_text().trim();
         if (!text) {
             return;
         }
@@ -1104,32 +1972,45 @@ var AnnotationEditor = class AnnotationEditor {
             text: text,
             fontSize: this._fontSize,
         });
+        this._refreshObjectList();
         this._drawingArea.queue_repaint();
     }
 
     // History ----------------------------------------------------------------
 
+    _cloneAnnotations() {
+        return this._annotations.map((annotation) => JSON.parse(JSON.stringify(annotation)));
+    }
+
     _pushUndo() {
-        this._undoStack.push(this._annotations.slice());
+        this._undoStack.push(this._cloneAnnotations());
         this._redoStack = [];
+    }
+
+    _restoreSelection() {
+        if (this._selected && this._annotations.indexOf(this._selected) === -1) {
+            this._selected = null;
+        }
+        this._refreshObjectList();
+        this._drawingArea.queue_repaint();
     }
 
     _undo() {
         if (this._undoStack.length === 0) {
             return;
         }
-        this._redoStack.push(this._annotations.slice());
+        this._redoStack.push(this._cloneAnnotations());
         this._annotations = this._undoStack.pop();
-        this._drawingArea.queue_repaint();
+        this._restoreSelection();
     }
 
     _redo() {
         if (this._redoStack.length === 0) {
             return;
         }
-        this._undoStack.push(this._annotations.slice());
+        this._undoStack.push(this._cloneAnnotations());
         this._annotations = this._redoStack.pop();
-        this._drawingArea.queue_repaint();
+        this._restoreSelection();
     }
 
     _clear() {
@@ -1138,6 +2019,8 @@ var AnnotationEditor = class AnnotationEditor {
         }
         this._pushUndo();
         this._annotations = [];
+        this._selected = null;
+        this._refreshObjectList();
         this._drawingArea.queue_repaint();
     }
 

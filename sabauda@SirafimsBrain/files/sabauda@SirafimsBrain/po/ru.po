@@ -4,7 +4,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: sabauda@SirafimsBrain 0.5.0\n"
+"Project-Id-Version: sabauda@SirafimsBrain 0.6.0\n"
 "Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
 "POT-Creation-Date: 2026-12-17 19:11+0200\n"
 "PO-Revision-Date: 2026-12-17 19:00+0200\n"
@@ -422,3 +422,47 @@ msgstr "Цвет аннотаций"
 #. schema.json->annotation-color->tooltip
 msgid "Default color of the annotations, as a hexadecimal RGB value."
 msgstr "Цвет аннотаций по умолчанию в виде шестнадцатеричного значения RGB."
+
+msgid "Select object"
+msgstr "Выбрать объект"
+
+msgid "Colors"
+msgstr "Цвета"
+
+msgid "HTML color"
+msgstr "Цвет HTML"
+
+msgid "Custom color"
+msgstr "Свой цвет"
+
+msgid "Objects"
+msgstr "Объекты"
+
+msgid "No annotations"
+msgstr "Нет аннотаций"
+
+msgid "Delete"
+msgstr "Удалить"
+
+msgid "Delete selected object"
+msgstr "Удалить выбранный объект"
+
+msgid "Recent annotation colors"
+msgstr "Последние цвета аннотаций"
+
+msgid ""
+"Last four colors chosen in the annotation palette, as comma separated"
+"hexadecimal values. Managed by the annotation editor."
+msgstr ""
+"Последние четыре цвета, выбранные в палитре аннотаций, в виде"
+"шестнадцатеричных значений через запятую. Управляется редактором аннотаций."
+
+msgid "Custom annotation color"
+msgstr "Свой цвет аннотаций"
+
+msgid ""
+"Last custom color entered in the annotation palette, as a hexadecimal value."
+"Managed by the annotation editor."
+msgstr ""
+"Последний свой цвет, введённый в палитре аннотаций, в виде"
+"шестнадцатеричного значения. Управляется редактором аннотаций."

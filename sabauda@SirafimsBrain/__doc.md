@@ -1,14 +1,17 @@
 # Sabauda — technical documentation
 
-> Status: **base implementation (0.5.0).** The `Cinnamon.Screenshot`
+> Status: **base implementation (0.6.0).** The `Cinnamon.Screenshot`
 > backend implements fullscreen, window and area capture. The applet menu
 > triggers them, saves PNG files to the configured directory, copies the
 > image to the clipboard, shows notifications and supports delay, pointer,
 > frame and flash settings. A native annotation editor (rectangle,
 > ellipse, arrow, straight line, freehand line, highlight, text) is
 > implemented on top of Cairo/Pango inside the Cinnamon process — no extra
-> package is needed. It has a floating, movable toolbar with icon buttons
-> and opens after a capture by default. UI strings are localized into
+> package is needed. It has a floating, movable toolbar with icon buttons,
+> a color palette (last four colors, grayscale, classic web colors, lighter
+> and darker tones, HTML/RGB custom color), and selectable, draggable,
+> editable annotation objects with an object list. It opens after a capture
+> by default. UI strings are localized into
 > Russian, German and Traditional Chinese, with English as the default
 > fallback. Portal/CLI fallbacks and filename settings beyond the current
 > GLib pattern are still planned.
@@ -38,7 +41,7 @@ Reference spices consulted for structure/metadata only (no code copied):
 | UUID (directory names everywhere) | `sabauda@SirafimsBrain` |
 | Display name (`metadata.json:name`) | `Sabauda` |
 | Author (`info.json:author`, GitHub user) | `SirafimsBrain` |
-| Version (`metadata.json:version`) | `0.5.0` (bump rules: see repo `AGENTS.md`) |
+| Version (`metadata.json:version`) | `0.6.0` (bump rules: see repo `AGENTS.md`) |
 | License | GPLv3 (repo root `LICENSE`) |
 | Repository | https://github.com/SirafimsBrain/Cinnamon |
 
@@ -397,10 +400,12 @@ Stretching the canvas over two screens would cut the screenshot in half.
 ### 10.2 Tools and history
 
 Rectangle, ellipse, arrow, straight line, freehand line (pen), highlighter
-(translucent) and text. Six colour swatches, undo/redo (`Ctrl+Z` /
-`Ctrl+Y`), clear, save and cancel. `Escape` cancels without touching the
-saved file. Tool labels are used as translated tooltips/accessible names;
-the toolbar itself shows icons, not text buttons.
+(translucent) and text, plus a select tool. The toolbar shows the last four
+colors, undo/redo (`Ctrl+Z` / `Ctrl+Y`), clear, delete selected, the text
+entry, save and cancel. `Escape` cancels without touching the saved file
+(or closes an open popup first). Tool labels are used as translated
+tooltips/accessible names; the toolbar itself shows icons, not text
+buttons.
 
 The ellipse is built as a polyline instead of `cairo.arc()` under a
 scaled context, because scaling a Cairo context also scales the pen width.
@@ -414,12 +419,25 @@ and tooltips, `Clutter` for events and `Cairo` (`St.DrawingArea` repaint)
 for the vector icons and colour swatches. No extra package, external icon
 theme or binary asset is needed.
 
-- Icon buttons: drag grip, rectangle, ellipse, arrow, straight line,
-  freehand line, highlighter, text, undo, redo, clear, save and cancel.
-  The icons are drawn by `_drawIcon()` at 20x20 with Cairo; the selected
-  tool gets a blue highlight, hover gets a lighter background, and a
-  small `St.Label` tooltip shows the localized tool name.
-- Colour swatches are six circles; the active colour has a white ring.
+- Icon buttons: drag grip, select, rectangle, ellipse, arrow, straight
+  line, freehand line, highlighter, text, color palette, object list, undo,
+  redo, clear, delete selected, save and cancel. The icons are drawn by
+  `_drawIcon()` at 20x20 with Cairo; the selected tool gets a blue
+  highlight, hover gets a lighter background, and a small `St.Label`
+  tooltip shows the localized tool name.
+- The last four chosen colors are shown as swatches on the toolbar. The
+  palette button opens a panel with four rows of 16 swatches: grayscale
+  from white to black, the 16 classic web colors, lighter and darker
+  half-tone rows of those colors, and a row with HTML and R/G/B entries
+  (kept in sync in both directions) plus a custom color preview. Recent
+  and custom colors are stored in the applet settings (`recent-colors`,
+  `custom-color`), so they persist between Cinnamon sessions.
+- The object list button opens a panel listing annotations topmost first
+  with a type icon and the base parameter (color hex or truncated text
+  start, plus a delete button). Selecting an object switches to the select
+  tool; objects can be dragged on the canvas, deleted with Delete/Backspace
+  or the toolbar button, recolored with the palette, and selected text
+  objects are edited through the toolbar text entry and Enter.
 - A drag handle (six dots) and the empty toolbar background start a drag.
   `captured-event` on the overlay tracks motion and release until the
   pointer is released, even over a button, and the position is clamped to
@@ -648,10 +666,27 @@ review (export/widgets → event handlers → settings) found and fixed:
 7. Translation catalogs were missing entirely; English source + ru/de/zh_TW
    catalogs and dev install compilation were added.
 
-Remaining known issues are listed in §8: no move/resize of existing
-annotations, no crop, portal/CLI capture fallbacks are still planned, and
-real pointer interaction on HiDPI/multi-monitor configurations still needs
-a manual Cinnamon test.
+### 13.1 Changes in 0.6.0
+
+- Added the recent-four-color strip, the pentagonal color palette popup
+  (grayscale, 16 classic web colors, lighter/darker rows, HTML/RGB custom
+  fields with two-way conversion) and persistence through the applet
+  settings `recent-colors` and `custom-color`.
+- Added annotation hit testing, selection with a dashed outline, dragging
+  with the select tool, deletion, recoloring and text editing; added the
+  object list popup with type icons, color/text preview and per-item delete.
+- All of this uses only Cairo, Pango, Clutter and St already shipped with
+  Cinnamon: no third-party library is needed.
+- Verified in the live session (`node --check`, JSON validation, `msgfmt -c`,
+  Cinnamon restart, editor open, palette rows 16/16/16/16 + 6 custom
+  controls, recent color order, HTML↔RGB sync, drawing, selection, drag
+  move, recoloring, text edit, object list labels, deletion, popup toggles,
+  settings binding and no Sabauda errors in `~/.xsession-errors`). The
+  palette and list popup visuals still need a manual look in Cinnamon.
+
+Remaining known issues are listed in §8: no crop, portal/CLI capture
+fallbacks are still planned, and real pointer interaction on HiDPI/multi-
+monitor configurations still needs a manual Cinnamon test.
 
 ## 14. References
 

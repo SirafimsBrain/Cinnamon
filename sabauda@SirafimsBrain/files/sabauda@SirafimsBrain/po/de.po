@@ -4,7 +4,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: sabauda@SirafimsBrain 0.5.0\n"
+"Project-Id-Version: sabauda@SirafimsBrain 0.6.0\n"
 "Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
 "POT-Creation-Date: 2026-12-17 19:11+0200\n"
 "PO-Revision-Date: 2026-12-17 19:00+0200\n"
@@ -430,3 +430,47 @@ msgstr "Annotationsfarbe"
 #. schema.json->annotation-color->tooltip
 msgid "Default color of the annotations, as a hexadecimal RGB value."
 msgstr "Standardfarbe der Annotationen als hexadezimaler RGB-Wert."
+
+msgid "Select object"
+msgstr "Objekt auswählen"
+
+msgid "Colors"
+msgstr "Farben"
+
+msgid "HTML color"
+msgstr "HTML-Farbe"
+
+msgid "Custom color"
+msgstr "Eigene Farbe"
+
+msgid "Objects"
+msgstr "Objekte"
+
+msgid "No annotations"
+msgstr "Keine Annotationen"
+
+msgid "Delete"
+msgstr "Löschen"
+
+msgid "Delete selected object"
+msgstr "Ausgewähltes Objekt löschen"
+
+msgid "Recent annotation colors"
+msgstr "Letzte Annotationsfarben"
+
+msgid ""
+"Last four colors chosen in the annotation palette, as comma separated"
+"hexadecimal values. Managed by the annotation editor."
+msgstr ""
+"Die letzten vier in der Annotationspalette gewählten Farben als hexadezimale"
+"Werte, durch Kommas getrennt. Wird vom Annotationseditor verwaltet."
+
+msgid "Custom annotation color"
+msgstr "Eigene Annotationsfarbe"
+
+msgid ""
+"Last custom color entered in the annotation palette, as a hexadecimal value."
+"Managed by the annotation editor."
+msgstr ""
+"Die letzte in der Annotationspalette eingegebene eigene Farbe als"
+"hexadezimaler Wert. Wird vom Annotationseditor verwaltet."

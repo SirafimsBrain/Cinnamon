@@ -47,6 +47,8 @@ class SabaudaApplet extends Applet.IconApplet {
         this._settings.bind("flash", "flashOnCapture");
         this._settings.bind("annotate-after-capture", "annotateAfterCapture");
         this._settings.bind("annotation-color", "annotationColor");
+        this._settings.bind("recent-colors", "recentColors");
+        this._settings.bind("custom-color", "customColor");
 
         this._capturing = false;
         this._delaySourceId = 0;
@@ -205,9 +207,18 @@ class SabaudaApplet extends Applet.IconApplet {
     async _annotateFile(path) {
         let editor = null;
         try {
+            const recent = (this.recentColors || "").split(",")
+                .map((value) => value.trim())
+                .filter((value) => value.length > 0);
             editor = new AnnotationEditorClass({
                 path: path,
                 color: this._parseColor(this.annotationColor),
+                recentColors: recent,
+                customColor: this.customColor,
+                onColorsChanged: (recentColors, customColor) => {
+                    this.recentColors = recentColors.join(",");
+                    this.customColor = customColor;
+                },
             });
             this._editor = editor;
             const result = await editor.open();
