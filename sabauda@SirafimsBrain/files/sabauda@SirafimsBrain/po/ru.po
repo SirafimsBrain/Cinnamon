@@ -4,7 +4,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: sabauda@SirafimsBrain 0.7.0\n"
+"Project-Id-Version: sabauda@SirafimsBrain 0.7.1\n"
 "Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
 "POT-Creation-Date: 2026-12-17 19:11+0200\n"
 "PO-Revision-Date: 2026-12-17 19:00+0200\n"
@@ -520,5 +520,5 @@ msgstr "Sabauda — апплет скриншотов для рабочего с
 "обмена, при необходимости сохраняет его в файл и открывает встроенный"
 "редактор аннотаций с инструментами рисования, размытия и текста."
 
-msgid "Version 0.7.0"
-msgstr "Версия 0.7.0"
+msgid "Version 0.7.1"
+msgstr "Версия 0.7.1"

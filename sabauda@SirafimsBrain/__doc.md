@@ -1,6 +1,6 @@
 # Sabauda — technical documentation
 
-> Status: **base implementation (0.7.0).** The `Cinnamon.Screenshot`
+> Status: **base implementation (0.7.1).** The `Cinnamon.Screenshot`
 > backend implements fullscreen, window and area capture. The applet menu
 > triggers them, optionally saves PNG files to the configured directory,
 > copies the image to the clipboard, shows notifications and supports delay,
@@ -42,7 +42,7 @@ Reference spices consulted for structure/metadata only (no code copied):
 | UUID (directory names everywhere) | `sabauda@SirafimsBrain` |
 | Display name (`metadata.json:name`) | `Sabauda` |
 | Author (`info.json:author`, GitHub user) | `SirafimsBrain` |
-| Version (`metadata.json:version`) | `0.7.0` (bump rules: see repo `AGENTS.md`) |
+| Version (`metadata.json:version`) | `0.7.1` (bump rules: see repo `AGENTS.md`) |
 | License | GPLv3 (repo root `LICENSE`) |
 | Repository | https://github.com/SirafimsBrain/Cinnamon |
 
@@ -705,6 +705,14 @@ review (export/widgets → event handlers → settings) found and fixed:
    delivered to the overlay.
 7. Translation catalogs were missing entirely; English source + ru/de/zh_TW
    catalogs and dev install compilation were added.
+
+### 13.3 Changes in 0.7.1
+
+- Fixed freehand tools (pen, highlighter, blur brush) stretching the stroke
+  when the pointer leaves the drawing area while the button is held. The
+  draft motion and release are now handled in the captured phase on the
+  editor group, so the stroke follows the pointer over the toolbar and the
+  margins and always ends on button release.
 
 ### 13.2 Changes in 0.7.0
 

@@ -1206,6 +1206,20 @@ var AnnotationEditor = class AnnotationEditor {
             return Clutter.EVENT_PROPAGATE;
         }
 
+        // A draft must follow the pointer also when the pointer leaves the
+        // drawing area (for example, when it crosses the toolbar or the
+        // margin around the screenshot). Otherwise the drawing area gets no
+        // motion or release there, the draft stays active, and the next
+        // motion stretches the stroke to the new pointer position.
+        if (this._draft) {
+            if (type === Clutter.EventType.MOTION) {
+                return this._updateDraft(event);
+            }
+            if (type === Clutter.EventType.BUTTON_RELEASE) {
+                return this._finishDraft();
+            }
+        }
+
         if (this._activePopup && type === Clutter.EventType.BUTTON_PRESS) {
             const source = event.get_source();
             if (!this._isInPopupOrToolbar(source)) {
@@ -2260,6 +2274,10 @@ var AnnotationEditor = class AnnotationEditor {
         if (!this._draft || this._dragState) {
             return Clutter.EVENT_PROPAGATE;
         }
+        return this._updateDraft(event);
+    }
+
+    _updateDraft(event) {
         const point = this._eventToImage(event);
 
         if (this._draft.points) {
@@ -2284,6 +2302,10 @@ var AnnotationEditor = class AnnotationEditor {
         if (!this._draft || this._dragState) {
             return Clutter.EVENT_PROPAGATE;
         }
+        return this._finishDraft();
+    }
+
+    _finishDraft() {
         const draft = this._draft;
         this._draft = null;
 
