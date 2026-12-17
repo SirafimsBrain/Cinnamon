@@ -30,6 +30,22 @@ fi
 ln -sfn "$SOURCE" "$TARGET"
 echo "Installed dev copy: $TARGET -> $SOURCE"
 
+# Install translations the same way Cinnamon's own harvester does: compile
+# every po/<lang>.po into ~/.local/share/locale/<lang>/LC_MESSAGES/<UUID>.mo.
+if [ -d "$SOURCE/po" ]; then
+    for po in "$SOURCE/po"/*.po; do
+        [ -e "$po" ] || continue
+        lang="$(basename "$po" .po)"
+        locale_dir="$HOME/.local/share/locale/$lang/LC_MESSAGES"
+        mkdir -p "$locale_dir"
+        if ! msgfmt -c "$po" -o "$locale_dir/$UUID.mo"; then
+            echo "Invalid translation file: $po" >&2
+            exit 1
+        fi
+        echo "Installed translation: $lang"
+    done
+fi
+
 if [ "$ENABLE" -eq 1 ]; then
     python3 - "$UUID" <<'PY'
 import sys

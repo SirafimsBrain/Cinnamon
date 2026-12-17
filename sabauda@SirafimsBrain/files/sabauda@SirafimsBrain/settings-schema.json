@@ -7,7 +7,7 @@
         "type": "entry",
         "default": "~/Pictures/Screenshots",
         "description": "Save directory",
-        "tooltip": "Directory where screenshots are saved. Created automatically if missing."
+        "tooltip": "Directory where screenshots are saved. The default is the Screenshots folder inside the user's Pictures folder. Created automatically if missing."
     },
     "filename-pattern": {
         "type": "entry",
@@ -65,7 +65,7 @@
     },
     "annotate-after-capture": {
         "type": "switch",
-        "default": false,
+        "default": true,
         "description": "Annotate after capture",
         "tooltip": "Open the annotation editor right after a screenshot is taken. The screenshot is always saved first, so cancelling the editor keeps the original file."
     },

@@ -1,0 +1,424 @@
+# SABAUDA
+# This file is put in the public domain.
+# SirafimsBrain, 2016
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: sabauda@SirafimsBrain 0.5.0\n"
+"Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
+"POT-Creation-Date: 2026-12-17 19:11+0200\n"
+"PO-Revision-Date: 2026-12-17 19:00+0200\n"
+"Last-Translator: SirafimsBrain\n"
+"Language-Team: ru\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->metadata.json->name
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:36
+msgid "Sabauda"
+msgstr "Sabauda"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:81
+msgid "Full screen"
+msgstr "Во весь экран"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:82
+msgid "Window"
+msgstr "Окно"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:83
+msgid "Select area"
+msgstr "Выделить область"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:91
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:109
+msgid "Annotate the last screenshot"
+msgstr "Аннотировать последний снимок"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:104
+#, javascript-format
+msgid "Annotation unavailable: %s"
+msgstr "Аннотирование недоступно: %s"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:149
+#, javascript-format
+msgid "Could not create the screenshot directory %s."
+msgstr "Не удалось создать папку для снимков %s."
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:190
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:331
+msgid "Annotation is not available"
+msgstr "Аннотирование недоступно"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:195
+msgid "There is no screenshot to annotate yet."
+msgstr "Пока нет снимка для аннотирования."
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:198
+msgid "Nothing to annotate"
+msgstr "Нечего аннотировать"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:217
+msgid "Annotated screenshot saved"
+msgstr "Снимок с аннотациями сохранён"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:234
+msgid "Annotation failed"
+msgstr "Не удалось аннотировать"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:265
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capture.js:41
+msgid "The Cinnamon screenshot service is not available."
+msgstr "Служба снимков Cinnamon недоступна."
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:268
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:341
+msgid "Screenshot failed"
+msgstr "Не удалось сделать снимок"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:315
+msgid "Screenshot saved, but the clipboard copy failed"
+msgstr "Снимок сохранён, но не удалось скопировать в буфер обмена"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:322
+msgid "Screenshot saved"
+msgstr "Снимок сохранён"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:394
+#, javascript-format
+msgid "The annotation editor could not load its Cairo/Pango dependencies: %s"
+msgstr "Редактор аннотаций не смог загрузить зависимости Cairo/Pango: %s"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:113
+#, javascript-format
+msgid "Could not open the screenshot %s: %s"
+msgstr "Не удалось открыть снимок %s: %s"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:117
+#, javascript-format
+msgid "Could not open the screenshot %s."
+msgstr "Не удалось открыть снимок %s."
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:134
+msgid "Could not start the annotation editor."
+msgstr "Не удалось запустить редактор аннотаций."
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:218
+msgid "Drag to move"
+msgstr "Перетащите, чтобы переместить"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:221
+msgid "Rectangle"
+msgstr "Прямоугольник"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:222
+msgid "Ellipse"
+msgstr "Эллипс"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:223
+msgid "Arrow"
+msgstr "Стрелка"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:224
+msgid "Line"
+msgstr "Линия"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:225
+msgid "Freehand line"
+msgstr "Линия от руки"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:226
+msgid "Highlight"
+msgstr "Маркер"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:227
+msgid "Text"
+msgstr "Текст"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:243
+msgid "Red"
+msgstr "Красный"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:243
+msgid "Orange"
+msgstr "Оранжевый"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:243
+msgid "Yellow"
+msgstr "Жёлтый"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:244
+msgid "Green"
+msgstr "Зелёный"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:244
+msgid "Blue"
+msgstr "Синий"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:244
+msgid "White"
+msgstr "Белый"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:264
+msgid "Undo"
+msgstr "Отменить"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:265
+msgid "Redo"
+msgstr "Повторить"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:266
+msgid "Clear all"
+msgstr "Очистить всё"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:274
+msgid "Text to add"
+msgstr "Текст для добавления"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:277
+msgid "Save"
+msgstr "Сохранить"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:278
+msgid "Cancel"
+msgstr "Отмена"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:1145
+msgid "Could not save annotated screenshot"
+msgstr "Не удалось сохранить снимок с аннотациями"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:1175
+msgid "Could not replace the original screenshot."
+msgstr "Не удалось заменить исходный снимок."
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/areaSelector.js:72
+msgid "Could not start area selection."
+msgstr "Не удалось начать выбор области."
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capabilities.js:57
+msgid "The Cairo typelib is missing, so the annotation editor cannot start."
+msgstr ""
+"Отсутствует библиотека Cairo, поэтому редактор аннотаций не может "
+"запуститься."
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capabilities.js:64
+msgid ""
+"The Pango typelib is missing, so the annotation editor cannot draw text."
+msgstr ""
+"Отсутствует библиотека Pango, поэтому редактор аннотаций не может рисовать "
+"текст."
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capabilities.js:72
+msgid ""
+"A Cinnamon graphics typelib (Gdk, GdkPixbuf, St or Clutter) is missing, so "
+"the annotation editor cannot start."
+msgstr ""
+"Отсутствует графическая библиотека Cinnamon (Gdk, GdkPixbuf, St или "
+"Clutter), поэтому редактор аннотаций не может запуститься."
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capabilities.js:87
+msgid ""
+"The Wnck typelib is not installed, so window highlighting is disabled. "
+"Install the package gir1.2-wnck-3.0 to enable it."
+msgstr ""
+"Библиотека Wnck не установлена, поэтому подсветка окон отключена. Установите"
+" пакет gir1.2-wnck-3.0, чтобы включить её."
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capabilities.js:98
+msgid ""
+"GIF export is not implemented. This GdkPixbuf build cannot write GIF files; "
+"use PNG or JPEG instead."
+msgstr ""
+"Экспорт GIF не реализован. Эта сборка GdkPixbuf не умеет записывать GIF; "
+"используйте PNG или JPEG."
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capabilities.js:111
+msgid ""
+"gnome-screenshot was not found, so the command line capture fallback is "
+"disabled."
+msgstr ""
+"Программа gnome-screenshot не найдена, поэтому запасной способ создания "
+"снимков из командной строки отключён."
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capabilities.js:123
+#, javascript-format
+msgid "The feature %s is not implemented in this version."
+msgstr "Функция %s не реализована в этой версии."
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capture.js:47
+msgid "No output file was given for the screenshot."
+msgstr "Не указан файл для сохранения снимка."
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capture.js:60
+#, javascript-format
+msgid "Failed to save the screenshot to %s."
+msgstr "Не удалось сохранить снимок в %s."
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capture.js:73
+msgid "The selected area is empty."
+msgstr "Выбранная область пуста."
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capture.js:89
+#, javascript-format
+msgid "Unknown capture mode: %s"
+msgstr "Неизвестный режим снимка: %s"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capture.js:92
+#, javascript-format
+msgid "Screenshot request failed: %s"
+msgstr "Ошибка запроса снимка: %s"
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/clipboard.js:30
+#, javascript-format
+msgid "Could not read the screenshot file %s."
+msgstr "Не удалось прочитать файл снимка %s."
+
+#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/clipboard.js:40
+#, javascript-format
+msgid "Could not copy the screenshot to the clipboard: %s"
+msgstr "Не удалось скопировать снимок в буфер обмена: %s"
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->metadata.json->description
+msgid ""
+"Screenshot applet with fullscreen, window, area capture and a built-in "
+"annotation editor."
+msgstr ""
+"Апплет для снимков экрана: весь экран, окно, область и встроенный редактор "
+"аннотаций."
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->section-output->description
+msgid "Output"
+msgstr "Вывод"
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->save-directory->description
+msgid "Save directory"
+msgstr "Папка для сохранения"
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->save-directory->tooltip
+msgid ""
+"Directory where screenshots are saved. The default is the Screenshots folder"
+" inside the user's Pictures folder. Created automatically if missing."
+msgstr ""
+"Папка, в которой сохраняются снимки. По умолчанию — папка Screenshots внутри"
+" папки «Изображения» пользователя. Создаётся автоматически, если её нет."
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->filename-pattern->description
+msgid "File name pattern"
+msgstr "Шаблон имени файла"
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->filename-pattern->tooltip
+msgid ""
+"GLib date and time format for the file name. The .png extension is added "
+"automatically."
+msgstr ""
+"Формат даты и времени GLib для имени файла. Расширение .png добавляется "
+"автоматически."
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->copy-clipboard->description
+msgid "Copy to clipboard"
+msgstr "Копировать в буфер обмена"
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->copy-clipboard->tooltip
+msgid "Copy each saved screenshot to the clipboard as an image."
+msgstr "Копировать каждый сохранённый снимок в буфер обмена как изображение."
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->notify->description
+msgid "Show notifications"
+msgstr "Показывать уведомления"
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->notify->tooltip
+msgid ""
+"Show a desktop notification after a screenshot is saved or an error occurs."
+msgstr ""
+"Показывать уведомление на рабочем столе после сохранения снимка или при "
+"ошибке."
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->section-capture->description
+msgid "Capture"
+msgstr "Захват"
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->delay-seconds->units
+msgid "seconds"
+msgstr "сек."
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->delay-seconds->description
+msgid "Delay before capture"
+msgstr "Задержка перед снимком"
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->delay-seconds->tooltip
+msgid "Wait this many seconds before taking the screenshot."
+msgstr "Подождать указанное число секунд перед созданием снимка."
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->include-pointer->description
+msgid "Include mouse pointer"
+msgstr "Показывать указатель мыши"
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->include-pointer->tooltip
+msgid "Draw the mouse pointer in the screenshot."
+msgstr "Рисовать указатель мыши на снимке."
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->include-frame->description
+msgid "Include window frame"
+msgstr "Показывать рамку окна"
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->include-frame->tooltip
+msgid "Include the window border and title bar in window mode."
+msgstr "Включать рамку и заголовок окна в режиме снимка окна."
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->flash->description
+msgid "Flash after capture"
+msgstr "Вспышка после снимка"
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->flash->tooltip
+msgid "Show a short screen flash after the screenshot is taken."
+msgstr "Показывать короткую вспышку экрана после создания снимка."
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->section-annotation->description
+msgid "Annotation"
+msgstr "Аннотации"
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->annotate-after-capture->description
+msgid "Annotate after capture"
+msgstr "Аннотировать после снимка"
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->annotate-after-capture->tooltip
+msgid ""
+"Open the annotation editor right after a screenshot is taken. The screenshot"
+" is always saved first, so cancelling the editor keeps the original file."
+msgstr ""
+"Открывать редактор аннотаций сразу после создания снимка. Снимок всегда "
+"сначала сохраняется, поэтому отмена редактора оставляет исходный файл."
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->annotation-color->description
+msgid "Annotation color"
+msgstr "Цвет аннотаций"
+
+#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
+#. schema.json->annotation-color->tooltip
+msgid "Default color of the annotations, as a hexadecimal RGB value."
+msgstr "Цвет аннотаций по умолчанию в виде шестнадцатеричного значения RGB."

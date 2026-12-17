@@ -84,6 +84,7 @@ var AreaSelector = class AreaSelector {
             global.set_cursor(Cinnamon.Cursor.CROSSHAIR);
             Main.uiGroup.set_child_above_sibling(this._group, null);
             this._group.show();
+            this._group.grab_key_focus();
         });
     }
 

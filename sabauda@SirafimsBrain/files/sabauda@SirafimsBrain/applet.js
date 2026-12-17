@@ -50,6 +50,7 @@ class SabaudaApplet extends Applet.IconApplet {
 
         this._capturing = false;
         this._delaySourceId = 0;
+        this._editor = null;
 
         this._backendAvailable = Capture.CinnamonScreenshotBackend.detect();
         if (this._backendAvailable) {
@@ -100,7 +101,7 @@ class SabaudaApplet extends Applet.IconApplet {
         if (!this._annotationAvailable) {
             // The dependency is missing: disable the entry and say why.
             this._annotateItem.setSensitive(false);
-            this._annotateItem.setLabel(_("Annotation unavailable") + ": " + this._annotationReason);
+            this._annotateItem.setLabel(_("Annotation unavailable: %s").format(this._annotationReason));
             this._annotateItem.label.set_style("font-style: italic;");
             return;
         }
@@ -118,9 +119,26 @@ class SabaudaApplet extends Applet.IconApplet {
         });
     }
 
+    _defaultSaveDirectory() {
+        // Use the user's XDG Pictures folder, which is localized on non-English
+        // desktops (for example Изображения on Russian Linux Mint).
+        try {
+            const pictures = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES);
+            if (pictures) {
+                return GLib.build_filenamev([pictures, "Screenshots"]);
+            }
+        } catch (e) {
+            global.logError("Sabauda: could not resolve the Pictures directory: " + e.message);
+        }
+        return "~/Pictures/Screenshots";
+    }
+
     _buildOutputPath() {
         const configured = (this.saveDirectory || "").trim();
-        let dir = configured || "~/Pictures/Screenshots";
+        let dir = configured;
+        if (!dir || dir === "~/Pictures/Screenshots") {
+            dir = this._defaultSaveDirectory();
+        }
         if (dir === "~") {
             dir = GLib.get_home_dir();
         } else if (dir.startsWith("~/")) {
@@ -191,6 +209,7 @@ class SabaudaApplet extends Applet.IconApplet {
                 path: path,
                 color: this._parseColor(this.annotationColor),
             });
+            this._editor = editor;
             const result = await editor.open();
             if (result && result.saved) {
                 global.log("Sabauda: annotated screenshot saved to " + path);
@@ -215,6 +234,9 @@ class SabaudaApplet extends Applet.IconApplet {
                 Main.notify(_("Annotation failed"), message);
             }
         } finally {
+            if (this._editor === editor) {
+                this._editor = null;
+            }
             editor = null;
         }
     }
@@ -333,6 +355,10 @@ class SabaudaApplet extends Applet.IconApplet {
             GLib.source_remove(this._delaySourceId);
             this._delaySourceId = 0;
         }
+        if (this._editor) {
+            this._editor.close();
+            this._editor = null;
+        }
         this._settings.finalize();
     }
 }
@@ -365,8 +391,8 @@ function main(metadata, orientation, panel_height, instance_id) {
     } catch (e) {
         AnnotationEditorModule = null;
         AnnotationEditorClass = null;
-        AnnotationEditorLoadError = _("The annotation editor could not load its Cairo/Pango dependencies: ")
-            + (e && e.message ? e.message : String(e));
+        AnnotationEditorLoadError = _("The annotation editor could not load its Cairo/Pango dependencies: %s")
+            .format(e && e.message ? e.message : String(e));
         global.logError("Sabauda: " + AnnotationEditorLoadError);
     }
 

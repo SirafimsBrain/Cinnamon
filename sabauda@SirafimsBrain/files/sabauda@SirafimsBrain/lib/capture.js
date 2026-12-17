@@ -61,8 +61,8 @@ var CinnamonScreenshotBackend = class CinnamonScreenshotBackend {
                 }
             };
 
-            const screenshot = new Cinnamon.Screenshot();
             try {
+                const screenshot = new Cinnamon.Screenshot();
                 if (mode === "fullscreen") {
                     screenshot.screenshot(this._includeCursor, filename, callback);
                 } else if (mode === "window") {

@@ -1,14 +1,17 @@
 # Sabauda — technical documentation
 
-> Status: **base implementation (0.4.0).** The `Cinnamon.Screenshot`
+> Status: **base implementation (0.5.0).** The `Cinnamon.Screenshot`
 > backend implements fullscreen, window and area capture. The applet menu
 > triggers them, saves PNG files to the configured directory, copies the
 > image to the clipboard, shows notifications and supports delay, pointer,
 > frame and flash settings. A native annotation editor (rectangle,
-> ellipse, arrow, line, highlight, text) is implemented on top of
-> Cairo/Pango inside the Cinnamon process — no extra package is needed.
-> Portal/CLI fallbacks and filename settings beyond the current GLib
-> pattern are still planned.
+> ellipse, arrow, straight line, freehand line, highlight, text) is
+> implemented on top of Cairo/Pango inside the Cinnamon process — no extra
+> package is needed. It has a floating, movable toolbar with icon buttons
+> and opens after a capture by default. UI strings are localized into
+> Russian, German and Traditional Chinese, with English as the default
+> fallback. Portal/CLI fallbacks and filename settings beyond the current
+> GLib pattern are still planned.
 
 Project documentation (not shipped to users): this file lives in the spice
 root (`sabauda@SirafimsBrain/__doc.md`), **outside** `files/`, exactly like
@@ -21,7 +24,7 @@ full screen, active window, selected area, and delayed capture, with the
 result saved to disk and copied to the clipboard. Why a separate applet
 when Cinnamon ships screenshot shortcuts? The panel entry point, configurable
 defaults (output directory, file name pattern, delay, options, notification)
-and a single place to extend (the annotation editor, see §11) are the
+and a single place to extend (the annotation editor, see §10) are the
 product. A capture *engine* is deliberately not reinvented — see §5.
 
 Reference spices consulted for structure/metadata only (no code copied):
@@ -35,7 +38,7 @@ Reference spices consulted for structure/metadata only (no code copied):
 | UUID (directory names everywhere) | `sabauda@SirafimsBrain` |
 | Display name (`metadata.json:name`) | `Sabauda` |
 | Author (`info.json:author`, GitHub user) | `SirafimsBrain` |
-| Version (`metadata.json:version`) | `0.4.0` |
+| Version (`metadata.json:version`) | `0.5.0` (bump rules: see repo `AGENTS.md`) |
 | License | GPLv3 (repo root `LICENSE`) |
 | Repository | https://github.com/SirafimsBrain/Cinnamon |
 
@@ -122,16 +125,25 @@ function main(metadata, orientation, panel_height, instance_id) {
 ```
 
 Current `applet.js`: applet icon from `icon.png` + tooltip + context menu
-(`new Applet.AppletPopupMenu`) with "Full screen", "Window" and "Select
-area". Each item closes the menu, waits 200 ms for the popdown animation,
-applies the configured delay, optionally shows the area selector, builds an
-output path (`<save-directory>/<filename-pattern>.png`, creating the
-directory if needed) and calls the `Cinnamon.Screenshot` backend. After a
-successful capture it optionally flashes the captured area, copies the PNG
-to the clipboard through `lib/clipboard.js`, and shows a notification. If
-`annotate-after-capture` is enabled and the native editor is available, the
-editor opens after the PNG is saved; cancelling leaves that original PNG
-untouched. Escape cancels area selection (not an error). Results and errors are written
+(`new Applet.AppletPopupMenu`) with "Full screen", "Window", "Select
+area" and "Annotate the last screenshot". Each capture item closes the
+menu, waits 200 ms for the popdown animation, applies the configured delay,
+optionally shows the area selector, builds an output path
+(`<save-directory>/<filename-pattern>.png`, creating the directory if
+needed) and calls the `Cinnamon.Screenshot` backend. When the configured
+directory is empty or still the default `~/Pictures/Screenshots`, the
+applet resolves the user's XDG Pictures folder with
+`GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES)` and uses
+its `Screenshots` subfolder, so localized desktops (for example Russian
+`~/Изображения`) work as expected.
+
+After a successful capture the applet optionally flashes the captured area,
+copies the PNG to the clipboard through `lib/clipboard.js`, and shows a
+notification. If `annotate-after-capture` is enabled (the default) and the
+native editor is available, the editor opens after the PNG is saved;
+cancelling leaves that original PNG untouched. An open editor is closed
+when the applet is removed from the panel. Escape cancels area selection
+and the annotation editor (not an error). Results and errors are written
 with `global.log()` / `global.logError()`.
 
 Icon pipeline: `sabauda@SirafimsBrain/sabauda.png` (2048x2048 RGBA) is
@@ -246,7 +258,7 @@ Implemented keys (bound in `applet.js` via `Settings.AppletSettings`):
 
 | Key | Type | Default | Purpose |
 |---|---|---|---|
-| `save-directory` | entry | `~/Pictures/Screenshots` | output directory, created on demand |
+| `save-directory` | entry | `~/Pictures/Screenshots` | output directory, created on demand; the default resolves to the localized XDG Pictures folder + `Screenshots` |
 | `filename-pattern` | entry | `Sabauda_%Y-%m-%d_%H-%M-%S` | GLib `DateTime` format; `.png` added if missing |
 | `copy-clipboard` | switch | `true` | copy saved PNG to clipboard via `St.Clipboard` |
 | `notify` | switch | `true` | desktop notification on save or error |
@@ -254,13 +266,17 @@ Implemented keys (bound in `applet.js` via `Settings.AppletSettings`):
 | `include-pointer` | switch | `false` | draw mouse pointer |
 | `include-frame` | switch | `true` | include window border/title bar in window mode |
 | `flash` | switch | `false` | flash the captured area after capture |
-| `annotate-after-capture` | switch | `false` | open the annotation editor right after a capture |
+| `annotate-after-capture` | switch | `true` | open the annotation editor right after a capture |
 | `annotation-color` | entry | `#df2b2b` | default annotation colour, hexadecimal RGB |
 
 ## 7. Output and clipboard behaviour
 
-- Default directory `~/Pictures/Screenshots`, created on demand with
-  `GLib.mkdir_with_parents(dir, 0o755)`.
+- Default directory: when `save-directory` is empty or equals the schema
+default `~/Pictures/Screenshots`, the applet uses
+`<XDG Pictures>/Screenshots` (for example `/home/user/Изображения/Screenshots`
+on a Russian desktop), created on demand with
+`GLib.mkdir_with_parents(dir, 0o755)`. An explicitly configured custom path
+is used as written.
 - PNG output only for now; the file name is generated from
   `filename-pattern` with local date/time, `/` replaced by `_`, and a
   numeric suffix added if the file already exists.
@@ -300,17 +316,20 @@ Implemented keys (bound in `applet.js` via `Settings.AppletSettings`):
 ./validate-spice sabauda@SirafimsBrain        # structural validation
 ./test-spice    sabauda@SirafimsBrain          # validate + install as devtest-… locally
 ./test-spice -r                                # remove all devtest- copies
-cinnamon-xlet-makepot sabauda@SirafimsBrain/files/sabauda@SirafimsBrain  # refresh po/*.pot
+./cinnamon-spices-makepot sabauda@SirafimsBrain  # refresh po/<UUID>.pot
 ```
 
 Local dev install from the git `dev` checkout uses
 `scripts/install-dev.sh`: it symlinks `files/sabauda@SirafimsBrain/` to
-`~/.local/share/cinnamon/applets/sabauda@SirafimsBrain/`, adds
+`~/.local/share/cinnamon/applets/sabauda@SirafimsBrain/`, compiles each
+`po/<lang>.po` with `msgfmt -c` into
+`~/.local/share/locale/<lang>/LC_MESSAGES/sabauda@SirafimsBrain.mo`
+(the same layout Cinnamon's harvester uses), adds
 `panel1:right:12:sabauda@SirafimsBrain:15` to `org.cinnamon
 enabled-applets` if missing, and calls `org.Cinnamon.ReloadXlet`. After a
-change to files in `lib/`, restart Cinnamon with
+change to files in `lib/` or to `po/`, restart Cinnamon with
 `org.Cinnamon.RestartCinnamon true` because Cinnamon caches loaded
-imports (ReloadXlet alone kept the old module).
+imports and gettext catalogs (ReloadXlet alone kept the old module).
 
 Recorded dev install (2026-12-16, Cinnamon 6.6.9/X11):
 
@@ -339,8 +358,8 @@ JS syntax check without loading Cinnamon (parses only):
 node --check files/sabauda@SirafimsBrain/applet.js
 ```
 
-Release gate before bumping version / tagging (versioning +
-`sabauda@<version>` tag rules): `validate-spice` clean,
+Release gate before bumping version / tagging (see `AGENTS.md` for the
+versioning + `sabauda@<version>` tag rules): `validate-spice` clean,
 loads on Cinnamon 6.6.9/X11, and — once claiming it — behaves on a
 6.8/Wayland session.
 
@@ -377,14 +396,43 @@ Stretching the canvas over two screens would cut the screenshot in half.
 
 ### 10.2 Tools and history
 
-Rectangle, ellipse, arrow, freehand line, highlighter (translucent) and
-text. Six colours, undo/redo (`Ctrl+Z` / `Ctrl+Y`), clear, save and
-cancel. `Escape` cancels without touching the saved file.
+Rectangle, ellipse, arrow, straight line, freehand line (pen), highlighter
+(translucent) and text. Six colour swatches, undo/redo (`Ctrl+Z` /
+`Ctrl+Y`), clear, save and cancel. `Escape` cancels without touching the
+saved file. Tool labels are used as translated tooltips/accessible names;
+the toolbar itself shows icons, not text buttons.
 
 The ellipse is built as a polyline instead of `cairo.arc()` under a
 scaled context, because scaling a Cairo context also scales the pen width.
 
-### 10.3 Saving
+### 10.3 Floating icon toolbar
+
+The toolbar is an `St.BoxLayout` floating above the drawing area (added
+after the canvas, so it stays visible when dragged over the image). It
+uses only Cinnamon's existing libraries: `St` widgets for buttons, entry
+and tooltips, `Clutter` for events and `Cairo` (`St.DrawingArea` repaint)
+for the vector icons and colour swatches. No extra package, external icon
+theme or binary asset is needed.
+
+- Icon buttons: drag grip, rectangle, ellipse, arrow, straight line,
+  freehand line, highlighter, text, undo, redo, clear, save and cancel.
+  The icons are drawn by `_drawIcon()` at 20x20 with Cairo; the selected
+  tool gets a blue highlight, hover gets a lighter background, and a
+  small `St.Label` tooltip shows the localized tool name.
+- Colour swatches are six circles; the active colour has a white ring.
+- A drag handle (six dots) and the empty toolbar background start a drag.
+  `captured-event` on the overlay tracks motion and release until the
+  pointer is released, even over a button, and the position is clamped to
+  the monitor edges. The drag state is stored in `_toolbarX/_toolbarY`;
+  the canvas scale is not affected by moving the toolbar.
+- The toolbar is positioned at the top centre of the monitor under the
+  pointer; the canvas reserves a top band for it, but the user can drag
+  the toolbar anywhere over the screenshot.
+- `_monitorRect()` reads the pointer coordinates from the array returned
+  by `global.get_pointer()` (`[x, y, mods]`), which fixes the pointer
+  monitor detection on multi-monitor setups.
+
+### 10.4 Saving
 
 The result is rendered into an offscreen `Cairo.ImageSurface` at the
 original resolution and written to a temporary file, which is then renamed
@@ -515,7 +563,97 @@ Tested in the live session (Cinnamon 6.6.9, X11, two monitors):
   renames it over the original; the temporary file is gone afterwards and
   the original is intact when the editor is cancelled.
 
-## 12. References
+### 11.5 Verification record (2026-12-17, 0.5.0)
+
+Tested in the live session (Cinnamon 6.6.9, X11, two monitors):
+
+- `node --check` passes for all JS files; `python3 -m json.tool` passes for
+  `metadata.json` and `settings-schema.json`; `bash -n scripts/install-dev.sh`
+  passes; upstream `./validate-spice sabauda@SirafimsBrain` reports
+  "No errors found. Everything looks good."
+- `msgfmt -c` passes for `ru.po`, `de.po` and `zh_TW.po`; Python gettext
+  lookup confirms Russian (`Во весь экран`), German (`Ganzer Bildschirm`)
+  and Traditional Chinese (`全螢幕`); the English msgid remains the fallback
+  when no catalog matches (en_US).
+- Dev install compiled all three catalogs to `~/.local/share/locale` and
+  Cinnamon was restarted. The live Russian session shows the translated
+  menu string `Во весь экран` and `_defaultSaveDirectory()` returns
+  `/home/sirafim/Изображения/Screenshots`.
+- Editor opened on a test PNG; the floating toolbar measured 687x40 stage
+  units, was centered at x=3177 on the second monitor, and was inspected in
+  a screenshot (icon buttons, colour circles, grip, save/cancel icons, no
+  text buttons or hint overflow). Toolbar drag handlers started at
+  `(3210, 252)` in the earlier run and clamped the move to `(2560, 644)`; a
+  final open/close check left no errors in the log.
+- Synthetic press/motion/release through the real handlers created all
+  seven annotation types (`rect`, `ellipse`, `arrow`, `line`, `pen`,
+  `highlight`, `text`), and `_export()` wrote a valid 1024x640 annotated PNG.
+- Toolbar drag handlers started at `(3210, 252)`, moved by `(-800, +400)`
+  to `(2560, 644)` (clamped to the monitor edge), returned
+  `dragging=false` after release, and updated the toolbar position.
+- Not verified manually: real mouse drag of the grip, real mouse hover
+  tooltips, the settings window rendered with de/zh_TW locales, and
+  interactive click-drag/Escape in area selection. These need a user test
+  in Cinnamon.
+
+## 12. Localization
+
+Cinnamon's translation tooling is used unchanged:
+
+- Runtime and settings strings use the gettext domain equal to the UUID
+  (`sabauda@SirafimsBrain`). `applet.js` calls
+  `Gettext.bindtextdomain(uuid, ~/.local/share/locale)` and passes `_` to
+  every `lib/` module (`setGettext`). `settings-schema.json` strings are
+  extracted by `cinnamon-spices-makepot` from `description`, `tooltip` and
+  `units`.
+- Source and fallback language is English (`en_US`); the English text is
+  the gettext `msgid`, so a user locale without a catalog gets English
+  automatically. Supported catalogs: Russian (`po/ru.po`), German
+  (`po/de.po`) and Traditional Chinese (`po/zh_TW.po`).
+- Only `po/sabauda@SirafimsBrain.pot` and `po/*.po` are committed. Cinnamon's
+  harvester compiles each `.po` to
+  `~/.local/share/locale/<lang>/LC_MESSAGES/sabauda@SirafimsBrain.mo`;
+  `scripts/install-dev.sh` does the same with `msgfmt -c` for local dev
+  testing. `.mo` files are never committed. Restart Cinnamon after changing
+  `po/` or `~/.local/share/locale` so the new catalog is loaded.
+- Linux Mint rules followed: no hard-coded visible English strings in JS,
+  no concatenated translated pieces (`_("Annotation unavailable: %s").format(reason)`),
+  placeholders `%s`/`%d` preserved in translations, and settings keys/
+  metadata remain ASCII.
+
+## 13. Critical review findings (0.5.0)
+
+A forward review (entry point → modules → editor/export) and a reverse
+review (export/widgets → event handlers → settings) found and fixed:
+
+1. `annotationEditor._monitorRect()` called `pointer.split(",")` on
+   `global.get_pointer()`, which is an array; this threw on every editor
+   open and always fell back to the primary monitor. Fixed to index
+   `pointer[0]`/`pointer[1]`.
+2. The annotation toolbar was a full-width fixed two-row bar with text
+   buttons, not movable and not icon-based. Replaced with the floating
+   icon toolbar described in §10.3, with a drag handle and tooltips.
+3. The editor had no cleanup path when the applet was removed from the
+   panel; `AnnotationEditor.close()` and an applet `_editor` reference were
+   added so an open modal overlay is closed on removal.
+4. `Annotation unavailable` and the Cairo/Pango load error concatenated
+   translated fragments; both now use one localized format template.
+5. Default output created a literal `~/Pictures/Screenshots` even on
+   localized desktops; the default now resolves the XDG Pictures folder
+   (`~/Изображения/Screenshots` here), while custom paths are unchanged.
+6. `new Cinnamon.Screenshot()` was constructed outside the `try` block in
+   `capture.js`; moved inside so constructor failures reject with a
+   `CaptureError`. Area selection now grabs key focus on open so Escape is
+   delivered to the overlay.
+7. Translation catalogs were missing entirely; English source + ru/de/zh_TW
+   catalogs and dev install compilation were added.
+
+Remaining known issues are listed in §8: no move/resize of existing
+annotations, no crop, portal/CLI capture fallbacks are still planned, and
+real pointer interaction on HiDPI/multi-monitor configurations still needs
+a manual Cinnamon test.
+
+## 14. References
 
 - Upstream structure + validation:
   https://github.com/linuxmint/cinnamon-spices-applets (README, `validate-spice`, `test-spice`)
