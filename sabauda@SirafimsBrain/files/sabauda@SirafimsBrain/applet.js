@@ -51,6 +51,14 @@ class SabaudaApplet extends Applet.IconApplet {
         this._settings.bind("recent-colors", "recentColors");
         this._settings.bind("text-font", "textFont");
         this._settings.bind("text-size", "textSize");
+        this._settings.bind("panel-font", "panelFont");
+        this._settings.bind("panel-font-size", "panelFontSize");
+        this._settings.bind("panel-shadow", "panelShadow");
+        this._settings.bind("panel-shadow-color", "panelShadowColor");
+        this._settings.bind("panel-shadow-opacity", "panelShadowOpacity");
+        this._settings.bind("panel-shadow-blur", "panelShadowBlur");
+        this._settings.bind("panel-shadow-offset-x", "panelShadowOffsetX");
+        this._settings.bind("panel-shadow-offset-y", "panelShadowOffsetY");
 
         // Tool switches enable or disable each tool on the annotation
         // toolbar. The pointer tool is always available.
@@ -65,9 +73,9 @@ class SabaudaApplet extends Applet.IconApplet {
         this._settings.bind("tool-blur-ellipse", "toolBlurEllipse");
         this._settings.bind("tool-blur-finger", "toolBlurFinger");
 
-        // Keybindings for each tool. The defaults use Super+Z for the pointer
-        // and Super+Alt plus a letter for the other tools, so they do not
-        // collide with the default Cinnamon shortcuts.
+        // Keybindings for each tool. The defaults use Super+Alt plus a letter
+        // for every tool, so they do not collide with the default Cinnamon
+        // shortcuts.
         this._toolBindings = [
             ["select", "key-select", "keySelect"],
             ["rect", "key-rect", "keyRect"],
@@ -83,6 +91,12 @@ class SabaudaApplet extends Applet.IconApplet {
         ];
         for (const [tool, key, prop] of this._toolBindings) {
             this._settings.bind(key, prop, () => this._rebindHotkeys());
+        }
+        // Older versions used Super+Z for the pointer. Move that old default
+        // to the new Super+Alt+Z combination once, keeping custom bindings.
+        if (this.keySelect === "<Super>z" || this.keySelect === "Super+z"
+            || this.keySelect === "<Mod4>z") {
+            this.keySelect = "<Super><Alt>z";
         }
         this._rebindHotkeys();
 
@@ -343,6 +357,17 @@ class SabaudaApplet extends Applet.IconApplet {
                 onTextStyleChanged: (fontFamily, fontSize) => {
                     this.textFont = fontFamily;
                     this.textSize = fontSize;
+                },
+                panelFontFamily: this.panelFont || "",
+                panelFontSize: parseInt(this.panelFontSize, 10) || 0,
+                panelShadow: {
+                    enabled: this.panelShadow !== false,
+                    color: this._parseColor(this.panelShadowColor),
+                    opacity: Math.max(0, Math.min(1,
+                        (parseInt(this.panelShadowOpacity, 10) || 0) / 100)),
+                    blur: Math.max(0, parseInt(this.panelShadowBlur, 10) || 0),
+                    offsetX: parseInt(this.panelShadowOffsetX, 10) || 0,
+                    offsetY: parseInt(this.panelShadowOffsetY, 10) || 0,
                 },
             });
             this._editor = editor;

@@ -4,15 +4,15 @@ Screenshot applet for the Cinnamon desktop (Linux Mint / LMDE):
 quick full-screen, window and area captures from the panel, saved to
 disk and copied to the clipboard.
 
-> **Status: under development (0.8.0).** Basic capture works on
+> **Status: under development (0.9.0).** Basic capture works on
 > Cinnamon 6.6 / X11: full screen, window and area modes, optional save to
 > disk, clipboard copy, notifications, delay and capture settings. The
 > native annotation editor has a floating, movable icon toolbar with a
 > thickness control, a color palette with recent colors, blur tools
 > (rectangle, ellipse, brush), smooth freehand strokes, in-place text
-> editing with font and size selectors, and selectable, resizable and
-> editable annotation objects; it opens automatically after a capture by
-> default. UI strings are localized into Russian, German and Traditional
+> editing with font and size selectors, selectable, resizable and editable
+> annotation objects, per-object shadows and a configurable floating panel
+> font and shadow; it opens automatically after a capture by default. UI strings are localized into Russian, German and Traditional
 > Chinese, with English as the source and fallback language. See `__doc.md`
 > in this directory for the technical details and known limitations.
 
@@ -35,9 +35,16 @@ disk and copied to the clipboard.
   default) and can be moved anywhere on the monitor with the mouse
 - Text tool: text is entered and edited directly in the object on the
   canvas (click with the text tool; double-click or Enter a selected text
-  object with the pointer tool). A searchable font list and a font size
-  list sit next to the text tool; the font family and size are remembered
-  in the applet settings; the default is the Cinnamon system base font
+  object with the pointer tool). The text tool icon and its searchable font
+  list and font size list form a separate block after a vertical separator;
+  the font family and size are remembered in the applet settings; the
+  default is the Cinnamon system base font
+- Per-object shadows: the shadow button on the toolbar opens settings for
+  the selected object (enabled, color, X/Y offset, blur, opacity); each
+  object stores its own shadow, and new objects get the current defaults
+- Panel settings in Basic settings: font family and size of the floating
+  annotation panel (defaults follow the Cinnamon system font) and a
+  configurable panel shadow (enabled, color, opacity, blur, X/Y offset)
 - Freehand strokes are drawn as smooth curves; arrow and line endpoints
   can be dragged, rectangles, ellipses and blur areas resize with handles,
   the mouse wheel changes the thickness of the selected object, and the
@@ -47,8 +54,10 @@ disk and copied to the clipboard.
   text objects can be edited
 - Tabbed settings window: Basic settings, Annotations, Tools and About;
   the Tools tab has an enable switch and an editable key combination for
-  every tool (the pointer tool is always enabled and uses `Super+Z` by
-  default), and the About tab shows the Sabauda icon above the description
+  every tool (the pointer tool is always enabled and uses `Alt+Super+Z` by
+  default), and the About tab shows the Sabauda icon above the description.
+  When the window is taller than the screen, Cinnamon's settings tool
+  switches to a 800x600 window with a vertical scrollbar
 
 - Localized interface: English (default fallback), Russian, German and
   Traditional Chinese, following the user's Cinnamon locale

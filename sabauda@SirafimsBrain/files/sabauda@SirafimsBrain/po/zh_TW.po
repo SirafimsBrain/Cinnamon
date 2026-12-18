@@ -4,13 +4,13 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: sabauda@SirafimsBrain 0.8.0\n"
+"Project-Id-Version: sabauda@SirafimsBrain 0.9.0\n"
 "Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
-"POT-Creation-Date: 2026-12-18 15:44\n"
-"PO-Revision-Date: 2026-12-18 15:44\n"
+"POT-Creation-Date: 2026-12-18 17:00\n"
+"PO-Revision-Date: 2026-12-18 17:00\n"
 "Last-Translator: SirafimsBrain\n"
-"Language-Team: zh\n"
-"Language: zh_TW\n"
+"Language-Team: zh_TW\n"
+"Language: zh\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -124,10 +124,10 @@ msgid "Blur brush"
 msgstr "模糊筆刷"
 
 msgid "Text font"
-msgstr ""
+msgstr "文字字型"
 
 msgid "Text size"
-msgstr ""
+msgstr "文字大小"
 
 msgid "Colors"
 msgstr "色彩"
@@ -154,10 +154,10 @@ msgid "Cancel"
 msgstr "取消"
 
 msgid "Search fonts"
-msgstr ""
+msgstr "搜尋字型"
 
 msgid "No fonts found"
-msgstr ""
+msgstr "找不到字型"
 
 msgid "Thickness"
 msgstr "粗細"
@@ -204,19 +204,13 @@ msgstr "缺少 Cairo 型別程式庫，因此無法啟動標註編輯器。"
 msgid "The Pango typelib is missing, so the annotation editor cannot draw text."
 msgstr "缺少 Pango 型別程式庫，因此標註編輯器無法繪製文字。"
 
-msgid ""
-"A Cinnamon graphics typelib (Gdk, GdkPixbuf, St or Clutter) is missing, so "
-"the annotation editor cannot start."
+msgid "A Cinnamon graphics typelib (Gdk, GdkPixbuf, St or Clutter) is missing, so the annotation editor cannot start."
 msgstr "缺少 Cinnamon 圖形型別程式庫（Gdk、GdkPixbuf、St 或 Clutter），因此無法啟動標註編輯器。"
 
-msgid ""
-"GIF export is not implemented. This GdkPixbuf build cannot write GIF files; "
-"use PNG or JPEG instead."
+msgid "GIF export is not implemented. This GdkPixbuf build cannot write GIF files; use PNG or JPEG instead."
 msgstr "尚未實作 GIF 匯出。此 GdkPixbuf 版本無法寫入 GIF 檔案；請改用 PNG 或 JPEG。"
 
-msgid ""
-"gnome-screenshot was not found, so the command line capture fallback is "
-"disabled."
+msgid "gnome-screenshot was not found, so the command line capture fallback is disabled."
 msgstr "找不到 gnome-screenshot，因此已停用命令列截圖備援方式。"
 
 msgid "The feature %s is not implemented in this version."
@@ -264,34 +258,26 @@ msgstr "擷取"
 msgid "Save directory"
 msgstr "儲存資料夾"
 
-msgid ""
-"Directory where screenshots are saved. The default is the Screenshots "
-"folder inside the user's Pictures folder. Created automatically if missing."
+msgid "Directory where screenshots are saved. The default is the Screenshots folder inside the user's Pictures folder. Created automatically if missing."
 msgstr "儲存截圖的資料夾。預設為使用者「圖片」資料夾中的 Screenshots 資料夾。若不存在會自動建立。"
 
 msgid "File name pattern"
 msgstr "檔案名稱樣式"
 
-msgid ""
-"GLib date and time format for the file name. The .png extension is added "
-"automatically."
+msgid "GLib date and time format for the file name. The .png extension is added automatically."
 msgstr "檔案名稱使用的 GLib 日期與時間格式。會自動加上 .png 副檔名。"
 
 msgid "Save to file"
 msgstr "儲存至檔案"
 
-msgid ""
-"Save screenshots as files in the save directory without asking. When "
-"disabled, the screenshot is not saved to the directory; it is only copied "
-"to the clipboard when clipboard copy is enabled, and the annotation editor "
-"works on a temporary file."
+msgid "Save screenshots as files in the save directory without asking. When disabled, the screenshot is not saved to the directory; it is only copied to the clipboard when clipboard copy is enabled, and the annotation editor works on a temporary file."
 msgstr "不詢問就將螢幕擷取儲存為儲存資料夾中的檔案。停用時，擷取不會儲存到資料夾；只在啟用複製時複製到剪貼簿，而註解編輯器會使用暫存檔案。"
 
 msgid "Copy to clipboard"
 msgstr "複製到剪貼簿"
 
 msgid "Copy each screenshot to the clipboard as an image."
-msgstr ""
+msgstr "將每張截圖以影像複製到剪貼簿。"
 
 msgid "Show notifications"
 msgstr "顯示通知"
@@ -329,10 +315,7 @@ msgstr "截圖後顯示短暫的螢幕閃光。"
 msgid "Annotate after capture"
 msgstr "截圖後標註"
 
-msgid ""
-"Open the annotation editor right after a screenshot is taken. When save to "
-"file is enabled, the screenshot is saved first, so cancelling the editor "
-"keeps the original file."
+msgid "Open the annotation editor right after a screenshot is taken. When save to file is enabled, the screenshot is saved first, so cancelling the editor keeps the original file."
 msgstr "擷取後立即開啟註解編輯器。啟用儲存至檔案時，擷取會先儲存，因此取消編輯器會保留原始檔案。"
 
 msgid "Annotation color"
@@ -344,168 +327,248 @@ msgstr "註解的預設顏色。按一下色塊即可選擇顏色。"
 msgid "Recent annotation colors"
 msgstr "最近的標註色彩"
 
-msgid ""
-"Last four colors chosen in the annotation palette, as comma separated "
-"hexadecimal values. Managed by the annotation editor."
+msgid "Last four colors chosen in the annotation palette, as comma separated hexadecimal values. Managed by the annotation editor."
 msgstr "標註調色盤中最近選取的四種色彩，以逗號分隔的十六進位值表示。由標註編輯器管理。"
 
-msgid ""
-"Font family used by the text tool. An empty value means the Cinnamon system "
-"font. Managed by the annotation editor."
-msgstr ""
+msgid "Font family used by the text tool. An empty value means the Cinnamon system font. Managed by the annotation editor."
+msgstr "文字工具使用的字型家族。空值代表 Cinnamon 系統字型。由標註編輯器管理。"
 
 msgid "pixels"
-msgstr ""
+msgstr "像素"
 
 msgid "Font size in pixels used by the text tool. Managed by the annotation editor."
-msgstr ""
+msgstr "文字工具使用的字型大小（像素）。由標註編輯器管理。"
 
 msgid "Pointer shortcut"
-msgstr ""
+msgstr "指標快速鍵"
 
-msgid ""
-"Key combination that activates the pointer tool in the annotation editor. "
-"The pointer tool is always available."
-msgstr ""
+msgid "Key combination that activates the pointer tool in the annotation editor. The pointer tool is always available."
+msgstr "在標註編輯器中啟用指標工具的按鍵組合。指標工具永遠可用。"
 
 msgid "Rectangle tool"
-msgstr ""
+msgstr "矩形工具"
 
 msgid "Show the rectangle tool on the annotation toolbar."
-msgstr ""
+msgstr "在標註工具列上顯示矩形工具。"
 
 msgid "Rectangle shortcut"
-msgstr ""
+msgstr "矩形快速鍵"
 
 msgid "Key combination that activates the rectangle tool."
-msgstr ""
+msgstr "啟用矩形工具的按鍵組合。"
 
 msgid "Ellipse tool"
-msgstr ""
+msgstr "橢圓工具"
 
 msgid "Show the ellipse tool on the annotation toolbar."
-msgstr ""
+msgstr "在標註工具列上顯示橢圓工具。"
 
 msgid "Ellipse shortcut"
-msgstr ""
+msgstr "橢圓快速鍵"
 
 msgid "Key combination that activates the ellipse tool."
-msgstr ""
+msgstr "啟用橢圓工具的按鍵組合。"
 
 msgid "Arrow tool"
-msgstr ""
+msgstr "箭頭工具"
 
 msgid "Show the arrow tool on the annotation toolbar."
-msgstr ""
+msgstr "在標註工具列上顯示箭頭工具。"
 
 msgid "Arrow shortcut"
-msgstr ""
+msgstr "箭頭快速鍵"
 
 msgid "Key combination that activates the arrow tool."
-msgstr ""
+msgstr "啟用箭頭工具的按鍵組合。"
 
 msgid "Line tool"
-msgstr ""
+msgstr "直線工具"
 
 msgid "Show the line tool on the annotation toolbar."
-msgstr ""
+msgstr "在標註工具列上顯示直線工具。"
 
 msgid "Line shortcut"
-msgstr ""
+msgstr "直線快速鍵"
 
 msgid "Key combination that activates the line tool."
-msgstr ""
+msgstr "啟用直線工具的按鍵組合。"
 
 msgid "Freehand line tool"
-msgstr ""
+msgstr "手繪線條工具"
 
 msgid "Show the freehand line tool on the annotation toolbar."
-msgstr ""
+msgstr "在標註工具列上顯示手繪線條工具。"
 
 msgid "Freehand line shortcut"
-msgstr ""
+msgstr "手繪線條快速鍵"
 
 msgid "Key combination that activates the freehand line tool."
-msgstr ""
+msgstr "啟用手繪線條工具的按鍵組合。"
 
 msgid "Highlight tool"
-msgstr ""
+msgstr "螢光筆工具"
 
 msgid "Show the highlight tool on the annotation toolbar."
-msgstr ""
+msgstr "在標註工具列上顯示螢光筆工具。"
 
 msgid "Highlight shortcut"
-msgstr ""
+msgstr "螢光筆快速鍵"
 
 msgid "Key combination that activates the highlight tool."
-msgstr ""
+msgstr "啟用螢光筆工具的按鍵組合。"
 
 msgid "Text tool"
-msgstr ""
+msgstr "文字工具"
 
-msgid ""
-"Show the text tool and its font and size selectors on the annotation "
-"toolbar."
-msgstr ""
+msgid "Show the text tool and its font and size selectors on the annotation toolbar."
+msgstr "在標註工具列上顯示文字工具及其字型與大小選擇器。"
 
 msgid "Text shortcut"
-msgstr ""
+msgstr "文字快速鍵"
 
 msgid "Key combination that activates the text tool."
-msgstr ""
+msgstr "啟用文字工具的按鍵組合。"
 
 msgid "Blur rectangle tool"
-msgstr ""
+msgstr "矩形模糊工具"
 
 msgid "Show the blur rectangle tool on the annotation toolbar."
-msgstr ""
+msgstr "在標註工具列上顯示矩形模糊工具。"
 
 msgid "Blur rectangle shortcut"
-msgstr ""
+msgstr "矩形模糊快速鍵"
 
 msgid "Key combination that activates the blur rectangle tool."
-msgstr ""
+msgstr "啟用矩形模糊工具的按鍵組合。"
 
 msgid "Blur ellipse tool"
-msgstr ""
+msgstr "橢圓模糊工具"
 
 msgid "Show the blur ellipse tool on the annotation toolbar."
-msgstr ""
+msgstr "在標註工具列上顯示橢圓模糊工具。"
 
 msgid "Blur ellipse shortcut"
-msgstr ""
+msgstr "橢圓模糊快速鍵"
 
 msgid "Key combination that activates the blur ellipse tool."
-msgstr ""
+msgstr "啟用橢圓模糊工具的按鍵組合。"
 
 msgid "Blur brush tool"
-msgstr ""
+msgstr "模糊筆刷工具"
 
 msgid "Show the blur brush tool on the annotation toolbar."
-msgstr ""
+msgstr "在標註工具列上顯示模糊筆刷。"
 
 msgid "Blur brush shortcut"
-msgstr ""
+msgstr "模糊筆刷快速鍵"
 
 msgid "Key combination that activates the blur brush tool."
-msgstr ""
+msgstr "啟用模糊筆刷工具的按鍵組合。"
 
 msgid "Sabauda icon"
-msgstr ""
+msgstr "Sabauda 圖示"
 
-msgid ""
-"Sabauda is a screenshot applet for the Cinnamon desktop. It captures the "
-"full screen, a window or a selected area, copies the result to the "
-"clipboard, optionally saves it to a file and opens a built-in annotation "
-"editor with drawing, blur and text tools."
-msgstr ""
-"Sabauda 是 "
-"Cinnamon桌面的螢幕擷取程式。它可擷取整個畫面、視窗或選取區域，將結果複製到剪貼簿，可選擇儲存為檔案，並開啟內建註解編輯器，提供繪圖、模糊與文字工具。"
+msgid "Sabauda is a screenshot applet for the Cinnamon desktop. It captures the full screen, a window or a selected area, copies the result to the clipboard, optionally saves it to a file and opens a built-in annotation editor with drawing, blur and text tools."
+msgstr "Sabauda 是 Cinnamon桌面的螢幕擷取程式。它可擷取整個畫面、視窗或選取區域，將結果複製到剪貼簿，可選擇儲存為檔案，並開啟內建註解編輯器，提供繪圖、模糊與文字工具。"
 
-msgid "Version 0.8.0"
-msgstr ""
+msgid "Version 0.9.0"
+msgstr "版本 0.9.0"
 
-msgid ""
-"Screenshot applet with fullscreen, window, area capture and a built-in "
-"annotation editor."
+msgid "Screenshot applet with fullscreen, window, area capture and a built-in annotation editor."
 msgstr "支援全螢幕、視窗、區域截圖並內建標註編輯器的截圖小程式。"
+
+msgid "Annotation panel"
+msgstr "標註面板"
+
+msgid "Panel font"
+msgstr "面板字型"
+
+msgid "Font family of the floating annotation panel. An empty value means the Cinnamon system font."
+msgstr "浮動標註面板的字型家族。空值代表 Cinnamon 系統字型。"
+
+msgid "Panel font size"
+msgstr "面板字型大小"
+
+msgid "Font size in pixels of the floating annotation panel. 0 means the Cinnamon system font size."
+msgstr "浮動標註面板的字型大小（像素）。0 代表 Cinnamon 系統字型大小。"
+
+msgid "Panel shadow"
+msgstr "面板陰影"
+
+msgid "Draw a shadow under the floating annotation panel."
+msgstr "在浮動標註面板下方繪製陰影。"
+
+msgid "Panel shadow color"
+msgstr "面板陰影顏色"
+
+msgid "Color of the shadow of the floating annotation panel."
+msgstr "浮動標註面板陰影的顏色。"
+
+msgid "Panel shadow opacity"
+msgstr "面板陰影不透明度"
+
+msgid "Opacity of the shadow of the floating annotation panel, in percent."
+msgstr "浮動標註面板陰影的不透明度（百分比）。"
+
+msgid "Panel shadow blur"
+msgstr "面板陰影模糊"
+
+msgid "Blur radius of the shadow of the floating annotation panel, in pixels."
+msgstr "浮動標註面板陰影的模糊半徑（像素）。"
+
+msgid "Panel shadow horizontal offset"
+msgstr "面板陰影水平偏移"
+
+msgid "Horizontal offset of the shadow of the floating annotation panel, in pixels. Negative values move it left."
+msgstr "浮動標註面板陰影的水平偏移（像素）。負值會向左移動。"
+
+msgid "Panel shadow vertical offset"
+msgstr "面板陰影垂直偏移"
+
+msgid "Vertical offset of the shadow of the floating annotation panel, in pixels. Negative values move it up."
+msgstr "浮動標註面板陰影的垂直偏移（像素）。負值會向上移動。"
+
+msgid "percent"
+msgstr "百分比"
+
+msgid "Object shadow"
+msgstr "物件陰影"
+
+msgid "Enable shadow"
+msgstr "啟用陰影"
+
+msgid "Shadow color"
+msgstr "陰影顏色"
+
+msgid "Horizontal shadow offset"
+msgstr "陰影水平偏移"
+
+msgid "Vertical shadow offset"
+msgstr "陰影垂直偏移"
+
+msgid "Shadow blur"
+msgstr "陰影模糊"
+
+msgid "Shadow opacity"
+msgstr "陰影不透明度"
+
+msgid "Color"
+msgstr "顏色"
+
+msgid "Offset X"
+msgstr "X 偏移"
+
+msgid "Offset Y"
+msgstr "Y 偏移"
+
+msgid "Blur"
+msgstr "模糊"
+
+msgid "Opacity"
+msgstr "不透明度"
+
+msgid "On"
+msgstr "開啟"
+
+msgid "Off"
+msgstr "關閉"

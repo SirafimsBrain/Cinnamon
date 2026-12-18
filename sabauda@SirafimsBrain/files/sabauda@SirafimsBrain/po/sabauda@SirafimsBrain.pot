@@ -4,9 +4,9 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: sabauda@SirafimsBrain 0.8.0\n"
+"Project-Id-Version: sabauda@SirafimsBrain 0.9.0\n"
 "Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
-"POT-Creation-Date: 2026-12-18 15:44\n"
+"POT-Creation-Date: 2026-12-18 17:00\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -200,19 +200,13 @@ msgstr ""
 msgid "The Pango typelib is missing, so the annotation editor cannot draw text."
 msgstr ""
 
-msgid ""
-"A Cinnamon graphics typelib (Gdk, GdkPixbuf, St or Clutter) is missing, so "
-"the annotation editor cannot start."
+msgid "A Cinnamon graphics typelib (Gdk, GdkPixbuf, St or Clutter) is missing, so the annotation editor cannot start."
 msgstr ""
 
-msgid ""
-"GIF export is not implemented. This GdkPixbuf build cannot write GIF files; "
-"use PNG or JPEG instead."
+msgid "GIF export is not implemented. This GdkPixbuf build cannot write GIF files; use PNG or JPEG instead."
 msgstr ""
 
-msgid ""
-"gnome-screenshot was not found, so the command line capture fallback is "
-"disabled."
+msgid "gnome-screenshot was not found, so the command line capture fallback is disabled."
 msgstr ""
 
 msgid "The feature %s is not implemented in this version."
@@ -260,27 +254,19 @@ msgstr ""
 msgid "Save directory"
 msgstr ""
 
-msgid ""
-"Directory where screenshots are saved. The default is the Screenshots "
-"folder inside the user's Pictures folder. Created automatically if missing."
+msgid "Directory where screenshots are saved. The default is the Screenshots folder inside the user's Pictures folder. Created automatically if missing."
 msgstr ""
 
 msgid "File name pattern"
 msgstr ""
 
-msgid ""
-"GLib date and time format for the file name. The .png extension is added "
-"automatically."
+msgid "GLib date and time format for the file name. The .png extension is added automatically."
 msgstr ""
 
 msgid "Save to file"
 msgstr ""
 
-msgid ""
-"Save screenshots as files in the save directory without asking. When "
-"disabled, the screenshot is not saved to the directory; it is only copied "
-"to the clipboard when clipboard copy is enabled, and the annotation editor "
-"works on a temporary file."
+msgid "Save screenshots as files in the save directory without asking. When disabled, the screenshot is not saved to the directory; it is only copied to the clipboard when clipboard copy is enabled, and the annotation editor works on a temporary file."
 msgstr ""
 
 msgid "Copy to clipboard"
@@ -325,10 +311,7 @@ msgstr ""
 msgid "Annotate after capture"
 msgstr ""
 
-msgid ""
-"Open the annotation editor right after a screenshot is taken. When save to "
-"file is enabled, the screenshot is saved first, so cancelling the editor "
-"keeps the original file."
+msgid "Open the annotation editor right after a screenshot is taken. When save to file is enabled, the screenshot is saved first, so cancelling the editor keeps the original file."
 msgstr ""
 
 msgid "Annotation color"
@@ -340,14 +323,10 @@ msgstr ""
 msgid "Recent annotation colors"
 msgstr ""
 
-msgid ""
-"Last four colors chosen in the annotation palette, as comma separated "
-"hexadecimal values. Managed by the annotation editor."
+msgid "Last four colors chosen in the annotation palette, as comma separated hexadecimal values. Managed by the annotation editor."
 msgstr ""
 
-msgid ""
-"Font family used by the text tool. An empty value means the Cinnamon system "
-"font. Managed by the annotation editor."
+msgid "Font family used by the text tool. An empty value means the Cinnamon system font. Managed by the annotation editor."
 msgstr ""
 
 msgid "pixels"
@@ -359,9 +338,7 @@ msgstr ""
 msgid "Pointer shortcut"
 msgstr ""
 
-msgid ""
-"Key combination that activates the pointer tool in the annotation editor. "
-"The pointer tool is always available."
+msgid "Key combination that activates the pointer tool in the annotation editor. The pointer tool is always available."
 msgstr ""
 
 msgid "Rectangle tool"
@@ -439,9 +416,7 @@ msgstr ""
 msgid "Text tool"
 msgstr ""
 
-msgid ""
-"Show the text tool and its font and size selectors on the annotation "
-"toolbar."
+msgid "Show the text tool and its font and size selectors on the annotation toolbar."
 msgstr ""
 
 msgid "Text shortcut"
@@ -489,17 +464,107 @@ msgstr ""
 msgid "Sabauda icon"
 msgstr ""
 
-msgid ""
-"Sabauda is a screenshot applet for the Cinnamon desktop. It captures the "
-"full screen, a window or a selected area, copies the result to the "
-"clipboard, optionally saves it to a file and opens a built-in annotation "
-"editor with drawing, blur and text tools."
+msgid "Sabauda is a screenshot applet for the Cinnamon desktop. It captures the full screen, a window or a selected area, copies the result to the clipboard, optionally saves it to a file and opens a built-in annotation editor with drawing, blur and text tools."
 msgstr ""
 
-msgid "Version 0.8.0"
+msgid "Version 0.9.0"
 msgstr ""
 
-msgid ""
-"Screenshot applet with fullscreen, window, area capture and a built-in "
-"annotation editor."
+msgid "Screenshot applet with fullscreen, window, area capture and a built-in annotation editor."
+msgstr ""
+
+msgid "Annotation panel"
+msgstr ""
+
+msgid "Panel font"
+msgstr ""
+
+msgid "Font family of the floating annotation panel. An empty value means the Cinnamon system font."
+msgstr ""
+
+msgid "Panel font size"
+msgstr ""
+
+msgid "Font size in pixels of the floating annotation panel. 0 means the Cinnamon system font size."
+msgstr ""
+
+msgid "Panel shadow"
+msgstr ""
+
+msgid "Draw a shadow under the floating annotation panel."
+msgstr ""
+
+msgid "Panel shadow color"
+msgstr ""
+
+msgid "Color of the shadow of the floating annotation panel."
+msgstr ""
+
+msgid "Panel shadow opacity"
+msgstr ""
+
+msgid "Opacity of the shadow of the floating annotation panel, in percent."
+msgstr ""
+
+msgid "Panel shadow blur"
+msgstr ""
+
+msgid "Blur radius of the shadow of the floating annotation panel, in pixels."
+msgstr ""
+
+msgid "Panel shadow horizontal offset"
+msgstr ""
+
+msgid "Horizontal offset of the shadow of the floating annotation panel, in pixels. Negative values move it left."
+msgstr ""
+
+msgid "Panel shadow vertical offset"
+msgstr ""
+
+msgid "Vertical offset of the shadow of the floating annotation panel, in pixels. Negative values move it up."
+msgstr ""
+
+msgid "percent"
+msgstr ""
+
+msgid "Object shadow"
+msgstr ""
+
+msgid "Enable shadow"
+msgstr ""
+
+msgid "Shadow color"
+msgstr ""
+
+msgid "Horizontal shadow offset"
+msgstr ""
+
+msgid "Vertical shadow offset"
+msgstr ""
+
+msgid "Shadow blur"
+msgstr ""
+
+msgid "Shadow opacity"
+msgstr ""
+
+msgid "Color"
+msgstr ""
+
+msgid "Offset X"
+msgstr ""
+
+msgid "Offset Y"
+msgstr ""
+
+msgid "Blur"
+msgstr ""
+
+msgid "Opacity"
+msgstr ""
+
+msgid "On"
+msgstr ""
+
+msgid "Off"
 msgstr ""

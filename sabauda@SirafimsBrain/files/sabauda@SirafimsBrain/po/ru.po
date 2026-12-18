@@ -4,10 +4,10 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: sabauda@SirafimsBrain 0.8.0\n"
+"Project-Id-Version: sabauda@SirafimsBrain 0.9.0\n"
 "Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
-"POT-Creation-Date: 2026-12-18 15:44\n"
-"PO-Revision-Date: 2026-12-18 15:44\n"
+"POT-Creation-Date: 2026-12-18 17:00\n"
+"PO-Revision-Date: 2026-12-18 17:00\n"
 "Last-Translator: SirafimsBrain\n"
 "Language-Team: ru\n"
 "Language: ru\n"
@@ -199,35 +199,19 @@ msgid "Could not start area selection."
 msgstr "Не удалось начать выбор области."
 
 msgid "The Cairo typelib is missing, so the annotation editor cannot start."
-msgstr ""
-"Отсутствует библиотека Cairo, поэтому редактор аннотаций не может "
-"запуститься."
+msgstr "Отсутствует библиотека Cairo, поэтому редактор аннотаций не может запуститься."
 
 msgid "The Pango typelib is missing, so the annotation editor cannot draw text."
-msgstr ""
-"Отсутствует библиотека Pango, поэтому редактор аннотаций не может рисовать "
-"текст."
+msgstr "Отсутствует библиотека Pango, поэтому редактор аннотаций не может рисовать текст."
 
-msgid ""
-"A Cinnamon graphics typelib (Gdk, GdkPixbuf, St or Clutter) is missing, so "
-"the annotation editor cannot start."
-msgstr ""
-"Отсутствует графическая библиотека Cinnamon (Gdk, GdkPixbuf, St или "
-"Clutter), поэтому редактор аннотаций не может запуститься."
+msgid "A Cinnamon graphics typelib (Gdk, GdkPixbuf, St or Clutter) is missing, so the annotation editor cannot start."
+msgstr "Отсутствует графическая библиотека Cinnamon (Gdk, GdkPixbuf, St или Clutter), поэтому редактор аннотаций не может запуститься."
 
-msgid ""
-"GIF export is not implemented. This GdkPixbuf build cannot write GIF files; "
-"use PNG or JPEG instead."
-msgstr ""
-"Экспорт GIF не реализован. Эта сборка GdkPixbuf не умеет записывать GIF; "
-"используйте PNG или JPEG."
+msgid "GIF export is not implemented. This GdkPixbuf build cannot write GIF files; use PNG or JPEG instead."
+msgstr "Экспорт GIF не реализован. Эта сборка GdkPixbuf не умеет записывать GIF; используйте PNG или JPEG."
 
-msgid ""
-"gnome-screenshot was not found, so the command line capture fallback is "
-"disabled."
-msgstr ""
-"Программа gnome-screenshot не найдена, поэтому запасной способ создания "
-"снимков из командной строки отключён."
+msgid "gnome-screenshot was not found, so the command line capture fallback is disabled."
+msgstr "Программа gnome-screenshot не найдена, поэтому запасной способ создания снимков из командной строки отключён."
 
 msgid "The feature %s is not implemented in this version."
 msgstr "Функция %s не реализована в этой версии."
@@ -274,37 +258,20 @@ msgstr "Захват"
 msgid "Save directory"
 msgstr "Папка для сохранения"
 
-msgid ""
-"Directory where screenshots are saved. The default is the Screenshots "
-"folder inside the user's Pictures folder. Created automatically if missing."
-msgstr ""
-"Папка, в которой сохраняются снимки. По умолчанию — папка Screenshots "
-"внутри папки «Изображения» пользователя. Создаётся автоматически, если её "
-"нет."
+msgid "Directory where screenshots are saved. The default is the Screenshots folder inside the user's Pictures folder. Created automatically if missing."
+msgstr "Папка, в которой сохраняются снимки. По умолчанию — папка Screenshots внутри папки «Изображения» пользователя. Создаётся автоматически, если её нет."
 
 msgid "File name pattern"
 msgstr "Шаблон имени файла"
 
-msgid ""
-"GLib date and time format for the file name. The .png extension is added "
-"automatically."
-msgstr ""
-"Формат даты и времени GLib для имени файла. Расширение .png добавляется "
-"автоматически."
+msgid "GLib date and time format for the file name. The .png extension is added automatically."
+msgstr "Формат даты и времени GLib для имени файла. Расширение .png добавляется автоматически."
 
 msgid "Save to file"
 msgstr "Сохранять в файл"
 
-msgid ""
-"Save screenshots as files in the save directory without asking. When "
-"disabled, the screenshot is not saved to the directory; it is only copied "
-"to the clipboard when clipboard copy is enabled, and the annotation editor "
-"works on a temporary file."
-msgstr ""
-"Сохранять снимки в файлы в папке сохранения без запроса. Если "
-"выключено,снимок не сохраняется в папку; он только копируется в буфер "
-"обмена, есликопирование включено, а редактор аннотаций работает с временным "
-"файлом."
+msgid "Save screenshots as files in the save directory without asking. When disabled, the screenshot is not saved to the directory; it is only copied to the clipboard when clipboard copy is enabled, and the annotation editor works on a temporary file."
+msgstr "Сохранять снимки в файлы в папке сохранения без запроса. Если выключено,снимок не сохраняется в папку; он только копируется в буфер обмена, есликопирование включено, а редактор аннотаций работает с временным файлом."
 
 msgid "Copy to clipboard"
 msgstr "Копировать в буфер обмена"
@@ -316,9 +283,7 @@ msgid "Show notifications"
 msgstr "Показывать уведомления"
 
 msgid "Show a desktop notification after a screenshot is saved or an error occurs."
-msgstr ""
-"Показывать уведомление на рабочем столе после сохранения снимка или при "
-"ошибке."
+msgstr "Показывать уведомление на рабочем столе после сохранения снимка или при ошибке."
 
 msgid "seconds"
 msgstr "сек."
@@ -350,14 +315,8 @@ msgstr "Показывать короткую вспышку экрана пос
 msgid "Annotate after capture"
 msgstr "Аннотировать после снимка"
 
-msgid ""
-"Open the annotation editor right after a screenshot is taken. When save to "
-"file is enabled, the screenshot is saved first, so cancelling the editor "
-"keeps the original file."
-msgstr ""
-"Открывать редактор аннотаций сразу после создания снимка. Когда сохранениев "
-"файл включено, снимок сначала сохраняется, поэтому отмена "
-"редактораоставляет исходный файл."
+msgid "Open the annotation editor right after a screenshot is taken. When save to file is enabled, the screenshot is saved first, so cancelling the editor keeps the original file."
+msgstr "Открывать редактор аннотаций сразу после создания снимка. Когда сохранениев файл включено, снимок сначала сохраняется, поэтому отмена редактораоставляет исходный файл."
 
 msgid "Annotation color"
 msgstr "Цвет аннотаций"
@@ -368,38 +327,23 @@ msgstr "Цвет аннотаций по умолчанию. Нажмите на
 msgid "Recent annotation colors"
 msgstr "Последние цвета аннотаций"
 
-msgid ""
-"Last four colors chosen in the annotation palette, as comma separated "
-"hexadecimal values. Managed by the annotation editor."
-msgstr ""
-"Последние четыре цвета, выбранные в палитре аннотаций, в "
-"видешестнадцатеричных значений через запятую. Управляется редактором "
-"аннотаций."
+msgid "Last four colors chosen in the annotation palette, as comma separated hexadecimal values. Managed by the annotation editor."
+msgstr "Последние четыре цвета, выбранные в палитре аннотаций, в видешестнадцатеричных значений через запятую. Управляется редактором аннотаций."
 
-msgid ""
-"Font family used by the text tool. An empty value means the Cinnamon system "
-"font. Managed by the annotation editor."
-msgstr ""
-"Семейство шрифта для инструмента «Текст». Пустое значение означает "
-"системный шрифт Cinnamon. Управляется редактором аннотаций."
+msgid "Font family used by the text tool. An empty value means the Cinnamon system font. Managed by the annotation editor."
+msgstr "Семейство шрифта для инструмента «Текст». Пустое значение означает системный шрифт Cinnamon. Управляется редактором аннотаций."
 
 msgid "pixels"
 msgstr "пикселей"
 
 msgid "Font size in pixels used by the text tool. Managed by the annotation editor."
-msgstr ""
-"Размер шрифта в пикселях для инструмента «Текст». Управляется редактором "
-"аннотаций."
+msgstr "Размер шрифта в пикселях для инструмента «Текст». Управляется редактором аннотаций."
 
 msgid "Pointer shortcut"
 msgstr "Сочетание клавиш для указателя"
 
-msgid ""
-"Key combination that activates the pointer tool in the annotation editor. "
-"The pointer tool is always available."
-msgstr ""
-"Сочетание клавиш для выбора инструмента «Указатель» в редакторе аннотаций. "
-"Указатель доступен всегда."
+msgid "Key combination that activates the pointer tool in the annotation editor. The pointer tool is always available."
+msgstr "Сочетание клавиш для выбора инструмента «Указатель» в редакторе аннотаций. Указатель доступен всегда."
 
 msgid "Rectangle tool"
 msgstr "Инструмент «Прямоугольник»"
@@ -476,12 +420,8 @@ msgstr "Сочетание клавиш для выбора инструмент
 msgid "Text tool"
 msgstr "Инструмент «Текст»"
 
-msgid ""
-"Show the text tool and its font and size selectors on the annotation "
-"toolbar."
-msgstr ""
-"Показывать инструмент «Текст», а также выбор шрифта и размера на панели "
-"аннотаций."
+msgid "Show the text tool and its font and size selectors on the annotation toolbar."
+msgstr "Показывать инструмент «Текст», а также выбор шрифта и размера на панели аннотаций."
 
 msgid "Text shortcut"
 msgstr "Сочетание клавиш для текста"
@@ -528,23 +468,107 @@ msgstr "Сочетание клавиш для выбора инструмент
 msgid "Sabauda icon"
 msgstr "Значок Sabauda"
 
-msgid ""
-"Sabauda is a screenshot applet for the Cinnamon desktop. It captures the "
-"full screen, a window or a selected area, copies the result to the "
-"clipboard, optionally saves it to a file and opens a built-in annotation "
-"editor with drawing, blur and text tools."
-msgstr ""
-"Sabauda — апплет скриншотов для рабочего стола Cinnamon. Он делает "
-"снимоквсего экрана, окна или выбранной области, копирует результат в "
-"буферобмена, при необходимости сохраняет его в файл и открывает "
-"встроенныйредактор аннотаций с инструментами рисования, размытия и текста."
+msgid "Sabauda is a screenshot applet for the Cinnamon desktop. It captures the full screen, a window or a selected area, copies the result to the clipboard, optionally saves it to a file and opens a built-in annotation editor with drawing, blur and text tools."
+msgstr "Sabauda — апплет скриншотов для рабочего стола Cinnamon. Он делает снимоквсего экрана, окна или выбранной области, копирует результат в буферобмена, при необходимости сохраняет его в файл и открывает встроенныйредактор аннотаций с инструментами рисования, размытия и текста."
 
-msgid "Version 0.8.0"
-msgstr "Версия 0.8.0"
+msgid "Version 0.9.0"
+msgstr "Версия 0.9.0"
 
-msgid ""
-"Screenshot applet with fullscreen, window, area capture and a built-in "
-"annotation editor."
-msgstr ""
-"Апплет для снимков экрана: весь экран, окно, область и встроенный редактор "
-"аннотаций."
+msgid "Screenshot applet with fullscreen, window, area capture and a built-in annotation editor."
+msgstr "Апплет для снимков экрана: весь экран, окно, область и встроенный редактор аннотаций."
+
+msgid "Annotation panel"
+msgstr "Панель аннотаций"
+
+msgid "Panel font"
+msgstr "Шрифт панели"
+
+msgid "Font family of the floating annotation panel. An empty value means the Cinnamon system font."
+msgstr "Семейство шрифта плавающей панели аннотаций. Пустое значение означает системный шрифт Cinnamon."
+
+msgid "Panel font size"
+msgstr "Размер шрифта панели"
+
+msgid "Font size in pixels of the floating annotation panel. 0 means the Cinnamon system font size."
+msgstr "Размер шрифта в пикселях для плавающей панели аннотаций. 0 означает системный размер шрифта Cinnamon."
+
+msgid "Panel shadow"
+msgstr "Тень панели"
+
+msgid "Draw a shadow under the floating annotation panel."
+msgstr "Рисовать тень под плавающей панелью аннотаций."
+
+msgid "Panel shadow color"
+msgstr "Цвет тени панели"
+
+msgid "Color of the shadow of the floating annotation panel."
+msgstr "Цвет тени плавающей панели аннотаций."
+
+msgid "Panel shadow opacity"
+msgstr "Непрозрачность тени панели"
+
+msgid "Opacity of the shadow of the floating annotation panel, in percent."
+msgstr "Непрозрачность тени плавающей панели аннотаций в процентах."
+
+msgid "Panel shadow blur"
+msgstr "Размытие тени панели"
+
+msgid "Blur radius of the shadow of the floating annotation panel, in pixels."
+msgstr "Радиус размытия тени плавающей панели аннотаций в пикселях."
+
+msgid "Panel shadow horizontal offset"
+msgstr "Горизонтальный сдвиг тени панели"
+
+msgid "Horizontal offset of the shadow of the floating annotation panel, in pixels. Negative values move it left."
+msgstr "Горизонтальный сдвиг тени плавающей панели аннотаций в пикселях. Отрицательные значения сдвигают её влево."
+
+msgid "Panel shadow vertical offset"
+msgstr "Вертикальный сдвиг тени панели"
+
+msgid "Vertical offset of the shadow of the floating annotation panel, in pixels. Negative values move it up."
+msgstr "Вертикальный сдвиг тени плавающей панели аннотаций в пикселях. Отрицательные значения сдвигают её вверх."
+
+msgid "percent"
+msgstr "процентов"
+
+msgid "Object shadow"
+msgstr "Тень объекта"
+
+msgid "Enable shadow"
+msgstr "Включить тень"
+
+msgid "Shadow color"
+msgstr "Цвет тени"
+
+msgid "Horizontal shadow offset"
+msgstr "Горизонтальный сдвиг тени"
+
+msgid "Vertical shadow offset"
+msgstr "Вертикальный сдвиг тени"
+
+msgid "Shadow blur"
+msgstr "Размытие тени"
+
+msgid "Shadow opacity"
+msgstr "Непрозрачность тени"
+
+msgid "Color"
+msgstr "Цвет"
+
+msgid "Offset X"
+msgstr "Сдвиг X"
+
+msgid "Offset Y"
+msgstr "Сдвиг Y"
+
+msgid "Blur"
+msgstr "Размытие"
+
+msgid "Opacity"
+msgstr "Непрозрачность"
+
+msgid "On"
+msgstr "Вкл."
+
+msgid "Off"
+msgstr "Выкл."

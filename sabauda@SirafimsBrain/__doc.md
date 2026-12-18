@@ -1,6 +1,6 @@
 # Sabauda — technical documentation
 
-> Status: **base implementation (0.8.0).** The `Cinnamon.Screenshot`
+> Status: **base implementation (0.9.0).** The `Cinnamon.Screenshot`
 > backend implements fullscreen, window and area capture. The applet menu
 > triggers them, optionally saves PNG files to the configured directory,
 > copies the image to the clipboard, shows notifications and supports delay,
@@ -12,7 +12,8 @@
 > (1-64 px), a color palette (last four colors, grayscale, classic web
 > colors, lighter and darker tones, HTML/RGB custom color), smooth freehand
 > strokes, in-place text editing with searchable font and size selectors,
-> resizable objects with drag handles and an object list with color dots.
+> resizable objects with drag handles, an object list with color dots,
+> per-object shadows and configurable panel font and shadow.
 > It opens after a capture by default. The settings window has tabs: Basic
 > settings, Annotations, Tools (per-tool enable switches and keybindings) and
 > About (application icon above the description). UI strings are localized
@@ -45,7 +46,7 @@ Reference spices consulted for structure/metadata only (no code copied):
 | UUID (directory names everywhere) | `sabauda@SirafimsBrain` |
 | Display name (`metadata.json:name`) | `Sabauda` |
 | Author (`info.json:author`, GitHub user) | `SirafimsBrain` |
-| Version (`metadata.json:version`) | `0.8.0` (bump rules: see repo `AGENTS.md`) |
+| Version (`metadata.json:version`) | `0.9.0` (bump rules: see repo `AGENTS.md`) |
 | License | GPLv3 (repo root `LICENSE`) |
 | Repository | https://github.com/SirafimsBrain/Cinnamon |
 
@@ -262,12 +263,15 @@ settings UI). No GSettings schemas, no hand-editing of
 `~/.config/cinnamon/spices/sabauda@SirafimsBrain/*.json`.
 
 The window is grouped with the Cinnamon `layout` setting type into tabs:
-**Basic settings** (sections Output and Capture), **Annotations**
-(section Annotations), **Tools** (per-tool enable switches, per-tool
-keybindings and the text font/size settings) and **About** (custom icon
-widget `AboutIcon.py` using the shipped `about.png`, description and
+**Basic settings** (sections Output, Capture and Annotation panel),
+**Annotations** (section Annotations), **Tools** (per-tool enable switches,
+per-tool keybindings and the text font/size settings) and **About** (custom
+icon widget `AboutIcon.py` using the shipped `about.png`, description and
 version labels). All layout page and section titles are translated through
-the xlet gettext domain.
+the xlet gettext domain. The settings window itself adds a vertical scroll
+bar when its natural height exceeds the monitor work area (`xlet-settings`
+`check_sizing` resizes it to 800x600 and enables the scroll policy), so
+the long Tools tab stays usable on small screens.
 
 Implemented keys (bound in `applet.js` via `Settings.AppletSettings`):
 
@@ -287,8 +291,16 @@ Implemented keys (bound in `applet.js` via `Settings.AppletSettings`):
 | `recent-colors` | entry | `""` | last four palette colors as comma separated hex values, managed by the editor |
 | `text-font` | entry | `""` | font family for the text tool; empty means the Cinnamon system base font (`org.cinnamon.desktop.interface font-name`), managed by the editor |
 | `text-size` | spinbutton | `32` | text size in pixels (6–200), managed by the editor |
+| `panel-font` | entry | `""` | font family of the floating annotation panel; empty means the Cinnamon system base font |
+| `panel-font-size` | spinbutton | `0` | font size in pixels of the floating annotation panel (0–72); `0` means the Cinnamon system font size |
+| `panel-shadow` | switch | `true` | draw a shadow under the floating annotation panel and its popups |
+| `panel-shadow-color` | colorchooser | `#000000` | color of the panel shadow |
+| `panel-shadow-opacity` | spinbutton | `55` | panel shadow opacity in percent (0–100) |
+| `panel-shadow-blur` | spinbutton | `14` | panel shadow blur radius in pixels (0–60) |
+| `panel-shadow-offset-x` | spinbutton | `0` | panel shadow horizontal offset in pixels (-40–40) |
+| `panel-shadow-offset-y` | spinbutton | `4` | panel shadow vertical offset in pixels (-40–40) |
 | `tool-rect`, `tool-ellipse`, `tool-arrow`, `tool-line`, `tool-pen`, `tool-highlight`, `tool-text`, `tool-blur-rect`, `tool-blur-ellipse`, `tool-blur-finger` | switch | `true` | show or hide each tool on the annotation toolbar; the pointer tool is always present and has no switch; disabling `tool-text` also hides the font and size selectors |
-| `key-select`, `key-rect`, `key-ellipse`, `key-arrow`, `key-line`, `key-pen`, `key-highlight`, `key-text`, `key-blur-rect`, `key-blur-ellipse`, `key-blur-finger` | keybinding | `<Super>z`, `<Super><Alt>r/e/a/l/p/h/t/b/o/f` | hotkey for each tool, registered with `Main.keybindingManager.addXletHotKey()`; the pointer default is `Super+Z`, the other defaults use `Super+Alt` plus a letter to avoid Cinnamon shortcuts. The hotkey switches the tool in an open editor, or opens the editor on the last screenshot with that tool. Disabled tools release their hotkey |
+| `key-select`, `key-rect`, `key-ellipse`, `key-arrow`, `key-line`, `key-pen`, `key-highlight`, `key-text`, `key-blur-rect`, `key-blur-ellipse`, `key-blur-finger` | keybinding | `<Super><Alt>z`, `<Super><Alt>r/e/a/l/p/h/t/b/o/f` | hotkey for each tool, registered with `Main.keybindingManager.addXletHotKey()`; every default uses `Super+Alt` plus a letter to avoid Cinnamon shortcuts. An old pointer default (`<Super>z`) is migrated to `<Super><Alt>z` on startup. The hotkey switches the tool in an open editor, or opens the editor on the last screenshot with that tool. Disabled tools release their hotkey |
 | `about-icon` | custom | `""` | `AboutIcon.py` custom widget that shows `about.png` (192x192 copy of the application icon) above the description |
 | `about-description`, `about-version` | label | — | About tab content |
 
@@ -483,20 +495,32 @@ for the vector icons and colour swatches. No extra package, external icon
 theme or binary asset is needed.
 
 - Icon buttons: drag grip, thickness entry with plus/minus buttons,
-  enabled tools (pointer is always present), font family and size buttons
-  when the text tool is enabled, color palette, object list, undo, redo,
-  clear, delete selected, save and cancel. The icons are drawn by
-  `_drawIcon()` at 20x20 with Cairo; the selected tool gets a blue
-  highlight, hover gets a lighter background, and a small `St.Label`
-  tooltip shows the localized tool name. Tools disabled in the applet
-  settings (`tool-*`) are not added to the toolbar; when `tool-text` is off
-  its button and the font and size buttons are all removed.
+  enabled tools (pointer is always present; the text tool and its font and
+  size selectors form a separate block after a vertical separator, with the
+  text icon right before the font list), color palette, object list,
+  object shadow, undo, redo, clear, delete selected, save and cancel. The
+  icons are drawn by `_drawIcon()` at 20x20 with Cairo; the selected tool
+  gets a blue highlight, hover gets a lighter background, and a small
+  `St.Label` tooltip shows the localized tool name. Tools disabled in the
+  applet settings (`tool-*`) are not added to the toolbar; when `tool-text`
+  is off its button and the font and size buttons are all removed.
 - The font button opens a panel with a search `St.Entry` and a scrollable,
   alphabetically sorted list of font families from
   `PangoCairo.font_map_get_default().list_families()` (filtered by name).
   The size button opens a list of sizes (8–200 px). The selections apply to
 the text object being edited or selected and are persisted to the applet
 settings `text-font` and `text-size` through `onTextStyleChanged`.
+- The shadow button opens a panel for the selected object (or the default
+  for new objects when nothing is selected): shadow on/off, color, X and
+  Y offset, blur and opacity. Every annotation stores its own `shadow`
+  object, so shadows are fully per object. The canvas shadow is drawn by
+  `_drawShadow()` in Cairo passes with a wider stroke and lower alpha to
+  approximate blur (Cairo has no blur filter); blur tools themselves have
+  no shadow.
+- The toolbar, popups and tooltip take their font family and size from
+  the `panel-font` and `panel-font-size` settings (default: Cinnamon system
+  font); when `panel-font-size` is 0 the system font size is used. The
+  panel shadow (`panel-shadow*` settings) is applied as CSS `box-shadow`.
 - The last four chosen colors are shown as swatches on the toolbar. The
   palette button opens a panel with four rows of 16 swatches: grayscale
   from white to black, the 16 classic web colors, lighter and darker
@@ -738,6 +762,31 @@ review (export/widgets → event handlers → settings) found and fixed:
    delivered to the overlay.
 7. Translation catalogs were missing entirely; English source + ru/de/zh_TW
    catalogs and dev install compilation were added.
+
+### 13.5 Changes in 0.9.0
+
+- Pointer tool default shortcut changed from `Super+Z` to `Alt+Super+Z`;
+  an existing old default value is migrated on startup while custom
+  bindings are kept.
+- The text tool icon now sits directly before the font selector, after a
+  vertical block separator; the text block is placed after the other tools.
+- New Annotation panel section in Basic settings: panel font family and
+  size (defaults from the Cinnamon system font) and a configurable panel
+  shadow (enabled, color, opacity, blur, X/Y offset).
+- Per-object shadows for drawn annotations (rectangle, ellipse, arrow,
+  line, pen, highlight, text): enabled, color, X/Y offset, blur and
+  opacity, edited from a new shadow toolbar button and stored per object.
+- All new UI and settings strings are translated in Russian, German and
+  Traditional Chinese; previously empty German and Chinese entries were
+  also filled, so all catalogs have complete translations.
+- The Tools tab stays usable on small screens through the settings window
+  vertical scroll that `xlet-settings` enables when its natural height is
+  larger than the work area.
+- Verified: `node --check` for `applet.js` and `lib/annotationEditor.js`,
+  JSON validation of `settings-schema.json`, `msgfmt -c` for all catalogs
+  and the template, and a check that every source/settings string exists in
+  the template and that de/zh_TW/ru have no empty translations. Manual
+  visual check in Cinnamon is still needed.
 
 ### 13.4 Changes in 0.8.0
 

@@ -90,23 +90,34 @@ const ICON_BOX = 20;
 const TOOLBAR_TOP_RESERVE = 104;
 const SWATCH_STYLE = "padding: 0; width: 18px; height: 18px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.28);";
 
-// Returns the font family of the Cinnamon system base font. The interface
-// font-name key holds a Pango font description such as "Roboto 10".
-function systemBaseFontFamily() {
+// Returns the Cinnamon system base font. The interface font-name key holds
+// a Pango font description such as "Roboto 11". The size is the numeric
+// value from the description; 0 means that no size was found.
+function systemBaseFont() {
+    let family = DEFAULT_FONT_FAMILY;
+    let size = 0;
     try {
         const settings = new Gio.Settings({ schema_id: "org.cinnamon.desktop.interface" });
         const value = settings.get_string("font-name");
         if (value) {
             const description = Pango.FontDescription.from_string(value);
-            const family = description.get_family();
-            if (family) {
-                return family;
+            const parsedFamily = description.get_family();
+            if (parsedFamily) {
+                family = parsedFamily;
+            }
+            const points = description.get_size() / PANGO_SCALE;
+            if (points > 0) {
+                size = Math.round(points);
             }
         }
     } catch (e) {
         global.logError("Sabauda: could not read the Cinnamon system font: " + e.message);
     }
-    return DEFAULT_FONT_FAMILY;
+    return { family: family, size: size };
+}
+
+function systemBaseFontFamily() {
+    return systemBaseFont().family;
 }
 
 function normalizeHex(value) {
@@ -228,7 +239,9 @@ var AnnotationEditor = class AnnotationEditor {
         this._syncingCustom = false;
 
         this._width = DEFAULT_WIDTH;
-        this._systemFontFamily = systemBaseFontFamily();
+        const systemFont = systemBaseFont();
+        this._systemFontFamily = systemFont.family;
+        this._systemFontSize = systemFont.size || 14;
         const requestedFamily = String(options.fontFamily || "").trim();
         this._fontFamily = requestedFamily || this._systemFontFamily;
         const requestedSize = parseInt(options.fontSize, 10);
@@ -237,6 +250,40 @@ var AnnotationEditor = class AnnotationEditor {
             : DEFAULT_FONT_SIZE;
         this._onTextStyleChanged = typeof options.onTextStyleChanged === "function"
             ? options.onTextStyleChanged : null;
+
+        // Font and shadow of the floating panel and its popups. The panel
+        // font falls back to the Cinnamon system font.
+        this._panelFontFamily = String(options.panelFontFamily || "").trim()
+            || this._systemFontFamily;
+        const requestedPanelSize = parseInt(options.panelFontSize, 10);
+        this._panelFontSize = isFinite(requestedPanelSize) && requestedPanelSize > 0
+            ? Math.max(8, Math.min(72, requestedPanelSize)) : this._systemFontSize;
+        const panelShadow = options.panelShadow && typeof options.panelShadow === "object"
+            ? options.panelShadow : {};
+        const panelShadowColor = Array.isArray(panelShadow.color) && panelShadow.color.length >= 3
+            ? panelShadow.color : [0, 0, 0, 1];
+        this._panelShadow = {
+            enabled: panelShadow.enabled !== false,
+            color: panelShadowColor,
+            opacity: panelShadow.opacity !== undefined
+                ? Math.max(0, Math.min(1, Number(panelShadow.opacity))) : 0.55,
+            blur: panelShadow.blur !== undefined
+                ? Math.max(0, Math.min(60, Number(panelShadow.blur) || 0)) : 14,
+            offsetX: panelShadow.offsetX !== undefined ? Number(panelShadow.offsetX) || 0 : 0,
+            offsetY: panelShadow.offsetY !== undefined ? Number(panelShadow.offsetY) || 0 : 4,
+        };
+
+        // Default shadow of new annotation objects. Each object stores its
+        // own copy, so every object can have different shadow values.
+        this._objectShadow = {
+            enabled: false,
+            colorHex: "#000000",
+            opacity: 0.55,
+            offsetX: 4,
+            offsetY: 4,
+            blur: 8,
+        };
+        this._syncingShadow = false;
         this._fontFamilies = null;
         this._textEditor = null;
         this._draft = null;
@@ -312,6 +359,40 @@ var AnnotationEditor = class AnnotationEditor {
 
     // Builds the overlay ----------------------------------------------------
 
+    // CSS fragment that applies the configured panel font to a label or
+    // entry. baseSize is the design size at the default system font size.
+    _panelFontStyle(baseSize) {
+        const family = String(this._panelFontFamily || this._systemFontFamily
+            || DEFAULT_FONT_FAMILY).replace(/"/g, "");
+        const scale = (this._panelFontSize || 14) / 14;
+        const size = Math.max(6, Math.round((baseSize || 13) * scale * 10) / 10);
+        return "font-family: \"" + family + "\"; font-size: " + size + "px;";
+    }
+
+    _panelShadowStyle() {
+        const shadow = this._panelShadow;
+        if (!shadow || !shadow.enabled || shadow.opacity <= 0) {
+            return "";
+        }
+        const color = shadow.color;
+        const alpha = Math.max(0, Math.min(1,
+            shadow.opacity * (color.length > 3 ? color[3] : 1)));
+        return " box-shadow: " + shadow.offsetX + "px " + shadow.offsetY + "px "
+            + shadow.blur + "px rgba(" + Math.round(color[0] * 255) + ", "
+            + Math.round(color[1] * 255) + ", " + Math.round(color[2] * 255)
+            + ", " + alpha.toFixed(3) + ");";
+    }
+
+    _panelStyle() {
+        return GENERAL_PANEL_STYLE + " " + this._panelFontStyle(12) + this._panelShadowStyle();
+    }
+
+    _toolbarStyle() {
+        return "padding: 5px 6px; spacing: 3px; background-color: rgba(24, 24, 24, 0.94);"
+            + " border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 10px; "
+            + this._panelFontStyle(13) + this._panelShadowStyle();
+    }
+
     _build() {
         this._group = new St.Widget({
             visible: false,
@@ -348,7 +429,7 @@ var AnnotationEditor = class AnnotationEditor {
         this._toolbar = new St.BoxLayout({
             vertical: false,
             reactive: true,
-            style: "padding: 5px 6px; spacing: 3px; background-color: rgba(24, 24, 24, 0.94); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 10px;",
+            style: this._toolbarStyle(),
         });
         this._group.add_actor(this._toolbar);
         this._buildToolbar();
@@ -357,10 +438,12 @@ var AnnotationEditor = class AnnotationEditor {
         this._buildObjectPanel();
         this._buildFontPanel();
         this._buildSizePanel();
+        this._buildShadowPanel();
 
         this._tooltip = new St.Label({
             text: "",
-            style: "background-color: rgba(15, 15, 15, 0.96); color: #ffffff; padding: 4px 8px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.18); font-size: 12px;",
+            style: "background-color: rgba(15, 15, 15, 0.96); color: #ffffff; padding: 4px 8px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.18); "
+                + this._panelFontStyle(12) + this._panelShadowStyle(),
         });
         this._tooltip.hide();
         this._group.add_actor(this._tooltip);
@@ -408,6 +491,9 @@ var AnnotationEditor = class AnnotationEditor {
 
         this._toolButtons = {};
         for (const [tool, label, iconName] of tools) {
+            if (tool === TOOL_TEXT) {
+                continue;
+            }
             if (tool !== TOOL_SELECT && this._enabledTools[tool] === false) {
                 continue;
             }
@@ -416,20 +502,25 @@ var AnnotationEditor = class AnnotationEditor {
             });
             this._toolButtons[tool] = entry;
         }
-        this._updateToolStates();
 
-        // Font family and size selectors belong to the text tool. When the
-        // text tool is disabled in the settings, both controls are removed
-        // from the toolbar together with the text tool button.
+        // The text tool and its font and size selectors form their own block
+        // after a separator. The text icon sits right before the font list.
+        // When the text tool is disabled, the whole block is removed.
         if (this._enabledTools[TOOL_TEXT] !== false) {
+            this._toolbar.add_child(this._makeSeparator());
+            this._toolButtons[TOOL_TEXT] = this._makeIconButton("text", _("Text"), () => {
+                this._chooseTool(TOOL_TEXT);
+            });
+
             this._fontButton = new St.Button({
                 reactive: true,
                 can_focus: true,
-                style: "padding: 4px 8px; border-radius: 6px; background-color: rgba(255, 255, 255, 0.08);",
+                style: "padding: 4px 8px; border-radius: 6px; background-color: rgba(255, 255, 255, 0.08); "
+                    + this._panelFontStyle(13),
             });
             this._fontButtonLabel = new St.Label({
                 text: "",
-                style: "font-size: 13px; color: #eeeeee;",
+                style: "color: #eeeeee; " + this._panelFontStyle(13),
             });
             this._fontButton.set_child(this._fontButtonLabel);
             this._makeTooltip(this._fontButton, _("Text font"));
@@ -441,11 +532,12 @@ var AnnotationEditor = class AnnotationEditor {
             this._sizeButton = new St.Button({
                 reactive: true,
                 can_focus: true,
-                style: "padding: 4px 8px; border-radius: 6px; background-color: rgba(255, 255, 255, 0.08);",
+                style: "padding: 4px 8px; border-radius: 6px; background-color: rgba(255, 255, 255, 0.08); "
+                    + this._panelFontStyle(13),
             });
             this._sizeButtonLabel = new St.Label({
                 text: "",
-                style: "font-size: 13px; color: #eeeeee;",
+                style: "color: #eeeeee; " + this._panelFontStyle(13),
             });
             this._sizeButton.set_child(this._sizeButtonLabel);
             this._makeTooltip(this._sizeButton, _("Text size"));
@@ -455,6 +547,7 @@ var AnnotationEditor = class AnnotationEditor {
             this._toolbar.add_child(this._sizeButton);
             this._updateTextStyleLabels();
         }
+        this._updateToolStates();
 
         this._toolbar.add_child(this._makeSeparator());
 
@@ -471,6 +564,11 @@ var AnnotationEditor = class AnnotationEditor {
         // Button that opens the list of annotation objects.
         this._objectsButton = this._makeIconButton("list", _("Objects"), () => {
             this._togglePopup("objects", this._objectsButton.button);
+        });
+
+        // Button that opens the shadow settings of the selected object.
+        this._shadowButton = this._makeIconButton("shadow", _("Object shadow"), () => {
+            this._togglePopup("shadow", this._shadowButton.button);
         });
 
         this._toolbar.add_child(this._makeSeparator());
@@ -551,12 +649,12 @@ var AnnotationEditor = class AnnotationEditor {
             visible: false,
             vertical: true,
             reactive: true,
-            style: GENERAL_PANEL_STYLE + " spacing: 5px;",
+            style: this._panelStyle() + " spacing: 5px;",
         });
         this._group.add_actor(this._fontPanel);
 
         this._fontSearchEntry = new St.Entry({
-            style: "width: 230px; font-size: 12px;",
+            style: "width: 230px; " + this._panelFontStyle(12),
         });
         try {
             this._fontSearchEntry.clutter_text.set_hint_text(_("Search fonts"));
@@ -601,7 +699,7 @@ var AnnotationEditor = class AnnotationEditor {
             });
             const label = new St.Label({
                 text: family,
-                style: "font-size: 12px; color: #eeeeee;",
+                style: "color: #eeeeee; " + this._panelFontStyle(12),
             });
             row.set_child(label);
             row.connect("clicked", () => {
@@ -617,7 +715,7 @@ var AnnotationEditor = class AnnotationEditor {
         if (shown === 0) {
             this._fontList.add_child(new St.Label({
                 text: _("No fonts found"),
-                style: "font-size: 12px; color: #bbbbbb; padding: 4px 8px;",
+                style: "color: #bbbbbb; padding: 4px 8px; " + this._panelFontStyle(12),
             }));
         }
     }
@@ -627,7 +725,7 @@ var AnnotationEditor = class AnnotationEditor {
             visible: false,
             vertical: true,
             reactive: true,
-            style: GENERAL_PANEL_STYLE + " spacing: 1px;",
+            style: this._panelStyle() + " spacing: 1px;",
         });
         this._group.add_actor(this._sizePanel);
         for (const size of FONT_SIZES) {
@@ -639,7 +737,7 @@ var AnnotationEditor = class AnnotationEditor {
             });
             row.set_child(new St.Label({
                 text: String(size),
-                style: "font-size: 12px; color: #eeeeee;",
+                style: "color: #eeeeee; " + this._panelFontStyle(12),
             }));
             row.connect("clicked", () => {
                 this._setFontSize(size, true);
@@ -647,6 +745,176 @@ var AnnotationEditor = class AnnotationEditor {
             });
             this._sizePanel.add_child(row);
         }
+    }
+
+    // Shadow panel of the selected annotation object -----------------------
+
+    _buildShadowPanel() {
+        this._shadowPanel = new St.BoxLayout({
+            visible: false,
+            vertical: true,
+            reactive: true,
+            style: this._panelStyle() + " spacing: 4px;",
+        });
+        this._group.add_actor(this._shadowPanel);
+
+        const title = new St.Label({
+            text: _("Object shadow"),
+            style: "color: #ffffff; " + this._panelFontStyle(13),
+        });
+        this._shadowPanel.add_child(title);
+
+        this._shadowToggle = new St.Button({
+            reactive: true,
+            style: "padding: 4px 10px; border-radius: 5px; " + this._panelFontStyle(12),
+        });
+        this._shadowToggleLabel = new St.Label({
+            text: "",
+            style: "color: #eeeeee; " + this._panelFontStyle(12),
+        });
+        this._shadowToggle.set_child(this._shadowToggleLabel);
+        this._makeTooltip(this._shadowToggle, _("Enable shadow"));
+        this._shadowToggle.connect("clicked", () => this._toggleShadowEnabled());
+        this._shadowPanel.add_child(this._shadowToggle);
+
+        this._shadowColorEntry = this._makeShadowEntry(76, _("Shadow color"));
+        this._shadowPanel.add_child(this._makeShadowRow(_("Color"), this._shadowColorEntry));
+        this._shadowOffsetXEntry = this._makeShadowEntry(48, _("Horizontal shadow offset"));
+        this._shadowPanel.add_child(this._makeShadowRow(_("Offset X"), this._shadowOffsetXEntry));
+        this._shadowOffsetYEntry = this._makeShadowEntry(48, _("Vertical shadow offset"));
+        this._shadowPanel.add_child(this._makeShadowRow(_("Offset Y"), this._shadowOffsetYEntry));
+        this._shadowBlurEntry = this._makeShadowEntry(48, _("Shadow blur"));
+        this._shadowPanel.add_child(this._makeShadowRow(_("Blur"), this._shadowBlurEntry));
+        this._shadowOpacityEntry = this._makeShadowEntry(48, _("Shadow opacity"));
+        this._shadowPanel.add_child(this._makeShadowRow(_("Opacity"), this._shadowOpacityEntry));
+    }
+
+    _makeShadowEntry(width, tooltip) {
+        const entry = new St.Entry({
+            text: "",
+            style: "width: " + width + "px; " + this._panelFontStyle(12),
+        });
+        this._makeTooltip(entry, tooltip);
+        entry.clutter_text.connect("text-changed", () => this._onShadowFieldChanged());
+        return entry;
+    }
+
+    _makeShadowRow(labelText, actor) {
+        const row = new St.BoxLayout({ vertical: false, style: "spacing: 6px;" });
+        const label = new St.Label({
+            text: labelText,
+            style: "color: #dddddd; min-width: 84px; " + this._panelFontStyle(12),
+        });
+        row.add_child(label);
+        row.add_child(actor);
+        return row;
+    }
+
+    _cloneShadow(shadow) {
+        const source = shadow || this._objectShadow;
+        return {
+            enabled: source.enabled === true,
+            colorHex: normalizeHex(source.colorHex) || "#000000",
+            opacity: Math.max(0, Math.min(1, Number(source.opacity) || 0)),
+            offsetX: Number(source.offsetX) || 0,
+            offsetY: Number(source.offsetY) || 0,
+            blur: Math.max(0, Number(source.blur) || 0),
+        };
+    }
+
+    _shadowForEdit() {
+        if (this._selected && this._selected.shadow) {
+            return this._selected.shadow;
+        }
+        return this._objectShadow;
+    }
+
+    _syncShadowPanel() {
+        if (!this._shadowPanel) {
+            return;
+        }
+        const shadow = this._shadowForEdit();
+        this._syncingShadow = true;
+        try {
+            this._shadowColorEntry.set_text(String(shadow.colorHex || "#000000").toUpperCase());
+            this._shadowOffsetXEntry.set_text(String(shadow.offsetX));
+            this._shadowOffsetYEntry.set_text(String(shadow.offsetY));
+            this._shadowBlurEntry.set_text(String(shadow.blur));
+            this._shadowOpacityEntry.set_text(String(Math.round(shadow.opacity * 100)));
+        } finally {
+            this._syncingShadow = false;
+        }
+        this._updateShadowToggle();
+    }
+
+    _updateShadowToggle() {
+        if (!this._shadowToggleLabel || !this._shadowToggle) {
+            return;
+        }
+        const shadow = this._shadowForEdit();
+        this._shadowToggleLabel.set_text(shadow.enabled ? _("On") : _("Off"));
+        this._shadowToggle.set_style("padding: 4px 10px; border-radius: 5px; "
+            + this._panelFontStyle(12) + " background-color: "
+            + (shadow.enabled ? "rgba(52, 152, 219, 0.58);" : "rgba(255, 255, 255, 0.10);"));
+    }
+
+    _toggleShadowEnabled() {
+        const annotation = this._selected && this._selected.shadow ? this._selected : null;
+        if (annotation) {
+            this._pushUndo();
+            annotation.shadow.enabled = !annotation.shadow.enabled;
+            this._drawingArea.queue_repaint();
+        } else {
+            this._objectShadow.enabled = !this._objectShadow.enabled;
+        }
+        this._updateShadowToggle();
+    }
+
+    _onShadowFieldChanged() {
+        if (this._syncingShadow) {
+            return;
+        }
+        const annotation = this._selected && this._selected.shadow ? this._selected : null;
+        const current = annotation ? annotation.shadow : this._objectShadow;
+        const next = this._cloneShadow(current);
+        const hex = normalizeHex(this._shadowColorEntry.get_text());
+        if (hex) {
+            next.colorHex = hex;
+        }
+        const readInt = (entry) => {
+            const text = entry.get_text().trim();
+            if (!/^-?\d+$/.test(text)) {
+                return null;
+            }
+            return parseInt(text, 10);
+        };
+        const offsetX = readInt(this._shadowOffsetXEntry);
+        if (offsetX !== null) {
+            next.offsetX = Math.max(-200, Math.min(200, offsetX));
+        }
+        const offsetY = readInt(this._shadowOffsetYEntry);
+        if (offsetY !== null) {
+            next.offsetY = Math.max(-200, Math.min(200, offsetY));
+        }
+        const blur = readInt(this._shadowBlurEntry);
+        if (blur !== null) {
+            next.blur = Math.max(0, Math.min(64, blur));
+        }
+        const opacity = readInt(this._shadowOpacityEntry);
+        if (opacity !== null) {
+            next.opacity = Math.max(0, Math.min(100, opacity)) / 100;
+        }
+        if (JSON.stringify(next) === JSON.stringify(current)) {
+            return;
+        }
+        if (annotation) {
+            this._pushUndo();
+            annotation.shadow = next;
+            this._drawingArea.queue_repaint();
+        } else {
+            this._objectShadow = next;
+        }
+        this._updateShadowToggle();
     }
 
     _setFontFamily(family, persist) {
@@ -699,7 +967,7 @@ var AnnotationEditor = class AnnotationEditor {
     _buildWidthControl() {
         this._widthEntry = new St.Entry({
             text: String(this._width),
-            style: "width: 40px; font-size: 15px;",
+            style: "width: 40px; " + this._panelFontStyle(15),
         });
         this._makeTooltip(this._widthEntry, _("Thickness"));
         this._widthEntry.connect("key-press-event", (actor, event) => this._onKeyPress(event));
@@ -718,16 +986,18 @@ var AnnotationEditor = class AnnotationEditor {
         });
         const label = new St.Label({
             text: text,
-            style: "font-size: 18px; color: #f0f0f0;",
+            style: "color: #f0f0f0; " + this._panelFontStyle(18),
         });
         button.set_child(label);
         button.connect("clicked", onClick);
         button.connect("enter-event", () => {
-            button.set_style("padding: 8px 12px; border-radius: 6px; background-color: rgba(255, 255, 255, 0.24);");
+            button.set_style("padding: 8px 12px; border-radius: 6px; background-color: rgba(255, 255, 255, 0.24); "
+                + this._panelFontStyle(18));
             return Clutter.EVENT_PROPAGATE;
         });
         button.connect("leave-event", () => {
-            button.set_style("padding: 8px 12px; border-radius: 6px; background-color: rgba(255, 255, 255, 0.12);");
+            button.set_style("padding: 8px 12px; border-radius: 6px; background-color: rgba(255, 255, 255, 0.12); "
+                + this._panelFontStyle(18));
             return Clutter.EVENT_PROPAGATE;
         });
         this._makeTooltip(button, tooltip);
@@ -956,7 +1226,7 @@ var AnnotationEditor = class AnnotationEditor {
             visible: false,
             vertical: true,
             reactive: true,
-            style: "padding: 8px; spacing: 4px; background-color: rgba(24, 24, 24, 0.96); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 10px;",
+            style: "padding: 8px; spacing: 4px; " + this._panelStyle(),
         });
         this._group.add_actor(this._palettePanel);
 
@@ -975,13 +1245,13 @@ var AnnotationEditor = class AnnotationEditor {
 
         const htmlLabel = new St.Label({
             text: "HTML",
-            style: "font-size: 11px; color: #dddddd;",
+            style: "color: #dddddd; " + this._panelFontStyle(11),
         });
         customRow.add_child(htmlLabel);
 
         this._htmlEntry = new St.Entry({
             text: "",
-            style: "width: 76px; font-size: 11px;",
+            style: "width: 76px; " + this._panelFontStyle(11),
         });
         this._makeTooltip(this._htmlEntry, _("HTML color"));
         customRow.add_child(this._htmlEntry);
@@ -991,7 +1261,7 @@ var AnnotationEditor = class AnnotationEditor {
         for (const [label, key] of channels) {
             const channelEntry = new St.Entry({
                 text: "",
-                style: "width: 34px; font-size: 11px;",
+                style: "width: 34px; " + this._panelFontStyle(11),
             });
             const colorName = label === "R" ? _("Red") : (label === "G" ? _("Green") : _("Blue"));
             this._makeTooltip(channelEntry, colorName);
@@ -1142,7 +1412,7 @@ var AnnotationEditor = class AnnotationEditor {
             visible: false,
             vertical: true,
             reactive: true,
-            style: "padding: 6px; background-color: rgba(24, 24, 24, 0.96); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 10px;",
+            style: "padding: 6px; " + this._panelStyle(),
         });
         this._group.add_actor(this._objectPanel);
 
@@ -1170,7 +1440,7 @@ var AnnotationEditor = class AnnotationEditor {
         if (this._annotations.length === 0) {
             const empty = new St.Label({
                 text: _("No annotations"),
-                style: "color: #bbbbbb; font-size: 12px; padding: 6px 4px;",
+                style: "color: #bbbbbb; padding: 6px 4px; " + this._panelFontStyle(12),
             });
             this._objectList.add_child(empty);
             return;
@@ -1227,7 +1497,7 @@ var AnnotationEditor = class AnnotationEditor {
             if (annotation.type === TOOL_TEXT) {
                 const label = new St.Label({
                     text: this._truncateText(annotation.text, 18),
-                    style: "font-size: 12px; color: #eeeeee;",
+                    style: "color: #eeeeee; " + this._panelFontStyle(12),
                 });
                 row.add_child(label);
             }
@@ -1237,7 +1507,7 @@ var AnnotationEditor = class AnnotationEditor {
             });
             const deleteLabel = new St.Label({
                 text: "×",
-                style: "font-size: 14px; color: #ffaaaa; padding: 0 2px;",
+                style: "color: #ffaaaa; padding: 0 2px; " + this._panelFontStyle(14),
             });
             deleteButton.set_child(deleteLabel);
             this._makeTooltip(deleteButton, _("Delete"));
@@ -1318,6 +1588,8 @@ var AnnotationEditor = class AnnotationEditor {
             target = this._fontPanel;
         } else if (name === "size") {
             target = this._sizePanel;
+        } else if (name === "shadow") {
+            target = this._shadowPanel;
         }
         if (!target) {
             return;
@@ -1334,6 +1606,8 @@ var AnnotationEditor = class AnnotationEditor {
             this._refreshRecentColors();
         } else if (name === "font") {
             this._refreshFontList();
+        } else if (name === "shadow") {
+            this._syncShadowPanel();
         } else {
             this._refreshObjectList();
         }
@@ -1381,7 +1655,8 @@ var AnnotationEditor = class AnnotationEditor {
     }
 
     _closePopups() {
-        for (const panel of [this._palettePanel, this._objectPanel, this._fontPanel, this._sizePanel]) {
+        for (const panel of [this._palettePanel, this._objectPanel, this._fontPanel, this._sizePanel,
+            this._shadowPanel]) {
             if (panel) {
                 panel.hide();
             }
@@ -1415,6 +1690,9 @@ var AnnotationEditor = class AnnotationEditor {
             return true;
         }
         if (this._sizePanel && this._isDescendant(actor, this._sizePanel)) {
+            return true;
+        }
+        if (this._shadowPanel && this._isDescendant(actor, this._shadowPanel)) {
             return true;
         }
         return false;
@@ -1725,6 +2003,15 @@ var AnnotationEditor = class AnnotationEditor {
                 cr.arc(5, y, 1.25, 0, 2 * Math.PI);
                 cr.fill();
             }
+            break;
+        case "shadow":
+            cr.save();
+            cr.setSourceRGBA(color[0], color[1], color[2], 0.42);
+            cr.arc(11.5, 11.5, 5.5, 0, 2 * Math.PI);
+            cr.fill();
+            cr.restore();
+            cr.arc(8, 8, 5.5, 0, 2 * Math.PI);
+            cr.stroke();
             break;
         case "remove":
             cr.arc(10, 10, 6.5, 0, 2 * Math.PI);
@@ -2113,7 +2400,83 @@ var AnnotationEditor = class AnnotationEditor {
         cr.paint();
     }
 
+    _drawShadow(cr, annotation) {
+        const shadow = annotation.shadow;
+        if (!shadow || !shadow.enabled) {
+            return;
+        }
+        if (annotation.type === TOOL_BLUR_RECT || annotation.type === TOOL_BLUR_ELLIPSE
+            || annotation.type === TOOL_BLUR_FINGER) {
+            return;
+        }
+        const opacity = Math.max(0, Math.min(1, Number(shadow.opacity)));
+        if (opacity <= 0) {
+            return;
+        }
+        const rgb = hexToRgba(shadow.colorHex || "#000000");
+        const blur = Math.max(0, Number(shadow.blur) || 0);
+        // Cairo has no blur filter, so the shadow is drawn in several passes
+        // with a wider stroke and a lower alpha. The passes overlap at the
+        // center, which gives a soft edge without external libraries.
+        const passes = blur > 0 ? 4 : 1;
+        cr.save();
+        cr.translate(Number(shadow.offsetX) || 0, Number(shadow.offsetY) || 0);
+        cr.setLineCap(Cairo.LineCap.ROUND);
+        cr.setLineJoin(Cairo.LineJoin.ROUND);
+        for (let pass = passes - 1; pass >= 0; pass--) {
+            const spread = passes === 1 ? 0 : (blur * 0.5) * (pass / (passes - 1));
+            this._drawShadowShape(cr, annotation, rgb, opacity / passes, spread);
+        }
+        cr.restore();
+    }
+
+    _drawShadowShape(cr, annotation, rgb, alpha, spread) {
+        if (annotation.type === TOOL_TEXT) {
+            const layout = this._createTextLayout(annotation.text, annotation.fontSize,
+                annotation.fontFamily);
+            if (!layout) {
+                return;
+            }
+            const offsets = spread > 0
+                ? [[-spread, 0], [spread, 0], [0, -spread], [0, spread], [0, 0]]
+                : [[0, 0]];
+            cr.setSourceRGBA(rgb[0], rgb[1], rgb[2], alpha / offsets.length);
+            for (const offset of offsets) {
+                cr.moveTo(annotation.x + offset[0], annotation.y + offset[1]);
+                PangoCairo.show_layout(cr, layout);
+            }
+            return;
+        }
+        cr.setSourceRGBA(rgb[0], rgb[1], rgb[2], alpha);
+        cr.setLineWidth(annotation.width + spread * 2);
+        switch (annotation.type) {
+        case TOOL_RECT:
+            cr.rectangle(annotation.x1, annotation.y1,
+                annotation.x2 - annotation.x1, annotation.y2 - annotation.y1);
+            cr.stroke();
+            break;
+        case TOOL_ELLIPSE:
+            this._drawPolyline(cr, this._ellipsePoints(
+                annotation.x1, annotation.y1, annotation.x2, annotation.y2));
+            break;
+        case TOOL_ARROW:
+            this._drawPolyline(cr, annotation.points);
+            this._drawArrowHead(cr, annotation.points, annotation.width + spread * 2);
+            break;
+        case TOOL_LINE:
+            this._drawPolyline(cr, annotation.points);
+            break;
+        case TOOL_PEN:
+        case TOOL_HIGHLIGHT:
+            this._drawSmoothPolyline(cr, annotation.points);
+            break;
+        default:
+            break;
+        }
+    }
+
     _drawAnnotation(cr, annotation) {
+        this._drawShadow(cr, annotation);
         const color = annotation.color;
         cr.setSourceRGBA(color[0], color[1], color[2], color[3]);
         cr.setLineWidth(annotation.width);
@@ -2436,6 +2799,9 @@ var AnnotationEditor = class AnnotationEditor {
             this._updateToolStates();
         }
         this._refreshObjectList();
+        if (this._shadowPanel && this._activePopup === this._shadowPanel) {
+            this._syncShadowPanel();
+        }
         if (this._drawingArea) {
             this._drawingArea.queue_repaint();
         }
@@ -2653,6 +3019,7 @@ var AnnotationEditor = class AnnotationEditor {
                     text: "",
                     fontSize: this._fontSize,
                     fontFamily: this._fontFamily,
+                    shadow: this._cloneShadow(this._objectShadow),
                 };
                 this._annotations.push(annotation);
                 this._selected = annotation;
@@ -2671,11 +3038,13 @@ var AnnotationEditor = class AnnotationEditor {
         // twice when the finished stroke is dragged.
         const startPoint = [point[0], point[1]];
         const secondPoint = [point[0], point[1]];
+        const shadow = this._cloneShadow(this._objectShadow);
         if (this._tool === TOOL_LINE || this._tool === TOOL_ARROW) {
             this._draft = {
                 type: this._tool,
                 color: this._color.slice(),
                 width: this._width,
+                shadow: shadow,
                 straight: true,
                 points: [startPoint, secondPoint],
             };
@@ -2684,6 +3053,7 @@ var AnnotationEditor = class AnnotationEditor {
                 type: this._tool,
                 color: this._color.slice(),
                 width: this._width,
+                shadow: shadow,
                 points: [startPoint, secondPoint],
             };
         } else if (this._tool === TOOL_HIGHLIGHT) {
@@ -2691,6 +3061,7 @@ var AnnotationEditor = class AnnotationEditor {
                 type: this._tool,
                 color: this._color.slice(),
                 width: this._width * HIGHLIGHT_WIDTH_FACTOR,
+                shadow: shadow,
                 points: [startPoint, secondPoint],
             };
         } else if (this._tool === TOOL_BLUR_FINGER) {
@@ -2698,6 +3069,7 @@ var AnnotationEditor = class AnnotationEditor {
                 type: this._tool,
                 color: this._color.slice(),
                 width: this._width * BLUR_FINGER_WIDTH_FACTOR,
+                shadow: shadow,
                 points: [startPoint, secondPoint],
             };
         } else {
@@ -2705,6 +3077,7 @@ var AnnotationEditor = class AnnotationEditor {
                 type: this._tool,
                 color: this._color.slice(),
                 width: this._width,
+                shadow: shadow,
                 x1: point[0],
                 y1: point[1],
                 x2: point[0],
@@ -3010,6 +3383,9 @@ var AnnotationEditor = class AnnotationEditor {
             this._selected = null;
         }
         this._refreshObjectList();
+        if (this._shadowPanel && this._activePopup === this._shadowPanel) {
+            this._syncShadowPanel();
+        }
         this._drawingArea.queue_repaint();
     }
 
