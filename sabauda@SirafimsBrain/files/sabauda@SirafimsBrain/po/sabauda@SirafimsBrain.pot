@@ -2,434 +2,112 @@
 # This file is put in the public domain.
 # SirafimsBrain, 2016
 #
-#, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: sabauda@SirafimsBrain 0.7.1\n"
-"Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/"
-"issues\n"
-"POT-Creation-Date: 2026-12-17 19:11+0200\n"
-"PO-Revision-Date: \n"
-"Last-Translator: \n"
-"Language-Team: \n"
-"Language: \n"
+"Project-Id-Version: sabauda@SirafimsBrain 0.8.0\n"
+"Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
+"POT-Creation-Date: 2026-12-18 15:44\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->metadata.json->name
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:36
 msgid "Sabauda"
 msgstr ""
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:81
 msgid "Full screen"
 msgstr ""
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:82
 msgid "Window"
 msgstr ""
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:83
 msgid "Select area"
 msgstr ""
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:91
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:109
 msgid "Annotate the last screenshot"
 msgstr ""
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:104
-#, javascript-format
 msgid "Annotation unavailable: %s"
 msgstr ""
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:149
-#, javascript-format
 msgid "Could not create the screenshot directory %s."
 msgstr ""
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:190
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:331
 msgid "Annotation is not available"
 msgstr ""
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:195
 msgid "There is no screenshot to annotate yet."
 msgstr ""
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:198
 msgid "Nothing to annotate"
 msgstr ""
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:217
 msgid "Annotated screenshot saved"
 msgstr ""
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:234
+msgid "Screenshot taken"
+msgstr ""
+
+msgid "Save to file is disabled, so the image was not kept."
+msgstr ""
+
+msgid "Annotated screenshot copied to clipboard"
+msgstr ""
+
 msgid "Annotation failed"
 msgstr ""
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:265
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capture.js:41
 msgid "The Cinnamon screenshot service is not available."
 msgstr ""
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:268
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:341
 msgid "Screenshot failed"
 msgstr ""
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:315
+msgid "Screenshot copied to clipboard"
+msgstr ""
+
 msgid "Screenshot saved, but the clipboard copy failed"
 msgstr ""
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:322
 msgid "Screenshot saved"
 msgstr ""
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:394
-#, javascript-format
 msgid "The annotation editor could not load its Cairo/Pango dependencies: %s"
 msgstr ""
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:113
-#, javascript-format
 msgid "Could not open the screenshot %s: %s"
 msgstr ""
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:117
-#, javascript-format
 msgid "Could not open the screenshot %s."
 msgstr ""
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:134
 msgid "Could not start the annotation editor."
 msgstr ""
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:218
 msgid "Drag to move"
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:221
-msgid "Rectangle"
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:222
-msgid "Ellipse"
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:223
-msgid "Arrow"
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:224
-msgid "Line"
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:225
-msgid "Freehand line"
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:226
-msgid "Highlight"
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:227
-msgid "Text"
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:243
-msgid "Red"
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:243
-msgid "Orange"
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:243
-msgid "Yellow"
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:244
-msgid "Green"
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:244
-msgid "Blue"
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:244
-msgid "White"
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:264
-msgid "Undo"
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:265
-msgid "Redo"
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:266
-msgid "Clear all"
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:274
-msgid "Text to add"
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:277
-msgid "Save"
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:278
-msgid "Cancel"
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:1145
-msgid "Could not save annotated screenshot"
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:1175
-msgid "Could not replace the original screenshot."
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/areaSelector.js:72
-msgid "Could not start area selection."
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capabilities.js:57
-msgid "The Cairo typelib is missing, so the annotation editor cannot start."
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capabilities.js:64
-msgid ""
-"The Pango typelib is missing, so the annotation editor cannot draw text."
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capabilities.js:72
-msgid ""
-"A Cinnamon graphics typelib (Gdk, GdkPixbuf, St or Clutter) is missing, so "
-"the annotation editor cannot start."
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capabilities.js:87
-msgid ""
-"The Wnck typelib is not installed, so window highlighting is disabled. "
-"Install the package gir1.2-wnck-3.0 to enable it."
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capabilities.js:98
-msgid ""
-"GIF export is not implemented. This GdkPixbuf build cannot write GIF files; "
-"use PNG or JPEG instead."
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capabilities.js:111
-msgid ""
-"gnome-screenshot was not found, so the command line capture fallback is "
-"disabled."
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capabilities.js:123
-#, javascript-format
-msgid "The feature %s is not implemented in this version."
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capture.js:47
-msgid "No output file was given for the screenshot."
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capture.js:60
-#, javascript-format
-msgid "Failed to save the screenshot to %s."
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capture.js:73
-msgid "The selected area is empty."
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capture.js:89
-#, javascript-format
-msgid "Unknown capture mode: %s"
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capture.js:92
-#, javascript-format
-msgid "Screenshot request failed: %s"
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/clipboard.js:30
-#, javascript-format
-msgid "Could not read the screenshot file %s."
-msgstr ""
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/clipboard.js:40
-#, javascript-format
-msgid "Could not copy the screenshot to the clipboard: %s"
-msgstr ""
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->metadata.json->description
-msgid ""
-"Screenshot applet with fullscreen, window, area capture and a built-in "
-"annotation editor."
-msgstr ""
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->section-output->description
-msgid "Output"
-msgstr ""
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->save-directory->description
-msgid "Save directory"
-msgstr ""
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->save-directory->tooltip
-msgid ""
-"Directory where screenshots are saved. The default is the Screenshots folder "
-"inside the user's Pictures folder. Created automatically if missing."
-msgstr ""
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->filename-pattern->description
-msgid "File name pattern"
-msgstr ""
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->filename-pattern->tooltip
-msgid ""
-"GLib date and time format for the file name. The .png extension is added "
-"automatically."
-msgstr ""
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->copy-clipboard->description
-msgid "Copy to clipboard"
-msgstr ""
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->copy-clipboard->tooltip
-msgid "Copy each saved screenshot to the clipboard as an image."
-msgstr ""
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->notify->description
-msgid "Show notifications"
-msgstr ""
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->notify->tooltip
-msgid ""
-"Show a desktop notification after a screenshot is saved or an error occurs."
-msgstr ""
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->section-capture->description
-msgid "Capture"
-msgstr ""
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->delay-seconds->units
-msgid "seconds"
-msgstr ""
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->delay-seconds->description
-msgid "Delay before capture"
-msgstr ""
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->delay-seconds->tooltip
-msgid "Wait this many seconds before taking the screenshot."
-msgstr ""
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->include-pointer->description
-msgid "Include mouse pointer"
-msgstr ""
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->include-pointer->tooltip
-msgid "Draw the mouse pointer in the screenshot."
-msgstr ""
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->include-frame->description
-msgid "Include window frame"
-msgstr ""
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->include-frame->tooltip
-msgid "Include the window border and title bar in window mode."
-msgstr ""
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->flash->description
-msgid "Flash after capture"
-msgstr ""
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->flash->tooltip
-msgid "Show a short screen flash after the screenshot is taken."
-msgstr ""
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->annotate-after-capture->description
-msgid "Annotate after capture"
-msgstr ""
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->annotation-color->description
-msgid "Annotation color"
-msgstr ""
-
-msgid "Colors"
-msgstr ""
-
-msgid "HTML color"
-msgstr ""
-
-msgid "Custom color"
-msgstr ""
-
-msgid "Objects"
-msgstr ""
-
-msgid "No annotations"
-msgstr ""
-
-msgid "Delete"
-msgstr ""
-
-msgid "Delete selected object"
-msgstr ""
-
-msgid "Recent annotation colors"
-msgstr ""
-
-msgid ""
-"Last four colors chosen in the annotation palette, as comma separated"
-"hexadecimal values. Managed by the annotation editor."
-msgstr ""
-
-msgid ""
-"Last custom color entered in the annotation palette, as a hexadecimal value."
-"Managed by the annotation editor."
 msgstr ""
 
 msgid "Pointer"
 msgstr ""
 
-msgid "Thickness"
+msgid "Rectangle"
 msgstr ""
 
-msgid "Increase thickness"
+msgid "Ellipse"
 msgstr ""
 
-msgid "Decrease thickness"
+msgid "Arrow"
+msgstr ""
+
+msgid "Line"
+msgstr ""
+
+msgid "Freehand line"
+msgstr ""
+
+msgid "Highlight"
+msgstr ""
+
+msgid "Text"
 msgstr ""
 
 msgid "Blur rectangle"
@@ -441,16 +119,124 @@ msgstr ""
 msgid "Blur brush"
 msgstr ""
 
-msgid "Screenshot taken"
+msgid "Text font"
 msgstr ""
 
-msgid "Save to file is disabled, so the image was not kept."
+msgid "Text size"
 msgstr ""
 
-msgid "Screenshot copied to clipboard"
+msgid "Colors"
 msgstr ""
 
-msgid "Annotated screenshot copied to clipboard"
+msgid "Objects"
+msgstr ""
+
+msgid "Undo"
+msgstr ""
+
+msgid "Redo"
+msgstr ""
+
+msgid "Clear all"
+msgstr ""
+
+msgid "Delete selected object"
+msgstr ""
+
+msgid "Save"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Search fonts"
+msgstr ""
+
+msgid "No fonts found"
+msgstr ""
+
+msgid "Thickness"
+msgstr ""
+
+msgid "Increase thickness"
+msgstr ""
+
+msgid "Decrease thickness"
+msgstr ""
+
+msgid "HTML color"
+msgstr ""
+
+msgid "Red"
+msgstr ""
+
+msgid "Green"
+msgstr ""
+
+msgid "Blue"
+msgstr ""
+
+msgid "Custom color"
+msgstr ""
+
+msgid "No annotations"
+msgstr ""
+
+msgid "Delete"
+msgstr ""
+
+msgid "Could not save annotated screenshot"
+msgstr ""
+
+msgid "Could not replace the original screenshot."
+msgstr ""
+
+msgid "Could not start area selection."
+msgstr ""
+
+msgid "The Cairo typelib is missing, so the annotation editor cannot start."
+msgstr ""
+
+msgid "The Pango typelib is missing, so the annotation editor cannot draw text."
+msgstr ""
+
+msgid ""
+"A Cinnamon graphics typelib (Gdk, GdkPixbuf, St or Clutter) is missing, so "
+"the annotation editor cannot start."
+msgstr ""
+
+msgid ""
+"GIF export is not implemented. This GdkPixbuf build cannot write GIF files; "
+"use PNG or JPEG instead."
+msgstr ""
+
+msgid ""
+"gnome-screenshot was not found, so the command line capture fallback is "
+"disabled."
+msgstr ""
+
+msgid "The feature %s is not implemented in this version."
+msgstr ""
+
+msgid "No output file was given for the screenshot."
+msgstr ""
+
+msgid "Failed to save the screenshot to %s."
+msgstr ""
+
+msgid "The selected area is empty."
+msgstr ""
+
+msgid "Unknown capture mode: %s"
+msgstr ""
+
+msgid "Screenshot request failed: %s"
+msgstr ""
+
+msgid "Could not read the screenshot file %s."
+msgstr ""
+
+msgid "Could not copy the screenshot to the clipboard: %s"
 msgstr ""
 
 msgid "Basic settings"
@@ -465,31 +251,255 @@ msgstr ""
 msgid "About"
 msgstr ""
 
+msgid "Output"
+msgstr ""
+
+msgid "Capture"
+msgstr ""
+
+msgid "Save directory"
+msgstr ""
+
+msgid ""
+"Directory where screenshots are saved. The default is the Screenshots "
+"folder inside the user's Pictures folder. Created automatically if missing."
+msgstr ""
+
+msgid "File name pattern"
+msgstr ""
+
+msgid ""
+"GLib date and time format for the file name. The .png extension is added "
+"automatically."
+msgstr ""
+
 msgid "Save to file"
 msgstr ""
 
-msgid "Save screenshots as files in the save directory without asking. When"
-"disabled, the screenshot is not saved to the directory; it is only copied"
-"to the clipboard when clipboard copy is enabled, and the annotation editor"
+msgid ""
+"Save screenshots as files in the save directory without asking. When "
+"disabled, the screenshot is not saved to the directory; it is only copied "
+"to the clipboard when clipboard copy is enabled, and the annotation editor "
 "works on a temporary file."
 msgstr ""
 
-msgid "Open the annotation editor right after a screenshot is taken. When save to"
-"file is enabled, the screenshot is saved first, so cancelling the editor"
+msgid "Copy to clipboard"
+msgstr ""
+
+msgid "Copy each screenshot to the clipboard as an image."
+msgstr ""
+
+msgid "Show notifications"
+msgstr ""
+
+msgid "Show a desktop notification after a screenshot is saved or an error occurs."
+msgstr ""
+
+msgid "seconds"
+msgstr ""
+
+msgid "Delay before capture"
+msgstr ""
+
+msgid "Wait this many seconds before taking the screenshot."
+msgstr ""
+
+msgid "Include mouse pointer"
+msgstr ""
+
+msgid "Draw the mouse pointer in the screenshot."
+msgstr ""
+
+msgid "Include window frame"
+msgstr ""
+
+msgid "Include the window border and title bar in window mode."
+msgstr ""
+
+msgid "Flash after capture"
+msgstr ""
+
+msgid "Show a short screen flash after the screenshot is taken."
+msgstr ""
+
+msgid "Annotate after capture"
+msgstr ""
+
+msgid ""
+"Open the annotation editor right after a screenshot is taken. When save to "
+"file is enabled, the screenshot is saved first, so cancelling the editor "
 "keeps the original file."
+msgstr ""
+
+msgid "Annotation color"
 msgstr ""
 
 msgid "Default color of the annotations. Click the swatch to choose a color."
 msgstr ""
 
-msgid "Tool settings will be added in a future version."
+msgid "Recent annotation colors"
 msgstr ""
 
-msgid "Sabauda is a screenshot applet for the Cinnamon desktop. It captures the"
-"full screen, a window or a selected area, copies the result to the"
-"clipboard, optionally saves it to a file and opens a built-in annotation"
+msgid ""
+"Last four colors chosen in the annotation palette, as comma separated "
+"hexadecimal values. Managed by the annotation editor."
+msgstr ""
+
+msgid ""
+"Font family used by the text tool. An empty value means the Cinnamon system "
+"font. Managed by the annotation editor."
+msgstr ""
+
+msgid "pixels"
+msgstr ""
+
+msgid "Font size in pixels used by the text tool. Managed by the annotation editor."
+msgstr ""
+
+msgid "Pointer shortcut"
+msgstr ""
+
+msgid ""
+"Key combination that activates the pointer tool in the annotation editor. "
+"The pointer tool is always available."
+msgstr ""
+
+msgid "Rectangle tool"
+msgstr ""
+
+msgid "Show the rectangle tool on the annotation toolbar."
+msgstr ""
+
+msgid "Rectangle shortcut"
+msgstr ""
+
+msgid "Key combination that activates the rectangle tool."
+msgstr ""
+
+msgid "Ellipse tool"
+msgstr ""
+
+msgid "Show the ellipse tool on the annotation toolbar."
+msgstr ""
+
+msgid "Ellipse shortcut"
+msgstr ""
+
+msgid "Key combination that activates the ellipse tool."
+msgstr ""
+
+msgid "Arrow tool"
+msgstr ""
+
+msgid "Show the arrow tool on the annotation toolbar."
+msgstr ""
+
+msgid "Arrow shortcut"
+msgstr ""
+
+msgid "Key combination that activates the arrow tool."
+msgstr ""
+
+msgid "Line tool"
+msgstr ""
+
+msgid "Show the line tool on the annotation toolbar."
+msgstr ""
+
+msgid "Line shortcut"
+msgstr ""
+
+msgid "Key combination that activates the line tool."
+msgstr ""
+
+msgid "Freehand line tool"
+msgstr ""
+
+msgid "Show the freehand line tool on the annotation toolbar."
+msgstr ""
+
+msgid "Freehand line shortcut"
+msgstr ""
+
+msgid "Key combination that activates the freehand line tool."
+msgstr ""
+
+msgid "Highlight tool"
+msgstr ""
+
+msgid "Show the highlight tool on the annotation toolbar."
+msgstr ""
+
+msgid "Highlight shortcut"
+msgstr ""
+
+msgid "Key combination that activates the highlight tool."
+msgstr ""
+
+msgid "Text tool"
+msgstr ""
+
+msgid ""
+"Show the text tool and its font and size selectors on the annotation "
+"toolbar."
+msgstr ""
+
+msgid "Text shortcut"
+msgstr ""
+
+msgid "Key combination that activates the text tool."
+msgstr ""
+
+msgid "Blur rectangle tool"
+msgstr ""
+
+msgid "Show the blur rectangle tool on the annotation toolbar."
+msgstr ""
+
+msgid "Blur rectangle shortcut"
+msgstr ""
+
+msgid "Key combination that activates the blur rectangle tool."
+msgstr ""
+
+msgid "Blur ellipse tool"
+msgstr ""
+
+msgid "Show the blur ellipse tool on the annotation toolbar."
+msgstr ""
+
+msgid "Blur ellipse shortcut"
+msgstr ""
+
+msgid "Key combination that activates the blur ellipse tool."
+msgstr ""
+
+msgid "Blur brush tool"
+msgstr ""
+
+msgid "Show the blur brush tool on the annotation toolbar."
+msgstr ""
+
+msgid "Blur brush shortcut"
+msgstr ""
+
+msgid "Key combination that activates the blur brush tool."
+msgstr ""
+
+msgid "Sabauda icon"
+msgstr ""
+
+msgid ""
+"Sabauda is a screenshot applet for the Cinnamon desktop. It captures the "
+"full screen, a window or a selected area, copies the result to the "
+"clipboard, optionally saves it to a file and opens a built-in annotation "
 "editor with drawing, blur and text tools."
 msgstr ""
 
-msgid "Version 0.7.1"
+msgid "Version 0.8.0"
+msgstr ""
+
+msgid ""
+"Screenshot applet with fullscreen, window, area capture and a built-in "
+"annotation editor."
 msgstr ""

@@ -4,431 +4,115 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: sabauda@SirafimsBrain 0.7.1\n"
+"Project-Id-Version: sabauda@SirafimsBrain 0.8.0\n"
 "Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
-"POT-Creation-Date: 2026-12-17 19:11+0200\n"
-"PO-Revision-Date: 2026-12-17 19:00+0200\n"
+"POT-Creation-Date: 2026-12-18 15:44\n"
+"PO-Revision-Date: 2026-12-18 15:44\n"
 "Last-Translator: SirafimsBrain\n"
-"Language-Team: zh_TW\n"
+"Language-Team: zh\n"
 "Language: zh_TW\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->metadata.json->name
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:36
 msgid "Sabauda"
 msgstr "Sabauda"
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:81
 msgid "Full screen"
 msgstr "全螢幕"
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:82
 msgid "Window"
 msgstr "視窗"
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:83
 msgid "Select area"
 msgstr "選擇區域"
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:91
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:109
 msgid "Annotate the last screenshot"
 msgstr "標註上一張截圖"
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:104
-#, javascript-format
 msgid "Annotation unavailable: %s"
 msgstr "無法使用標註功能：%s"
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:149
-#, javascript-format
 msgid "Could not create the screenshot directory %s."
 msgstr "無法建立截圖資料夾 %s。"
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:190
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:331
 msgid "Annotation is not available"
 msgstr "無法使用標註功能"
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:195
 msgid "There is no screenshot to annotate yet."
 msgstr "目前還沒有可標註的截圖。"
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:198
 msgid "Nothing to annotate"
 msgstr "沒有可標註的內容"
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:217
 msgid "Annotated screenshot saved"
 msgstr "已儲存含標註的截圖"
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:234
+msgid "Screenshot taken"
+msgstr "已擷取畫面"
+
+msgid "Save to file is disabled, so the image was not kept."
+msgstr "已停用儲存至檔案，因此影像未保留。"
+
+msgid "Annotated screenshot copied to clipboard"
+msgstr "已註解的畫面已複製到剪貼簿"
+
 msgid "Annotation failed"
 msgstr "標註失敗"
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:265
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capture.js:41
 msgid "The Cinnamon screenshot service is not available."
 msgstr "Cinnamon 截圖服務無法使用。"
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:268
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:341
 msgid "Screenshot failed"
 msgstr "截圖失敗"
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:315
+msgid "Screenshot copied to clipboard"
+msgstr "畫面已複製到剪貼簿"
+
 msgid "Screenshot saved, but the clipboard copy failed"
 msgstr "已儲存截圖，但無法複製到剪貼簿"
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:322
 msgid "Screenshot saved"
 msgstr "已儲存截圖"
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/applet.js:394
-#, javascript-format
 msgid "The annotation editor could not load its Cairo/Pango dependencies: %s"
 msgstr "標註編輯器無法載入 Cairo/Pango 相依元件：%s"
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:113
-#, javascript-format
 msgid "Could not open the screenshot %s: %s"
 msgstr "無法開啟截圖 %s：%s"
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:117
-#, javascript-format
 msgid "Could not open the screenshot %s."
 msgstr "無法開啟截圖 %s。"
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:134
 msgid "Could not start the annotation editor."
 msgstr "無法啟動標註編輯器。"
 
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:218
 msgid "Drag to move"
 msgstr "拖曳以移動"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:221
-msgid "Rectangle"
-msgstr "矩形"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:222
-msgid "Ellipse"
-msgstr "橢圓"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:223
-msgid "Arrow"
-msgstr "箭頭"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:224
-msgid "Line"
-msgstr "直線"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:225
-msgid "Freehand line"
-msgstr "手繪線條"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:226
-msgid "Highlight"
-msgstr "螢光筆"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:227
-msgid "Text"
-msgstr "文字"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:243
-msgid "Red"
-msgstr "紅色"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:243
-msgid "Orange"
-msgstr "橘色"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:243
-msgid "Yellow"
-msgstr "黃色"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:244
-msgid "Green"
-msgstr "綠色"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:244
-msgid "Blue"
-msgstr "藍色"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:244
-msgid "White"
-msgstr "白色"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:264
-msgid "Undo"
-msgstr "復原"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:265
-msgid "Redo"
-msgstr "重做"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:266
-msgid "Clear all"
-msgstr "全部清除"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:274
-msgid "Text to add"
-msgstr "要加入的文字"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:277
-msgid "Save"
-msgstr "儲存"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:278
-msgid "Cancel"
-msgstr "取消"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:1145
-msgid "Could not save annotated screenshot"
-msgstr "無法儲存含標註的截圖"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/annotationEditor.js:1175
-msgid "Could not replace the original screenshot."
-msgstr "無法取代原始截圖。"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/areaSelector.js:72
-msgid "Could not start area selection."
-msgstr "無法開始選擇區域。"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capabilities.js:57
-msgid "The Cairo typelib is missing, so the annotation editor cannot start."
-msgstr "缺少 Cairo 型別程式庫，因此無法啟動標註編輯器。"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capabilities.js:64
-msgid ""
-"The Pango typelib is missing, so the annotation editor cannot draw text."
-msgstr "缺少 Pango 型別程式庫，因此標註編輯器無法繪製文字。"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capabilities.js:72
-msgid ""
-"A Cinnamon graphics typelib (Gdk, GdkPixbuf, St or Clutter) is missing, so "
-"the annotation editor cannot start."
-msgstr "缺少 Cinnamon 圖形型別程式庫（Gdk、GdkPixbuf、St 或 Clutter），因此無法啟動標註編輯器。"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capabilities.js:87
-msgid ""
-"The Wnck typelib is not installed, so window highlighting is disabled. "
-"Install the package gir1.2-wnck-3.0 to enable it."
-msgstr "未安裝 Wnck 型別程式庫，因此已停用視窗醒目顯示功能。請安裝 gir1.2-wnck-3.0 套件以啟用此功能。"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capabilities.js:98
-msgid ""
-"GIF export is not implemented. This GdkPixbuf build cannot write GIF files; "
-"use PNG or JPEG instead."
-msgstr "尚未實作 GIF 匯出。此 GdkPixbuf 版本無法寫入 GIF 檔案；請改用 PNG 或 JPEG。"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capabilities.js:111
-msgid ""
-"gnome-screenshot was not found, so the command line capture fallback is "
-"disabled."
-msgstr "找不到 gnome-screenshot，因此已停用命令列截圖備援方式。"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capabilities.js:123
-#, javascript-format
-msgid "The feature %s is not implemented in this version."
-msgstr "此版本尚未實作功能 %s。"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capture.js:47
-msgid "No output file was given for the screenshot."
-msgstr "未指定截圖的輸出檔案。"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capture.js:60
-#, javascript-format
-msgid "Failed to save the screenshot to %s."
-msgstr "無法將截圖儲存至 %s。"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capture.js:73
-msgid "The selected area is empty."
-msgstr "選取的區域是空的。"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capture.js:89
-#, javascript-format
-msgid "Unknown capture mode: %s"
-msgstr "未知的截圖模式：%s"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/capture.js:92
-#, javascript-format
-msgid "Screenshot request failed: %s"
-msgstr "截圖要求失敗：%s"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/clipboard.js:30
-#, javascript-format
-msgid "Could not read the screenshot file %s."
-msgstr "無法讀取截圖檔案 %s。"
-
-#. ../../../../../../tmp/csa/sabauda@SirafimsBrain/files/sabauda@SirafimsBrain/lib/clipboard.js:40
-#, javascript-format
-msgid "Could not copy the screenshot to the clipboard: %s"
-msgstr "無法將截圖複製到剪貼簿：%s"
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->metadata.json->description
-msgid ""
-"Screenshot applet with fullscreen, window, area capture and a built-in "
-"annotation editor."
-msgstr "支援全螢幕、視窗、區域截圖並內建標註編輯器的截圖小程式。"
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->section-output->description
-msgid "Output"
-msgstr "輸出"
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->save-directory->description
-msgid "Save directory"
-msgstr "儲存資料夾"
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->save-directory->tooltip
-msgid ""
-"Directory where screenshots are saved. The default is the Screenshots folder"
-" inside the user's Pictures folder. Created automatically if missing."
-msgstr "儲存截圖的資料夾。預設為使用者「圖片」資料夾中的 Screenshots 資料夾。若不存在會自動建立。"
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->filename-pattern->description
-msgid "File name pattern"
-msgstr "檔案名稱樣式"
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->filename-pattern->tooltip
-msgid ""
-"GLib date and time format for the file name. The .png extension is added "
-"automatically."
-msgstr "檔案名稱使用的 GLib 日期與時間格式。會自動加上 .png 副檔名。"
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->copy-clipboard->description
-msgid "Copy to clipboard"
-msgstr "複製到剪貼簿"
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->copy-clipboard->tooltip
-msgid "Copy each saved screenshot to the clipboard as an image."
-msgstr "將每張儲存的截圖以圖片形式複製到剪貼簿。"
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->notify->description
-msgid "Show notifications"
-msgstr "顯示通知"
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->notify->tooltip
-msgid ""
-"Show a desktop notification after a screenshot is saved or an error occurs."
-msgstr "儲存截圖或發生錯誤後顯示桌面通知。"
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->section-capture->description
-msgid "Capture"
-msgstr "擷取"
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->delay-seconds->units
-msgid "seconds"
-msgstr "秒"
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->delay-seconds->description
-msgid "Delay before capture"
-msgstr "截圖前延遲"
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->delay-seconds->tooltip
-msgid "Wait this many seconds before taking the screenshot."
-msgstr "截圖前等待這麼多秒。"
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->include-pointer->description
-msgid "Include mouse pointer"
-msgstr "包含滑鼠游標"
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->include-pointer->tooltip
-msgid "Draw the mouse pointer in the screenshot."
-msgstr "在截圖中繪製滑鼠游標。"
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->include-frame->description
-msgid "Include window frame"
-msgstr "包含視窗框架"
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->include-frame->tooltip
-msgid "Include the window border and title bar in window mode."
-msgstr "在視窗模式下包含視窗邊框與標題列。"
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->flash->description
-msgid "Flash after capture"
-msgstr "截圖後閃光"
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->flash->tooltip
-msgid "Show a short screen flash after the screenshot is taken."
-msgstr "截圖後顯示短暫的螢幕閃光。"
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->annotate-after-capture->description
-msgid "Annotate after capture"
-msgstr "截圖後標註"
-
-#. ..->..->..->..->..->..->tmp->csa->sabauda@SirafimsBrain->files->sabauda@SirafimsBrain->settings-
-#. schema.json->annotation-color->description
-msgid "Annotation color"
-msgstr "標註顏色"
-
-msgid "Colors"
-msgstr "色彩"
-
-msgid "HTML color"
-msgstr "HTML 色彩"
-
-msgid "Custom color"
-msgstr "自訂色彩"
-
-msgid "Objects"
-msgstr "物件"
-
-msgid "No annotations"
-msgstr "沒有標註"
-
-msgid "Delete"
-msgstr "刪除"
-
-msgid "Delete selected object"
-msgstr "刪除選取的物件"
-
-msgid "Recent annotation colors"
-msgstr "最近的標註色彩"
-
-msgid ""
-"Last four colors chosen in the annotation palette, as comma separated"
-"hexadecimal values. Managed by the annotation editor."
-msgstr "標註調色盤中最近選取的四種色彩，以逗號分隔的十六進位值表示。由標註編輯器管理。"
-
-msgid ""
-"Last custom color entered in the annotation palette, as a hexadecimal value."
-"Managed by the annotation editor."
-msgstr "標註調色盤中最後輸入的自訂色彩，以十六進位值表示。由標註編輯器管理。"
 
 msgid "Pointer"
 msgstr "指標"
 
-msgid "Thickness"
-msgstr "粗細"
+msgid "Rectangle"
+msgstr "矩形"
 
-msgid "Increase thickness"
-msgstr "增加粗細"
+msgid "Ellipse"
+msgstr "橢圓"
 
-msgid "Decrease thickness"
-msgstr "減少粗細"
+msgid "Arrow"
+msgstr "箭頭"
+
+msgid "Line"
+msgstr "直線"
+
+msgid "Freehand line"
+msgstr "手繪線條"
+
+msgid "Highlight"
+msgstr "螢光筆"
+
+msgid "Text"
+msgstr "文字"
 
 msgid "Blur rectangle"
 msgstr "矩形模糊"
@@ -439,17 +123,125 @@ msgstr "橢圓模糊"
 msgid "Blur brush"
 msgstr "模糊筆刷"
 
-msgid "Screenshot taken"
-msgstr "已擷取畫面"
+msgid "Text font"
+msgstr ""
 
-msgid "Save to file is disabled, so the image was not kept."
-msgstr "已停用儲存至檔案，因此影像未保留。"
+msgid "Text size"
+msgstr ""
 
-msgid "Screenshot copied to clipboard"
-msgstr "畫面已複製到剪貼簿"
+msgid "Colors"
+msgstr "色彩"
 
-msgid "Annotated screenshot copied to clipboard"
-msgstr "已註解的畫面已複製到剪貼簿"
+msgid "Objects"
+msgstr "物件"
+
+msgid "Undo"
+msgstr "復原"
+
+msgid "Redo"
+msgstr "重做"
+
+msgid "Clear all"
+msgstr "全部清除"
+
+msgid "Delete selected object"
+msgstr "刪除選取的物件"
+
+msgid "Save"
+msgstr "儲存"
+
+msgid "Cancel"
+msgstr "取消"
+
+msgid "Search fonts"
+msgstr ""
+
+msgid "No fonts found"
+msgstr ""
+
+msgid "Thickness"
+msgstr "粗細"
+
+msgid "Increase thickness"
+msgstr "增加粗細"
+
+msgid "Decrease thickness"
+msgstr "減少粗細"
+
+msgid "HTML color"
+msgstr "HTML 色彩"
+
+msgid "Red"
+msgstr "紅色"
+
+msgid "Green"
+msgstr "綠色"
+
+msgid "Blue"
+msgstr "藍色"
+
+msgid "Custom color"
+msgstr "自訂色彩"
+
+msgid "No annotations"
+msgstr "沒有標註"
+
+msgid "Delete"
+msgstr "刪除"
+
+msgid "Could not save annotated screenshot"
+msgstr "無法儲存含標註的截圖"
+
+msgid "Could not replace the original screenshot."
+msgstr "無法取代原始截圖。"
+
+msgid "Could not start area selection."
+msgstr "無法開始選擇區域。"
+
+msgid "The Cairo typelib is missing, so the annotation editor cannot start."
+msgstr "缺少 Cairo 型別程式庫，因此無法啟動標註編輯器。"
+
+msgid "The Pango typelib is missing, so the annotation editor cannot draw text."
+msgstr "缺少 Pango 型別程式庫，因此標註編輯器無法繪製文字。"
+
+msgid ""
+"A Cinnamon graphics typelib (Gdk, GdkPixbuf, St or Clutter) is missing, so "
+"the annotation editor cannot start."
+msgstr "缺少 Cinnamon 圖形型別程式庫（Gdk、GdkPixbuf、St 或 Clutter），因此無法啟動標註編輯器。"
+
+msgid ""
+"GIF export is not implemented. This GdkPixbuf build cannot write GIF files; "
+"use PNG or JPEG instead."
+msgstr "尚未實作 GIF 匯出。此 GdkPixbuf 版本無法寫入 GIF 檔案；請改用 PNG 或 JPEG。"
+
+msgid ""
+"gnome-screenshot was not found, so the command line capture fallback is "
+"disabled."
+msgstr "找不到 gnome-screenshot，因此已停用命令列截圖備援方式。"
+
+msgid "The feature %s is not implemented in this version."
+msgstr "此版本尚未實作功能 %s。"
+
+msgid "No output file was given for the screenshot."
+msgstr "未指定截圖的輸出檔案。"
+
+msgid "Failed to save the screenshot to %s."
+msgstr "無法將截圖儲存至 %s。"
+
+msgid "The selected area is empty."
+msgstr "選取的區域是空的。"
+
+msgid "Unknown capture mode: %s"
+msgstr "未知的截圖模式：%s"
+
+msgid "Screenshot request failed: %s"
+msgstr "截圖要求失敗：%s"
+
+msgid "Could not read the screenshot file %s."
+msgstr "無法讀取截圖檔案 %s。"
+
+msgid "Could not copy the screenshot to the clipboard: %s"
+msgstr "無法將截圖複製到剪貼簿：%s"
 
 msgid "Basic settings"
 msgstr "基本設定"
@@ -463,32 +255,257 @@ msgstr "工具"
 msgid "About"
 msgstr "關於"
 
+msgid "Output"
+msgstr "輸出"
+
+msgid "Capture"
+msgstr "擷取"
+
+msgid "Save directory"
+msgstr "儲存資料夾"
+
+msgid ""
+"Directory where screenshots are saved. The default is the Screenshots "
+"folder inside the user's Pictures folder. Created automatically if missing."
+msgstr "儲存截圖的資料夾。預設為使用者「圖片」資料夾中的 Screenshots 資料夾。若不存在會自動建立。"
+
+msgid "File name pattern"
+msgstr "檔案名稱樣式"
+
+msgid ""
+"GLib date and time format for the file name. The .png extension is added "
+"automatically."
+msgstr "檔案名稱使用的 GLib 日期與時間格式。會自動加上 .png 副檔名。"
+
 msgid "Save to file"
 msgstr "儲存至檔案"
 
-msgid "Save screenshots as files in the save directory without asking. When"
-"disabled, the screenshot is not saved to the directory; it is only copied"
-"to the clipboard when clipboard copy is enabled, and the annotation editor"
+msgid ""
+"Save screenshots as files in the save directory without asking. When "
+"disabled, the screenshot is not saved to the directory; it is only copied "
+"to the clipboard when clipboard copy is enabled, and the annotation editor "
 "works on a temporary file."
 msgstr "不詢問就將螢幕擷取儲存為儲存資料夾中的檔案。停用時，擷取不會儲存到資料夾；只在啟用複製時複製到剪貼簿，而註解編輯器會使用暫存檔案。"
 
-msgid "Open the annotation editor right after a screenshot is taken. When save to"
-"file is enabled, the screenshot is saved first, so cancelling the editor"
+msgid "Copy to clipboard"
+msgstr "複製到剪貼簿"
+
+msgid "Copy each screenshot to the clipboard as an image."
+msgstr ""
+
+msgid "Show notifications"
+msgstr "顯示通知"
+
+msgid "Show a desktop notification after a screenshot is saved or an error occurs."
+msgstr "儲存截圖或發生錯誤後顯示桌面通知。"
+
+msgid "seconds"
+msgstr "秒"
+
+msgid "Delay before capture"
+msgstr "截圖前延遲"
+
+msgid "Wait this many seconds before taking the screenshot."
+msgstr "截圖前等待這麼多秒。"
+
+msgid "Include mouse pointer"
+msgstr "包含滑鼠游標"
+
+msgid "Draw the mouse pointer in the screenshot."
+msgstr "在截圖中繪製滑鼠游標。"
+
+msgid "Include window frame"
+msgstr "包含視窗框架"
+
+msgid "Include the window border and title bar in window mode."
+msgstr "在視窗模式下包含視窗邊框與標題列。"
+
+msgid "Flash after capture"
+msgstr "截圖後閃光"
+
+msgid "Show a short screen flash after the screenshot is taken."
+msgstr "截圖後顯示短暫的螢幕閃光。"
+
+msgid "Annotate after capture"
+msgstr "截圖後標註"
+
+msgid ""
+"Open the annotation editor right after a screenshot is taken. When save to "
+"file is enabled, the screenshot is saved first, so cancelling the editor "
 "keeps the original file."
 msgstr "擷取後立即開啟註解編輯器。啟用儲存至檔案時，擷取會先儲存，因此取消編輯器會保留原始檔案。"
+
+msgid "Annotation color"
+msgstr "標註顏色"
 
 msgid "Default color of the annotations. Click the swatch to choose a color."
 msgstr "註解的預設顏色。按一下色塊即可選擇顏色。"
 
-msgid "Tool settings will be added in a future version."
-msgstr "工具設定將在未來的版本中加入。"
+msgid "Recent annotation colors"
+msgstr "最近的標註色彩"
 
-msgid "Sabauda is a screenshot applet for the Cinnamon desktop. It captures the"
-"full screen, a window or a selected area, copies the result to the"
-"clipboard, optionally saves it to a file and opens a built-in annotation"
+msgid ""
+"Last four colors chosen in the annotation palette, as comma separated "
+"hexadecimal values. Managed by the annotation editor."
+msgstr "標註調色盤中最近選取的四種色彩，以逗號分隔的十六進位值表示。由標註編輯器管理。"
+
+msgid ""
+"Font family used by the text tool. An empty value means the Cinnamon system "
+"font. Managed by the annotation editor."
+msgstr ""
+
+msgid "pixels"
+msgstr ""
+
+msgid "Font size in pixels used by the text tool. Managed by the annotation editor."
+msgstr ""
+
+msgid "Pointer shortcut"
+msgstr ""
+
+msgid ""
+"Key combination that activates the pointer tool in the annotation editor. "
+"The pointer tool is always available."
+msgstr ""
+
+msgid "Rectangle tool"
+msgstr ""
+
+msgid "Show the rectangle tool on the annotation toolbar."
+msgstr ""
+
+msgid "Rectangle shortcut"
+msgstr ""
+
+msgid "Key combination that activates the rectangle tool."
+msgstr ""
+
+msgid "Ellipse tool"
+msgstr ""
+
+msgid "Show the ellipse tool on the annotation toolbar."
+msgstr ""
+
+msgid "Ellipse shortcut"
+msgstr ""
+
+msgid "Key combination that activates the ellipse tool."
+msgstr ""
+
+msgid "Arrow tool"
+msgstr ""
+
+msgid "Show the arrow tool on the annotation toolbar."
+msgstr ""
+
+msgid "Arrow shortcut"
+msgstr ""
+
+msgid "Key combination that activates the arrow tool."
+msgstr ""
+
+msgid "Line tool"
+msgstr ""
+
+msgid "Show the line tool on the annotation toolbar."
+msgstr ""
+
+msgid "Line shortcut"
+msgstr ""
+
+msgid "Key combination that activates the line tool."
+msgstr ""
+
+msgid "Freehand line tool"
+msgstr ""
+
+msgid "Show the freehand line tool on the annotation toolbar."
+msgstr ""
+
+msgid "Freehand line shortcut"
+msgstr ""
+
+msgid "Key combination that activates the freehand line tool."
+msgstr ""
+
+msgid "Highlight tool"
+msgstr ""
+
+msgid "Show the highlight tool on the annotation toolbar."
+msgstr ""
+
+msgid "Highlight shortcut"
+msgstr ""
+
+msgid "Key combination that activates the highlight tool."
+msgstr ""
+
+msgid "Text tool"
+msgstr ""
+
+msgid ""
+"Show the text tool and its font and size selectors on the annotation "
+"toolbar."
+msgstr ""
+
+msgid "Text shortcut"
+msgstr ""
+
+msgid "Key combination that activates the text tool."
+msgstr ""
+
+msgid "Blur rectangle tool"
+msgstr ""
+
+msgid "Show the blur rectangle tool on the annotation toolbar."
+msgstr ""
+
+msgid "Blur rectangle shortcut"
+msgstr ""
+
+msgid "Key combination that activates the blur rectangle tool."
+msgstr ""
+
+msgid "Blur ellipse tool"
+msgstr ""
+
+msgid "Show the blur ellipse tool on the annotation toolbar."
+msgstr ""
+
+msgid "Blur ellipse shortcut"
+msgstr ""
+
+msgid "Key combination that activates the blur ellipse tool."
+msgstr ""
+
+msgid "Blur brush tool"
+msgstr ""
+
+msgid "Show the blur brush tool on the annotation toolbar."
+msgstr ""
+
+msgid "Blur brush shortcut"
+msgstr ""
+
+msgid "Key combination that activates the blur brush tool."
+msgstr ""
+
+msgid "Sabauda icon"
+msgstr ""
+
+msgid ""
+"Sabauda is a screenshot applet for the Cinnamon desktop. It captures the "
+"full screen, a window or a selected area, copies the result to the "
+"clipboard, optionally saves it to a file and opens a built-in annotation "
 "editor with drawing, blur and text tools."
-msgstr "Sabauda 是 Cinnamon"
-"桌面的螢幕擷取程式。它可擷取整個畫面、視窗或選取區域，將結果複製到剪貼簿，可選擇儲存為檔案，並開啟內建註解編輯器，提供繪圖、模糊與文字工具。"
+msgstr ""
+"Sabauda 是 "
+"Cinnamon桌面的螢幕擷取程式。它可擷取整個畫面、視窗或選取區域，將結果複製到剪貼簿，可選擇儲存為檔案，並開啟內建註解編輯器，提供繪圖、模糊與文字工具。"
 
-msgid "Version 0.7.1"
-msgstr "版本 0.7.1"
+msgid "Version 0.8.0"
+msgstr ""
+
+msgid ""
+"Screenshot applet with fullscreen, window, area capture and a built-in "
+"annotation editor."
+msgstr "支援全螢幕、視窗、區域截圖並內建標註編輯器的截圖小程式。"

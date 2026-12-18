@@ -1,6 +1,6 @@
 # Sabauda — technical documentation
 
-> Status: **base implementation (0.7.1).** The `Cinnamon.Screenshot`
+> Status: **base implementation (0.8.0).** The `Cinnamon.Screenshot`
 > backend implements fullscreen, window and area capture. The applet menu
 > triggers them, optionally saves PNG files to the configured directory,
 > copies the image to the clipboard, shows notifications and supports delay,
@@ -10,12 +10,15 @@
 > Cairo/Pango inside the Cinnamon process — no extra package is needed. It
 > has a floating, movable toolbar with icon buttons, a thickness control
 > (1-64 px), a color palette (last four colors, grayscale, classic web
-> colors, lighter and darker tones, HTML/RGB custom color), resizable
-> objects with drag handles and an object list. It opens after a capture by
-> default. The settings window has tabs: Basic settings, Annotations, Tools
-> and About. UI strings are localized into Russian, German and Traditional
-> Chinese, with English as the default fallback. Portal/CLI fallbacks and
-> filename settings beyond the current GLib pattern are still planned.
+> colors, lighter and darker tones, HTML/RGB custom color), smooth freehand
+> strokes, in-place text editing with searchable font and size selectors,
+> resizable objects with drag handles and an object list with color dots.
+> It opens after a capture by default. The settings window has tabs: Basic
+> settings, Annotations, Tools (per-tool enable switches and keybindings) and
+> About (application icon above the description). UI strings are localized
+> into Russian, German and Traditional Chinese, with English as the default
+> fallback. Portal/CLI fallbacks and filename settings beyond the current
+> GLib pattern are still planned.
 
 Project documentation (not shipped to users): this file lives in the spice
 root (`sabauda@SirafimsBrain/__doc.md`), **outside** `files/`, exactly like
@@ -42,7 +45,7 @@ Reference spices consulted for structure/metadata only (no code copied):
 | UUID (directory names everywhere) | `sabauda@SirafimsBrain` |
 | Display name (`metadata.json:name`) | `Sabauda` |
 | Author (`info.json:author`, GitHub user) | `SirafimsBrain` |
-| Version (`metadata.json:version`) | `0.7.1` (bump rules: see repo `AGENTS.md`) |
+| Version (`metadata.json:version`) | `0.8.0` (bump rules: see repo `AGENTS.md`) |
 | License | GPLv3 (repo root `LICENSE`) |
 | Repository | https://github.com/SirafimsBrain/Cinnamon |
 
@@ -260,9 +263,11 @@ settings UI). No GSettings schemas, no hand-editing of
 
 The window is grouped with the Cinnamon `layout` setting type into tabs:
 **Basic settings** (sections Output and Capture), **Annotations**
-(section Annotations), **Tools** (empty placeholder for future tool
-settings) and **About** (description and version labels). All layout
-page and section titles are translated through the xlet gettext domain.
+(section Annotations), **Tools** (per-tool enable switches, per-tool
+keybindings and the text font/size settings) and **About** (custom icon
+widget `AboutIcon.py` using the shipped `about.png`, description and
+version labels). All layout page and section titles are translated through
+the xlet gettext domain.
 
 Implemented keys (bound in `applet.js` via `Settings.AppletSettings`):
 
@@ -280,7 +285,11 @@ Implemented keys (bound in `applet.js` via `Settings.AppletSettings`):
 | `annotate-after-capture` | switch | `true` | open the annotation editor right after a capture |
 | `annotation-color` | colorchooser | `#df2b2b` | default annotation colour (colour swatch button); the applet parser accepts both `rgb()/rgba()` values written by the chooser and hexadecimal RGB values |
 | `recent-colors` | entry | `""` | last four palette colors as comma separated hex values, managed by the editor |
-| `tools-placeholder` | label | — | placeholder text in the Tools tab |
+| `text-font` | entry | `""` | font family for the text tool; empty means the Cinnamon system base font (`org.cinnamon.desktop.interface font-name`), managed by the editor |
+| `text-size` | spinbutton | `32` | text size in pixels (6–200), managed by the editor |
+| `tool-rect`, `tool-ellipse`, `tool-arrow`, `tool-line`, `tool-pen`, `tool-highlight`, `tool-text`, `tool-blur-rect`, `tool-blur-ellipse`, `tool-blur-finger` | switch | `true` | show or hide each tool on the annotation toolbar; the pointer tool is always present and has no switch; disabling `tool-text` also hides the font and size selectors |
+| `key-select`, `key-rect`, `key-ellipse`, `key-arrow`, `key-line`, `key-pen`, `key-highlight`, `key-text`, `key-blur-rect`, `key-blur-ellipse`, `key-blur-finger` | keybinding | `<Super>z`, `<Super><Alt>r/e/a/l/p/h/t/b/o/f` | hotkey for each tool, registered with `Main.keybindingManager.addXletHotKey()`; the pointer default is `Super+Z`, the other defaults use `Super+Alt` plus a letter to avoid Cinnamon shortcuts. The hotkey switches the tool in an open editor, or opens the editor on the last screenshot with that tool. Disabled tools release their hotkey |
+| `about-icon` | custom | `""` | `AboutIcon.py` custom widget that shows `about.png` (192x192 copy of the application icon) above the description |
 | `about-description`, `about-version` | label | — | About tab content |
 
 The former `custom-color` setting was removed: the editor now seeds its
@@ -442,8 +451,24 @@ In the pointer tool the selected arrow and line show two square handles at
 their endpoints (drag changes length and direction, not thickness);
 rectangles, ellipses and blur rectangles/ellipses show eight resize handles
 like a vector editor. Selecting an annotation also copies its logical
-width into the toolbar thickness input. Placing text with the text tool
-clears the entry field, so the old text is not placed again.
+width into the toolbar thickness input.
+
+Text objects are entered and edited directly in the object on the canvas:
+with the text tool a click creates or edits a text object and opens a
+transparent inline `St.Entry` at the object position with the object's font,
+size and color; Return commits, Escape cancels, a click elsewhere commits.
+With the pointer tool a double-click (or Return on a selected text object)
+opens the same inline editor. Empty text objects are removed on commit.
+Text annotations store `fontFamily` and `fontSize`; the default family is
+the Cinnamon system base font read from `org.cinnamon.desktop.interface`
+`font-name`.
+
+Freehand strokes (pen, highlighter) are rendered with `_drawSmoothPolyline()`:
+a chain of quadratic curves through the midpoints of the sampled points, so
+the stroke stays smooth when the pointer moves fast and the samples are far
+apart. Draft points are copied into separate arrays (a shared point array
+would be shifted twice on drag and stretch the stroke). `_shiftAnnotation()`
+also shifts every point array only once.
 
 The ellipse is built as a polyline instead of `cairo.arc()` under a
 scaled context, because scaling a Cairo context also scales the pen width.
@@ -458,12 +483,20 @@ for the vector icons and colour swatches. No extra package, external icon
 theme or binary asset is needed.
 
 - Icon buttons: drag grip, thickness entry with plus/minus buttons,
-  pointer, rectangle, ellipse, arrow, straight line, freehand line,
-  highlighter, text, blur rectangle, blur ellipse, blur brush, color
-  palette, object list, undo, redo, clear, delete selected, save and cancel.
-  The icons are drawn by `_drawIcon()` at 20x20 with Cairo; the selected
-  tool gets a blue highlight, hover gets a lighter background, and a small
-  `St.Label` tooltip shows the localized tool name.
+  enabled tools (pointer is always present), font family and size buttons
+  when the text tool is enabled, color palette, object list, undo, redo,
+  clear, delete selected, save and cancel. The icons are drawn by
+  `_drawIcon()` at 20x20 with Cairo; the selected tool gets a blue
+  highlight, hover gets a lighter background, and a small `St.Label`
+  tooltip shows the localized tool name. Tools disabled in the applet
+  settings (`tool-*`) are not added to the toolbar; when `tool-text` is off
+  its button and the font and size buttons are all removed.
+- The font button opens a panel with a search `St.Entry` and a scrollable,
+  alphabetically sorted list of font families from
+  `PangoCairo.font_map_get_default().list_families()` (filtered by name).
+  The size button opens a list of sizes (8–200 px). The selections apply to
+the text object being edited or selected and are persisted to the applet
+settings `text-font` and `text-size` through `onTextStyleChanged`.
 - The last four chosen colors are shown as swatches on the toolbar. The
   palette button opens a panel with four rows of 16 swatches: grayscale
   from white to black, the 16 classic web colors, lighter and darker
@@ -473,11 +506,11 @@ theme or binary asset is needed.
   between Cinnamon sessions; the custom palette color starts from
   `annotation-color`.
 - The object list button opens a panel listing annotations topmost first
-  with a type icon and the base parameter (color hex or truncated text
-  start, plus a delete button). Selecting an object switches to the select
-  tool; objects can be dragged on the canvas, deleted with Delete/Backspace
-  or the toolbar button, recolored with the palette, and selected text
-  objects are edited through the toolbar text entry and Enter.
+  with a type icon, a color dot (drawn with Cairo in the object color) and
+  a truncated text preview for text objects, plus a delete button. Selecting
+  an object switches to the select tool; objects can be dragged on the
+  canvas, deleted with Delete/Backspace or the toolbar button, recolored
+  with the palette; text objects are edited in place on the canvas.
 - A drag handle (six dots) and the empty toolbar background start a drag.
   `captured-event` on the overlay tracks motion and release until the
   pointer is released, even over a button, and the position is clamped to
@@ -705,6 +738,46 @@ review (export/widgets → event handlers → settings) found and fixed:
    delivered to the overlay.
 7. Translation catalogs were missing entirely; English source + ru/de/zh_TW
    catalogs and dev install compilation were added.
+
+### 13.4 Changes in 0.8.0
+
+- Fixed freehand objects stretching on drag: the draft start point was the
+  same array as the second point when the first motion was below the
+  threshold, so shifting a stroke shifted that point twice. Draft points are
+  now separate arrays and `_shiftAnnotation()` skips duplicate arrays.
+- Freehand lines (pen, highlighter) are rendered as smooth curves through
+  point midpoints instead of straight segments, so fast drawing is no longer
+  jagged.
+- Object list shows the object color as a colored dot instead of a hex
+  string.
+- Text tool: text is entered and edited in place on the canvas (inline
+  transparent `St.Entry` at the object position; Return commits, Escape
+  cancels, click elsewhere commits; double-click or Return on a selected
+  text object with the pointer tool). The floating text entry was removed.
+- Text tool has a searchable, alphabetically sorted font list and a font
+  size list next to the text button. The default font is the Cinnamon system
+  base font; font family and size persist in the applet settings
+  (`text-font`, `text-size`).
+- Tools settings tab: per-tool enable switches (all on by default; pointer
+  cannot be disabled), per-tool editable keybindings, and the pointer
+  default `Super+Z`. Disabling the text tool also removes the font and size
+  selectors from the toolbar. Hotkeys are registered as xlet hotkeys through
+  `Main.keybindingManager.addXletHotKey()` and switch the tool in an open
+  editor (or open the editor on the last screenshot with that tool).
+- About tab shows the application icon (`about.png`, scaled from
+  `sabauda.png`) above the description through the `AboutIcon.py` custom
+  settings widget.
+- Verified: `node --check`, JSON validation, `py_compile` for `AboutIcon.py`,
+  `msgfmt -c` for all catalogs and the template, Cinnamon restart, live
+  synthetic event test via `org.Cinnamon.Eval` (default font `Roboto`, font
+  and size buttons present, old text entry gone, pen draft points separate,
+  drag moves all points by the same delta `[60,0]`, inline text entry created
+  and committed, font/size changes applied and persisted, 278 font families,
+  object list rows, text tool disabled removes text/font/size buttons), all
+  11 xlet hotkeys registered, settings window starts without errors, no
+  Sabauda errors in `~/.xsession-errors`. Manual visual check of the inline
+  text entry, font/size popups, smooth strokes and the settings tabs in
+  Cinnamon is still needed.
 
 ### 13.3 Changes in 0.7.1
 

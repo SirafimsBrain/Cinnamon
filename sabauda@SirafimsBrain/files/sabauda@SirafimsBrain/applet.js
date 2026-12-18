@@ -49,6 +49,42 @@ class SabaudaApplet extends Applet.IconApplet {
         this._settings.bind("annotate-after-capture", "annotateAfterCapture");
         this._settings.bind("annotation-color", "annotationColor");
         this._settings.bind("recent-colors", "recentColors");
+        this._settings.bind("text-font", "textFont");
+        this._settings.bind("text-size", "textSize");
+
+        // Tool switches enable or disable each tool on the annotation
+        // toolbar. The pointer tool is always available.
+        this._settings.bind("tool-rect", "toolRect");
+        this._settings.bind("tool-ellipse", "toolEllipse");
+        this._settings.bind("tool-arrow", "toolArrow");
+        this._settings.bind("tool-line", "toolLine");
+        this._settings.bind("tool-pen", "toolPen");
+        this._settings.bind("tool-highlight", "toolHighlight");
+        this._settings.bind("tool-text", "toolText");
+        this._settings.bind("tool-blur-rect", "toolBlurRect");
+        this._settings.bind("tool-blur-ellipse", "toolBlurEllipse");
+        this._settings.bind("tool-blur-finger", "toolBlurFinger");
+
+        // Keybindings for each tool. The defaults use Super+Z for the pointer
+        // and Super+Alt plus a letter for the other tools, so they do not
+        // collide with the default Cinnamon shortcuts.
+        this._toolBindings = [
+            ["select", "key-select", "keySelect"],
+            ["rect", "key-rect", "keyRect"],
+            ["ellipse", "key-ellipse", "keyEllipse"],
+            ["arrow", "key-arrow", "keyArrow"],
+            ["line", "key-line", "keyLine"],
+            ["pen", "key-pen", "keyPen"],
+            ["highlight", "key-highlight", "keyHighlight"],
+            ["text", "key-text", "keyText"],
+            ["blur-rect", "key-blur-rect", "keyBlurRect"],
+            ["blur-ellipse", "key-blur-ellipse", "keyBlurEllipse"],
+            ["blur-finger", "key-blur-finger", "keyBlurFinger"],
+        ];
+        for (const [tool, key, prop] of this._toolBindings) {
+            this._settings.bind(key, prop, () => this._rebindHotkeys());
+        }
+        this._rebindHotkeys();
 
         this._capturing = false;
         this._delaySourceId = 0;
@@ -78,6 +114,83 @@ class SabaudaApplet extends Applet.IconApplet {
         this.menu = new Applet.AppletPopupMenu(this, orientation);
         this._menuManager.addMenu(this.menu);
         this._buildMenu();
+    }
+
+    _isToolEnabled(tool) {
+        if (tool === "select") {
+            return true;
+        }
+        const props = {
+            "rect": "toolRect",
+            "ellipse": "toolEllipse",
+            "arrow": "toolArrow",
+            "line": "toolLine",
+            "pen": "toolPen",
+            "highlight": "toolHighlight",
+            "text": "toolText",
+            "blur-rect": "toolBlurRect",
+            "blur-ellipse": "toolBlurEllipse",
+            "blur-finger": "toolBlurFinger",
+        };
+        const prop = props[tool];
+        return prop ? this[prop] !== false : false;
+    }
+
+    _enabledToolsMap() {
+        const map = {};
+        for (const tool of ["rect", "ellipse", "arrow", "line", "pen", "highlight",
+            "text", "blur-rect", "blur-ellipse", "blur-finger"]) {
+            map[tool] = this._isToolEnabled(tool);
+        }
+        return map;
+    }
+
+    _hotkeyName(tool) {
+        return "sabauda-tool-" + tool;
+    }
+
+    // Registers one Cinnamon hotkey per enabled tool. The pointer tool is
+    // always registered; disabled tools release their combination.
+    _rebindHotkeys() {
+        if (!Main.keybindingManager) {
+            return;
+        }
+        for (const [tool, key, prop] of this._toolBindings) {
+            const name = this._hotkeyName(tool);
+            const binding = String(this[prop] || "").trim();
+            try {
+                if (binding && this._isToolEnabled(tool)) {
+                    Main.keybindingManager.addXletHotKey(this, name, binding,
+                        () => this._onToolHotkey(tool));
+                } else {
+                    Main.keybindingManager.removeXletHotKey(this, name);
+                }
+            } catch (e) {
+                global.logError("Sabauda: could not register the hotkey for " + tool + ": " + e.message);
+            }
+        }
+    }
+
+    _onToolHotkey(tool) {
+        if (!this._isToolEnabled(tool)) {
+            return;
+        }
+        if (this._editor && typeof this._editor.activateTool === "function") {
+            this._editor.activateTool(tool);
+            return;
+        }
+        if (this._capturing) {
+            return;
+        }
+        if (!this._lastScreenshotPath) {
+            global.log("Sabauda: tool hotkey ignored, there is no screenshot to annotate");
+            return;
+        }
+        if (!this._annotationAvailable) {
+            global.log("Sabauda: tool hotkey ignored, the annotation editor is not available");
+            return;
+        }
+        this._annotateFile(this._lastScreenshotPath, true, tool);
     }
 
     _buildMenu() {
@@ -210,7 +323,7 @@ class SabaudaApplet extends Applet.IconApplet {
     // image replaces the file and the user is told that it was saved. With
     // persist=false the editor works on a temporary file: the result is only
     // copied to the clipboard and never written to the save directory.
-    async _annotateFile(path, persist = true) {
+    async _annotateFile(path, persist = true, initialTool = "select") {
         let editor = null;
         try {
             const recent = (this.recentColors || "").split(",")
@@ -222,6 +335,14 @@ class SabaudaApplet extends Applet.IconApplet {
                 recentColors: recent,
                 onColorsChanged: (recentColors) => {
                     this.recentColors = recentColors.join(",");
+                },
+                enabledTools: this._enabledToolsMap(),
+                initialTool: initialTool,
+                fontFamily: this.textFont || "",
+                fontSize: parseInt(this.textSize, 10) || 32,
+                onTextStyleChanged: (fontFamily, fontSize) => {
+                    this.textFont = fontFamily;
+                    this.textSize = fontSize;
                 },
             });
             this._editor = editor;
@@ -434,6 +555,15 @@ class SabaudaApplet extends Applet.IconApplet {
         if (this._editor) {
             this._editor.close();
             this._editor = null;
+        }
+        if (Main.keybindingManager) {
+            for (const [tool] of this._toolBindings) {
+                try {
+                    Main.keybindingManager.removeXletHotKey(this, this._hotkeyName(tool));
+                } catch (e) {
+                    global.logError("Sabauda: could not remove the hotkey for " + tool + ": " + e.message);
+                }
+            }
         }
         this._settings.finalize();
     }

@@ -4,16 +4,17 @@ Screenshot applet for the Cinnamon desktop (Linux Mint / LMDE):
 quick full-screen, window and area captures from the panel, saved to
 disk and copied to the clipboard.
 
-> **Status: under development (0.7.1).** Basic capture works on
+> **Status: under development (0.8.0).** Basic capture works on
 > Cinnamon 6.6 / X11: full screen, window and area modes, optional save to
 > disk, clipboard copy, notifications, delay and capture settings. The
 > native annotation editor has a floating, movable icon toolbar with a
 > thickness control, a color palette with recent colors, blur tools
-> (rectangle, ellipse, brush) and selectable, resizable and editable
-> annotation objects; it opens automatically after a capture by default.
-> UI strings are localized into Russian, German and Traditional Chinese,
-> with English as the source and fallback language. See `__doc.md` in this
-> directory for the technical details and known limitations.
+> (rectangle, ellipse, brush), smooth freehand strokes, in-place text
+> editing with font and size selectors, and selectable, resizable and
+> editable annotation objects; it opens automatically after a capture by
+> default. UI strings are localized into Russian, German and Traditional
+> Chinese, with English as the source and fallback language. See `__doc.md`
+> in this directory for the technical details and known limitations.
 
 ## Features
 
@@ -32,14 +33,22 @@ disk and copied to the clipboard.
   half-tone rows, HTML/RGB custom color; remembered between sessions) and
   a drag handle; it opens with the editor after each capture (enabled by
   default) and can be moved anywhere on the monitor with the mouse
-- Annotation editing: arrow and line endpoints can be dragged, rectangles,
-  ellipses and blur areas resize with handles, the mouse wheel changes the
-  thickness of the selected object, and the pointer tool only selects
-  objects on the canvas
-- Annotation object list: type icon and base parameter (color or text
-  start) for each object; objects can be selected, dragged, deleted and
-  recolored, and text objects can be edited
-- Tabbed settings window: Basic settings, Annotations, Tools and About
+- Text tool: text is entered and edited directly in the object on the
+  canvas (click with the text tool; double-click or Enter a selected text
+  object with the pointer tool). A searchable font list and a font size
+  list sit next to the text tool; the font family and size are remembered
+  in the applet settings; the default is the Cinnamon system base font
+- Freehand strokes are drawn as smooth curves; arrow and line endpoints
+  can be dragged, rectangles, ellipses and blur areas resize with handles,
+  the mouse wheel changes the thickness of the selected object, and the
+  pointer tool only selects objects on the canvas
+- Annotation object list: type icon, color dot and text preview for text
+  objects; objects can be selected, dragged, deleted and recolored, and
+  text objects can be edited
+- Tabbed settings window: Basic settings, Annotations, Tools and About;
+  the Tools tab has an enable switch and an editable key combination for
+  every tool (the pointer tool is always enabled and uses `Super+Z` by
+  default), and the About tab shows the Sabauda icon above the description
 
 - Localized interface: English (default fallback), Russian, German and
   Traditional Chinese, following the user's Cinnamon locale

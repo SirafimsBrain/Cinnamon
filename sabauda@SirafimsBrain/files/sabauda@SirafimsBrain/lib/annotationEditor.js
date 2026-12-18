@@ -26,6 +26,7 @@
 
 const Clutter = imports.gi.Clutter;
 const GLib = imports.gi.GLib;
+const Gio = imports.gi.Gio;
 const Gdk = imports.gi.Gdk;
 const GdkPixbuf = imports.gi.GdkPixbuf;
 const St = imports.gi.St;
@@ -80,9 +81,33 @@ const DEFAULT_WIDTH = 4;
 const HIGHLIGHT_WIDTH_FACTOR = 6;
 const BLUR_FINGER_WIDTH_FACTOR = 4;
 const DEFAULT_FONT_SIZE = 32;
+const MIN_FONT_SIZE = 6;
+const MAX_FONT_SIZE = 200;
+const DEFAULT_FONT_FAMILY = "Sans";
+const FONT_SIZES = [8, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40, 48, 56, 64, 72, 80, 96, 112, 128, 160, 200];
+const GENERAL_PANEL_STYLE = "padding: 6px; background-color: rgba(24, 24, 24, 0.96); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 10px;";
 const ICON_BOX = 20;
 const TOOLBAR_TOP_RESERVE = 104;
 const SWATCH_STYLE = "padding: 0; width: 18px; height: 18px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.28);";
+
+// Returns the font family of the Cinnamon system base font. The interface
+// font-name key holds a Pango font description such as "Roboto 10".
+function systemBaseFontFamily() {
+    try {
+        const settings = new Gio.Settings({ schema_id: "org.cinnamon.desktop.interface" });
+        const value = settings.get_string("font-name");
+        if (value) {
+            const description = Pango.FontDescription.from_string(value);
+            const family = description.get_family();
+            if (family) {
+                return family;
+            }
+        }
+    } catch (e) {
+        global.logError("Sabauda: could not read the Cinnamon system font: " + e.message);
+    }
+    return DEFAULT_FONT_FAMILY;
+}
 
 function normalizeHex(value) {
     let text = String(value || "").trim().replace(/^#/, "");
@@ -146,8 +171,32 @@ var AnnotationEditor = class AnnotationEditor {
         this._undoStack = [];
         this._redoStack = [];
         this._selected = null;
-        this._tool = TOOL_SELECT;
         this._syncingWidth = false;
+
+        // Enabled tools come from the applet settings. The pointer tool is
+        // always part of the toolbar and cannot be disabled.
+        this._enabledTools = {
+            [TOOL_RECT]: true,
+            [TOOL_ELLIPSE]: true,
+            [TOOL_ARROW]: true,
+            [TOOL_LINE]: true,
+            [TOOL_PEN]: true,
+            [TOOL_HIGHLIGHT]: true,
+            [TOOL_TEXT]: true,
+            [TOOL_BLUR_RECT]: true,
+            [TOOL_BLUR_ELLIPSE]: true,
+            [TOOL_BLUR_FINGER]: true,
+        };
+        if (options.enabledTools && typeof options.enabledTools === "object") {
+            for (const tool of Object.keys(this._enabledTools)) {
+                if (options.enabledTools[tool] === false) {
+                    this._enabledTools[tool] = false;
+                }
+            }
+        }
+        const initialTool = options.initialTool || TOOL_SELECT;
+        this._tool = initialTool === TOOL_SELECT || this._enabledTools[initialTool] !== false
+            ? initialTool : TOOL_SELECT;
         this._color = hexToRgba(options.color ? rgbaToHex([
             options.color[0], options.color[1], options.color[2], 1.0,
         ]) : DEFAULT_RECENT[0]);
@@ -179,9 +228,18 @@ var AnnotationEditor = class AnnotationEditor {
         this._syncingCustom = false;
 
         this._width = DEFAULT_WIDTH;
-        this._fontSize = DEFAULT_FONT_SIZE;
+        this._systemFontFamily = systemBaseFontFamily();
+        const requestedFamily = String(options.fontFamily || "").trim();
+        this._fontFamily = requestedFamily || this._systemFontFamily;
+        const requestedSize = parseInt(options.fontSize, 10);
+        this._fontSize = isFinite(requestedSize)
+            ? Math.max(MIN_FONT_SIZE, Math.min(MAX_FONT_SIZE, requestedSize))
+            : DEFAULT_FONT_SIZE;
+        this._onTextStyleChanged = typeof options.onTextStyleChanged === "function"
+            ? options.onTextStyleChanged : null;
+        this._fontFamilies = null;
+        this._textEditor = null;
         this._draft = null;
-        this._textAnchor = null;
         this._pixbuf = null;
         this._blurPixbuf = null;
         this._imageWidth = 0;
@@ -297,6 +355,8 @@ var AnnotationEditor = class AnnotationEditor {
 
         this._buildPalettePanel();
         this._buildObjectPanel();
+        this._buildFontPanel();
+        this._buildSizePanel();
 
         this._tooltip = new St.Label({
             text: "",
@@ -348,13 +408,53 @@ var AnnotationEditor = class AnnotationEditor {
 
         this._toolButtons = {};
         for (const [tool, label, iconName] of tools) {
+            if (tool !== TOOL_SELECT && this._enabledTools[tool] === false) {
+                continue;
+            }
             const entry = this._makeIconButton(iconName, label, () => {
-                this._tool = tool;
-                this._updateToolStates();
+                this._chooseTool(tool);
             });
             this._toolButtons[tool] = entry;
         }
         this._updateToolStates();
+
+        // Font family and size selectors belong to the text tool. When the
+        // text tool is disabled in the settings, both controls are removed
+        // from the toolbar together with the text tool button.
+        if (this._enabledTools[TOOL_TEXT] !== false) {
+            this._fontButton = new St.Button({
+                reactive: true,
+                can_focus: true,
+                style: "padding: 4px 8px; border-radius: 6px; background-color: rgba(255, 255, 255, 0.08);",
+            });
+            this._fontButtonLabel = new St.Label({
+                text: "",
+                style: "font-size: 13px; color: #eeeeee;",
+            });
+            this._fontButton.set_child(this._fontButtonLabel);
+            this._makeTooltip(this._fontButton, _("Text font"));
+            this._fontButton.connect("clicked", () => {
+                this._togglePopup("font", this._fontButton);
+            });
+            this._toolbar.add_child(this._fontButton);
+
+            this._sizeButton = new St.Button({
+                reactive: true,
+                can_focus: true,
+                style: "padding: 4px 8px; border-radius: 6px; background-color: rgba(255, 255, 255, 0.08);",
+            });
+            this._sizeButtonLabel = new St.Label({
+                text: "",
+                style: "font-size: 13px; color: #eeeeee;",
+            });
+            this._sizeButton.set_child(this._sizeButtonLabel);
+            this._makeTooltip(this._sizeButton, _("Text size"));
+            this._sizeButton.connect("clicked", () => {
+                this._togglePopup("size", this._sizeButton);
+            });
+            this._toolbar.add_child(this._sizeButton);
+            this._updateTextStyleLabels();
+        }
 
         this._toolbar.add_child(this._makeSeparator());
 
@@ -382,15 +482,218 @@ var AnnotationEditor = class AnnotationEditor {
 
         this._toolbar.add_child(this._makeSeparator());
 
-        this._entry = new St.Entry({
-            style: "width: 110px;",
-        });
-        this._entry.connect("key-press-event", (actor, event) => this._onKeyPress(event));
-        this._makeTooltip(this._entry, _("Text to add"));
-        this._toolbar.add_child(this._entry);
-
         this._makeIconButton("save", _("Save"), () => this._save(), [0.42, 0.81, 0.56, 1.0]);
         this._makeIconButton("cancel", _("Cancel"), () => this._cancel(), [0.94, 0.45, 0.47, 1.0]);
+    }
+
+    _chooseTool(tool) {
+        if (tool !== TOOL_SELECT && this._enabledTools[tool] === false) {
+            return;
+        }
+        if (this._textEditor && tool !== TOOL_TEXT) {
+            this._commitTextEdit();
+        }
+        this._tool = tool;
+        this._updateToolStates();
+    }
+
+    // Switches to a tool from outside the editor (for example, an applet
+    // hotkey). Returns true when the tool is available.
+    activateTool(tool) {
+        if (tool !== TOOL_SELECT && this._enabledTools[tool] === false) {
+            global.log("Sabauda: tool " + tool + " is disabled in the applet settings");
+            return false;
+        }
+        this._chooseTool(tool);
+        return true;
+    }
+
+    isOpen() {
+        return !this._finished && !!this._group;
+    }
+
+    _updateTextStyleLabels() {
+        if (this._fontButtonLabel) {
+            const family = String(this._fontFamily || this._systemFontFamily || DEFAULT_FONT_FAMILY);
+            this._fontButtonLabel.set_text(family.length > 14 ? family.slice(0, 13) + "…" : family);
+        }
+        if (this._sizeButtonLabel) {
+            this._sizeButtonLabel.set_text(String(this._fontSize));
+        }
+    }
+
+    _getFontFamilies() {
+        if (this._fontFamilies) {
+            return this._fontFamilies;
+        }
+        const names = [];
+        try {
+            const map = PangoCairo.font_map_get_default();
+            for (const family of map.list_families()) {
+                const name = family.get_name();
+                if (name && names.indexOf(name) === -1) {
+                    names.push(name);
+                }
+            }
+        } catch (e) {
+            global.logError("Sabauda: could not list the installed fonts: " + e.message);
+        }
+        if (names.length === 0) {
+            names.push(DEFAULT_FONT_FAMILY);
+        }
+        names.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+        this._fontFamilies = names;
+        return names;
+    }
+
+    _buildFontPanel() {
+        this._fontPanel = new St.BoxLayout({
+            visible: false,
+            vertical: true,
+            reactive: true,
+            style: GENERAL_PANEL_STYLE + " spacing: 5px;",
+        });
+        this._group.add_actor(this._fontPanel);
+
+        this._fontSearchEntry = new St.Entry({
+            style: "width: 230px; font-size: 12px;",
+        });
+        try {
+            this._fontSearchEntry.clutter_text.set_hint_text(_("Search fonts"));
+        } catch (e) {
+            // Older Clutter versions have no hint text; the search still works.
+        }
+        this._fontSearchEntry.clutter_text.connect("text-changed", () => this._refreshFontList());
+        this._fontPanel.add_child(this._fontSearchEntry);
+
+        const scroll = new St.ScrollView({
+            style: "max-height: 260px; width: 245px;",
+            hscrollbar_policy: St.PolicyType.NEVER,
+            vscrollbar_policy: St.PolicyType.AUTOMATIC,
+        });
+        this._fontList = new St.BoxLayout({
+            vertical: true,
+            style: "spacing: 1px;",
+        });
+        scroll.add_actor(this._fontList);
+        this._fontPanel.add_child(scroll);
+    }
+
+    _refreshFontList() {
+        if (!this._fontList) {
+            return;
+        }
+        for (const child of this._fontList.get_children()) {
+            child.destroy();
+        }
+        const filter = this._fontSearchEntry
+            ? this._fontSearchEntry.get_text().trim().toLowerCase() : "";
+        let shown = 0;
+        for (const family of this._getFontFamilies()) {
+            if (filter && family.toLowerCase().indexOf(filter) === -1) {
+                continue;
+            }
+            const selected = family === this._fontFamily;
+            const row = new St.Button({
+                reactive: true,
+                style: "padding: 4px 8px; border-radius: 4px; background-color: "
+                    + (selected ? "rgba(52, 152, 219, 0.58);" : "rgba(255, 255, 255, 0.0);"),
+            });
+            const label = new St.Label({
+                text: family,
+                style: "font-size: 12px; color: #eeeeee;",
+            });
+            row.set_child(label);
+            row.connect("clicked", () => {
+                this._setFontFamily(family, true);
+                this._closePopups();
+            });
+            this._fontList.add_child(row);
+            shown++;
+            if (shown >= 400) {
+                break;
+            }
+        }
+        if (shown === 0) {
+            this._fontList.add_child(new St.Label({
+                text: _("No fonts found"),
+                style: "font-size: 12px; color: #bbbbbb; padding: 4px 8px;",
+            }));
+        }
+    }
+
+    _buildSizePanel() {
+        this._sizePanel = new St.BoxLayout({
+            visible: false,
+            vertical: true,
+            reactive: true,
+            style: GENERAL_PANEL_STYLE + " spacing: 1px;",
+        });
+        this._group.add_actor(this._sizePanel);
+        for (const size of FONT_SIZES) {
+            const selected = size === this._fontSize;
+            const row = new St.Button({
+                reactive: true,
+                style: "padding: 3px 14px; border-radius: 4px; background-color: "
+                    + (selected ? "rgba(52, 152, 219, 0.58);" : "rgba(255, 255, 255, 0.0);"),
+            });
+            row.set_child(new St.Label({
+                text: String(size),
+                style: "font-size: 12px; color: #eeeeee;",
+            }));
+            row.connect("clicked", () => {
+                this._setFontSize(size, true);
+                this._closePopups();
+            });
+            this._sizePanel.add_child(row);
+        }
+    }
+
+    _setFontFamily(family, persist) {
+        const value = String(family || "").trim() || this._systemFontFamily;
+        this._fontFamily = value;
+        this._updateTextStyleLabels();
+        this._applyTextStyle(persist);
+    }
+
+    _setFontSize(size, persist) {
+        const value = Math.max(MIN_FONT_SIZE,
+            Math.min(MAX_FONT_SIZE, Math.round(Number(size) || DEFAULT_FONT_SIZE)));
+        this._fontSize = value;
+        this._updateTextStyleLabels();
+        this._applyTextStyle(persist);
+    }
+
+    // Applies the current font family and size to the text object that is
+    // being edited or selected, then stores the choice in the applet settings.
+    _applyTextStyle(persist) {
+        let target = null;
+        let isNew = false;
+        if (this._textEditor) {
+            target = this._textEditor.annotation;
+            isNew = this._textEditor.isNew;
+        } else if (this._selected && this._selected.type === TOOL_TEXT) {
+            target = this._selected;
+        }
+        if (target && target.type === TOOL_TEXT) {
+            if (!isNew && (target.fontFamily !== this._fontFamily || target.fontSize !== this._fontSize)) {
+                this._pushUndo();
+            }
+            target.fontFamily = this._fontFamily;
+            target.fontSize = this._fontSize;
+            if (this._textEditor && target === this._textEditor.annotation) {
+                this._styleTextEditor();
+            }
+            this._refreshObjectList();
+            this._drawingArea.queue_repaint();
+        }
+        if (persist && this._onTextStyleChanged) {
+            try {
+                this._onTextStyleChanged(this._fontFamily, this._fontSize);
+            } catch (e) {
+                global.logError("Sabauda: could not save the text style: " + e.message);
+            }
+        }
     }
 
     _buildWidthControl() {
@@ -892,15 +1195,42 @@ var AnnotationEditor = class AnnotationEditor {
             });
             row.add_child(icon);
 
-            let text = rgbaToHex(annotation.color).toUpperCase();
-            if (annotation.type === TOOL_TEXT) {
-                text = this._truncateText(annotation.text, 18);
-            }
-            const label = new St.Label({
-                text: text,
-                style: "font-size: 12px; color: #eeeeee;",
+            const swatch = new St.DrawingArea({ reactive: false });
+            swatch.set_size(16, 16);
+            swatch.connect("repaint", (actor) => {
+                let cr = null;
+                try {
+                    cr = actor.get_context();
+                } catch (e) {
+                    return;
+                }
+                if (!cr) {
+                    return;
+                }
+                const color = annotation.color;
+                cr.save();
+                cr.setOperator(Cairo.Operator.CLEAR);
+                cr.setSourceRGBA(0, 0, 0, 0);
+                cr.paint();
+                cr.restore();
+                cr.save();
+                cr.arc(8, 8, 6, 0, 2 * Math.PI);
+                cr.setSourceRGBA(color[0], color[1], color[2], 1.0);
+                cr.fillPreserve();
+                cr.setSourceRGBA(1, 1, 1, 0.45);
+                cr.setLineWidth(1);
+                cr.stroke();
+                cr.restore();
             });
-            row.add_child(label);
+            row.add_child(swatch);
+
+            if (annotation.type === TOOL_TEXT) {
+                const label = new St.Label({
+                    text: this._truncateText(annotation.text, 18),
+                    style: "font-size: 12px; color: #eeeeee;",
+                });
+                row.add_child(label);
+            }
 
             const deleteButton = new St.Button({
                 style: "padding: 0px 5px; border-radius: 4px; background-color: rgba(255, 255, 255, 0.10);",
@@ -981,7 +1311,17 @@ var AnnotationEditor = class AnnotationEditor {
     // Popups -----------------------------------------------------------------
 
     _togglePopup(name, anchor) {
-        const target = name === "palette" ? this._palettePanel : this._objectPanel;
+        let target = this._objectPanel;
+        if (name === "palette") {
+            target = this._palettePanel;
+        } else if (name === "font") {
+            target = this._fontPanel;
+        } else if (name === "size") {
+            target = this._sizePanel;
+        }
+        if (!target) {
+            return;
+        }
         if (this._activePopup === target && this._activePopupAnchor === anchor) {
             this._closePopups();
             return;
@@ -992,6 +1332,8 @@ var AnnotationEditor = class AnnotationEditor {
         if (name === "palette") {
             this._syncCustomEntries(this._customColor);
             this._refreshRecentColors();
+        } else if (name === "font") {
+            this._refreshFontList();
         } else {
             this._refreshObjectList();
         }
@@ -1001,6 +1343,13 @@ var AnnotationEditor = class AnnotationEditor {
         target.show();
         this._group.set_child_above_sibling(target, null);
         this._positionPopup(target, anchor);
+        if (name === "font" && this._fontSearchEntry) {
+            try {
+                this._fontSearchEntry.grab_key_focus();
+            } catch (e) {
+                // Focus is optional; the list still works with the mouse.
+            }
+        }
     }
 
     _positionPopup(popup, anchor) {
@@ -1032,11 +1381,10 @@ var AnnotationEditor = class AnnotationEditor {
     }
 
     _closePopups() {
-        if (this._palettePanel) {
-            this._palettePanel.hide();
-        }
-        if (this._objectPanel) {
-            this._objectPanel.hide();
+        for (const panel of [this._palettePanel, this._objectPanel, this._fontPanel, this._sizePanel]) {
+            if (panel) {
+                panel.hide();
+            }
         }
         this._activePopup = null;
         this._activePopupAnchor = null;
@@ -1061,6 +1409,12 @@ var AnnotationEditor = class AnnotationEditor {
             return true;
         }
         if (this._objectPanel && this._isDescendant(actor, this._objectPanel)) {
+            return true;
+        }
+        if (this._fontPanel && this._isDescendant(actor, this._fontPanel)) {
+            return true;
+        }
+        if (this._sizePanel && this._isDescendant(actor, this._sizePanel)) {
             return true;
         }
         return false;
@@ -1166,6 +1520,15 @@ var AnnotationEditor = class AnnotationEditor {
         // drag. Clicks on the icon buttons are handled by the buttons.
         if (event.get_source() === this._toolbar) {
             return this._startToolbarDrag(event);
+        }
+        // A click outside the inline text entry, toolbar and popups ends
+        // text editing. Toolbar controls stay usable while typing.
+        if (this._textEditor) {
+            const source = event.get_source();
+            if (!this._isDescendant(source, this._textEditor.entry)
+                && !this._isInPopupOrToolbar(source)) {
+                this._commitTextEdit();
+            }
         }
         return Clutter.EVENT_PROPAGATE;
     }
@@ -1607,6 +1970,10 @@ var AnnotationEditor = class AnnotationEditor {
         cr.scale(this._scale, this._scale);
         this._drawImage(cr);
         for (const annotation of this._annotations) {
+            if (this._textEditor && annotation === this._textEditor.annotation) {
+                // The inline entry shows the text that is being edited.
+                continue;
+            }
             this._drawAnnotation(cr, annotation);
         }
         if (this._draft) {
@@ -1720,7 +2087,8 @@ var AnnotationEditor = class AnnotationEditor {
             return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
         }
         if (annotation.type === TOOL_TEXT) {
-            const layout = this._createTextLayout(annotation.text, annotation.fontSize);
+            const layout = this._createTextLayout(annotation.text, annotation.fontSize,
+                annotation.fontFamily);
             if (!layout) {
                 return { x: annotation.x, y: annotation.y, width: 1, height: 1 };
             }
@@ -1767,12 +2135,14 @@ var AnnotationEditor = class AnnotationEditor {
             this._drawArrowHead(cr, annotation.points, annotation.width);
             break;
         case TOOL_LINE:
-        case TOOL_PEN:
             this._drawPolyline(cr, annotation.points);
+            break;
+        case TOOL_PEN:
+            this._drawSmoothPolyline(cr, annotation.points);
             break;
         case TOOL_HIGHLIGHT:
             cr.setSourceRGBA(color[0], color[1], color[2], 0.35);
-            this._drawPolyline(cr, annotation.points);
+            this._drawSmoothPolyline(cr, annotation.points);
             break;
         case TOOL_TEXT:
             this._drawText(cr, annotation);
@@ -1895,6 +2265,38 @@ var AnnotationEditor = class AnnotationEditor {
         cr.stroke();
     }
 
+    // Freehand strokes are drawn as a chain of quadratic curves through the
+    // midpoints of the sampled points. This removes the visible corners that
+    // straight segments give when the pointer moves fast and the samples are
+    // far apart.
+    _drawSmoothPolyline(cr, points) {
+        if (!points || points.length === 0) {
+            return;
+        }
+        if (points.length < 3) {
+            this._drawPolyline(cr, points);
+            return;
+        }
+        cr.moveTo(points[0][0], points[0][1]);
+        let fromX = points[0][0];
+        let fromY = points[0][1];
+        for (let i = 1; i < points.length - 1; i++) {
+            const controlX = points[i][0];
+            const controlY = points[i][1];
+            const toX = (points[i][0] + points[i + 1][0]) / 2;
+            const toY = (points[i][1] + points[i + 1][1]) / 2;
+            const cp1x = fromX + (2 / 3) * (controlX - fromX);
+            const cp1y = fromY + (2 / 3) * (controlY - fromY);
+            const cp2x = toX + (2 / 3) * (controlX - toX);
+            const cp2y = toY + (2 / 3) * (controlY - toY);
+            cr.curveTo(cp1x, cp1y, cp2x, cp2y, toX, toY);
+            fromX = toX;
+            fromY = toY;
+        }
+        cr.lineTo(points[points.length - 1][0], points[points.length - 1][1]);
+        cr.stroke();
+    }
+
     _drawArrowHead(cr, points, annotationWidth) {
         if (!points || points.length < 2) {
             return;
@@ -1923,7 +2325,8 @@ var AnnotationEditor = class AnnotationEditor {
     }
 
     _drawText(cr, annotation) {
-        const layout = this._createTextLayout(annotation.text, annotation.fontSize);
+        const layout = this._createTextLayout(annotation.text, annotation.fontSize,
+            annotation.fontFamily);
         if (!layout) {
             return;
         }
@@ -1934,7 +2337,7 @@ var AnnotationEditor = class AnnotationEditor {
     // The text layout is created on a scratch context whose transformation
     // matrix is the identity, so the metrics stay in screenshot pixels
     // whatever the canvas scale is.
-    _createTextLayout(text, size) {
+    _createTextLayout(text, size, family) {
         if (!this._scratchContext) {
             const surface = new Cairo.ImageSurface(Cairo.Format.ARGB32, 1, 1);
             this._scratchContext = new Cairo.Context(surface);
@@ -1943,9 +2346,10 @@ var AnnotationEditor = class AnnotationEditor {
         layout.set_text(text, -1);
 
         const description = new Pango.FontDescription();
-        description.set_family("Sans");
+        description.set_family(String(family || "").trim() || this._fontFamily
+            || this._systemFontFamily || DEFAULT_FONT_FAMILY);
         // Pango measures in points, 1 point is 4/3 pixel at 96 dpi.
-        description.set_size(Math.round(size * 0.75) * PANGO_SCALE);
+        description.set_size(Math.round((size || this._fontSize || DEFAULT_FONT_SIZE) * 0.75) * PANGO_SCALE);
         layout.set_font_description(description);
 
         return layout;
@@ -2011,7 +2415,15 @@ var AnnotationEditor = class AnnotationEditor {
     _selectAnnotation(annotation, switchToSelectTool) {
         this._selected = annotation || null;
         if (annotation && annotation.type === TOOL_TEXT) {
-            this._entry.set_text(annotation.text);
+            // Show the font of the selected text object in the controls
+            // without storing it as the preference for new text.
+            if (annotation.fontFamily) {
+                this._fontFamily = annotation.fontFamily;
+            }
+            if (annotation.fontSize) {
+                this._fontSize = annotation.fontSize;
+            }
+            this._updateTextStyleLabels();
         }
         if (annotation && annotation.type !== TOOL_TEXT) {
             const factor = this._widthFactor(annotation.type);
@@ -2034,7 +2446,14 @@ var AnnotationEditor = class AnnotationEditor {
             return;
         }
         if (annotation.points) {
+            // Older strokes may contain the same point array twice; shift
+            // every array only once so the stroke does not stretch.
+            const shifted = new Set();
             for (const point of annotation.points) {
+                if (shifted.has(point)) {
+                    continue;
+                }
+                shifted.add(point);
                 point[0] += dx;
                 point[1] += dy;
             }
@@ -2159,6 +2578,9 @@ var AnnotationEditor = class AnnotationEditor {
     }
 
     _deleteAnnotation(annotation) {
+        if (this._textEditor && this._textEditor.annotation === annotation) {
+            this._cancelTextEdit();
+        }
         const index = this._annotations.indexOf(annotation);
         if (index === -1) {
             return;
@@ -2185,6 +2607,12 @@ var AnnotationEditor = class AnnotationEditor {
     _onPress(event) {
         const point = this._eventToImage(event);
 
+        // A press on the canvas ends an active inline text edit before the
+        // click is handled by the current tool.
+        if (this._textEditor) {
+            this._commitTextEdit();
+        }
+
         if (this._tool === TOOL_SELECT) {
             // Resize and endpoint handles win over the object body, so a
             // handle on an edge of the selection box stays easy to grab.
@@ -2198,7 +2626,11 @@ var AnnotationEditor = class AnnotationEditor {
             const hit = this._hitTest(point);
             if (hit) {
                 this._selectAnnotation(hit, false);
-                this._startAnnotationDrag(hit, point);
+                if (hit.type === TOOL_TEXT && this._isDoubleClick(event)) {
+                    this._beginTextEdit(hit, false);
+                } else {
+                    this._startAnnotationDrag(hit, point);
+                }
             } else {
                 this._selectAnnotation(null);
             }
@@ -2206,18 +2638,27 @@ var AnnotationEditor = class AnnotationEditor {
         }
 
         if (this._tool === TOOL_TEXT) {
-            if (this._selected) {
-                this._selectAnnotation(null);
-            }
-            const text = this._entry.get_text().trim();
-            if (text) {
-                // The text is already typed: place it right away and clear
-                // the field so the next click does not place it again.
-                this._addTextAnnotation(point, text);
-                this._entry.set_text("");
+            const hit = this._hitTest(point);
+            if (hit && hit.type === TOOL_TEXT) {
+                this._selectAnnotation(hit, false);
+                this._beginTextEdit(hit, false);
             } else {
-                this._textAnchor = point;
-                this._entry.grab_key_focus();
+                this._selectAnnotation(null);
+                const annotation = {
+                    type: TOOL_TEXT,
+                    color: this._color.slice(),
+                    width: this._width,
+                    x: point[0],
+                    y: point[1],
+                    text: "",
+                    fontSize: this._fontSize,
+                    fontFamily: this._fontFamily,
+                };
+                this._annotations.push(annotation);
+                this._selected = annotation;
+                this._beginTextEdit(annotation, true);
+                this._refreshObjectList();
+                this._drawingArea.queue_repaint();
             }
             return Clutter.EVENT_STOP;
         }
@@ -2226,34 +2667,38 @@ var AnnotationEditor = class AnnotationEditor {
             this._selectAnnotation(null);
         }
 
+        // Every point is its own array. A shared array would be shifted
+        // twice when the finished stroke is dragged.
+        const startPoint = [point[0], point[1]];
+        const secondPoint = [point[0], point[1]];
         if (this._tool === TOOL_LINE || this._tool === TOOL_ARROW) {
             this._draft = {
                 type: this._tool,
                 color: this._color.slice(),
                 width: this._width,
                 straight: true,
-                points: [point, point],
+                points: [startPoint, secondPoint],
             };
         } else if (this._tool === TOOL_PEN) {
             this._draft = {
                 type: this._tool,
                 color: this._color.slice(),
                 width: this._width,
-                points: [point, point],
+                points: [startPoint, secondPoint],
             };
         } else if (this._tool === TOOL_HIGHLIGHT) {
             this._draft = {
                 type: this._tool,
                 color: this._color.slice(),
                 width: this._width * HIGHLIGHT_WIDTH_FACTOR,
-                points: [point, point],
+                points: [startPoint, secondPoint],
             };
         } else if (this._tool === TOOL_BLUR_FINGER) {
             this._draft = {
                 type: this._tool,
                 color: this._color.slice(),
                 width: this._width * BLUR_FINGER_WIDTH_FACTOR,
-                points: [point, point],
+                points: [startPoint, secondPoint],
             };
         } else {
             this._draft = {
@@ -2282,13 +2727,13 @@ var AnnotationEditor = class AnnotationEditor {
 
         if (this._draft.points) {
             if (this._draft.straight) {
-                this._draft.points[1] = point;
+                this._draft.points[1] = [point[0], point[1]];
             } else {
                 const last = this._draft.points[this._draft.points.length - 1];
-                if (Math.abs(last[0] - point[0]) + Math.abs(last[1] - point[1]) < 2) {
+                if (Math.abs(last[0] - point[0]) + Math.abs(last[1] - point[1]) < 1.5) {
                     return Clutter.EVENT_PROPAGATE;
                 }
-                this._draft.points.push(point);
+                this._draft.points.push([point[0], point[1]]);
             }
         } else {
             this._draft.x2 = point[0];
@@ -2352,6 +2797,10 @@ var AnnotationEditor = class AnnotationEditor {
         const ctrl = (state & Clutter.ModifierType.CONTROL_MASK) !== 0;
 
         if (symbol === Clutter.KEY_Escape) {
+            if (this._textEditor) {
+                this._cancelTextEdit();
+                return Clutter.EVENT_STOP;
+            }
             if (this._activePopup) {
                 this._closePopups();
                 return Clutter.EVENT_STOP;
@@ -2380,52 +2829,169 @@ var AnnotationEditor = class AnnotationEditor {
             return Clutter.EVENT_STOP;
         }
         if (symbol === Clutter.KEY_Return || symbol === Clutter.KEY_KP_Enter) {
-            this._commitText();
-            return Clutter.EVENT_STOP;
+            if (this._selected && this._selected.type === TOOL_TEXT) {
+                this._beginTextEdit(this._selected, false);
+                return Clutter.EVENT_STOP;
+            }
         }
         return Clutter.EVENT_PROPAGATE;
     }
 
-    _commitText() {
-        const text = this._entry.get_text().trim();
+    // In-place text editing --------------------------------------------------
 
-        // Enter updates the selected text annotation instead of adding a new
-        // one, so the text of an existing object can be edited.
-        if (this._selected && this._selected.type === TOOL_TEXT) {
-            if (text && text !== this._selected.text) {
-                this._pushUndo();
-                this._selected.text = text;
-                this._refreshObjectList();
-                this._drawingArea.queue_repaint();
-            }
-            this._textAnchor = null;
+    _isDoubleClick(event) {
+        try {
+            return typeof event.get_click_count === "function" && event.get_click_count() >= 2;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    _beginTextEdit(annotation, isNew) {
+        if (!annotation || annotation.type !== TOOL_TEXT) {
             return;
         }
+        if (this._textEditor) {
+            if (this._textEditor.annotation === annotation) {
+                return;
+            }
+            this._commitTextEdit();
+        }
+        this._closePopups();
+        const entry = new St.Entry({
+            text: annotation.text || "",
+            reactive: true,
+            can_focus: true,
+        });
+        try {
+            entry.clutter_text.set_single_line_mode(true);
+        } catch (e) {
+            // Single line mode is optional.
+        }
+        entry.clutter_text.connect("text-changed", () => {
+            if (this._textEditor && this._textEditor.annotation === annotation) {
+                annotation.text = entry.get_text();
+            }
+        });
+        entry.connect("key-press-event", (actor, event) => {
+            const symbol = event.get_key_symbol();
+            if (symbol === Clutter.KEY_Return || symbol === Clutter.KEY_KP_Enter) {
+                this._commitTextEdit();
+                return Clutter.EVENT_STOP;
+            }
+            if (symbol === Clutter.KEY_Escape) {
+                this._cancelTextEdit();
+                return Clutter.EVENT_STOP;
+            }
+            return Clutter.EVENT_PROPAGATE;
+        });
+        this._group.add_actor(entry);
+        this._group.set_child_above_sibling(entry, null);
+        this._textEditor = {
+            annotation: annotation,
+            entry: entry,
+            isNew: !!isNew,
+            originalText: isNew ? "" : (annotation.text || ""),
+        };
+        this._styleTextEditor();
+        entry.show();
+        if (typeof entry.grab_key_focus === "function") {
+            entry.grab_key_focus();
+        }
+        try {
+            entry.clutter_text.set_cursor_position(-1);
+        } catch (e) {
+            // Cursor placement is cosmetic.
+        }
+        this._refreshObjectList();
+        this._drawingArea.queue_repaint();
+    }
 
-        if (!this._textAnchor) {
+    _styleTextEditor() {
+        if (!this._textEditor) {
+            return;
+        }
+        const annotation = this._textEditor.annotation;
+        const entry = this._textEditor.entry;
+        const color = rgbaToHex(annotation.color);
+        const family = String(annotation.fontFamily || this._fontFamily || this._systemFontFamily);
+        const fontSize = Math.max(1, Math.round((annotation.fontSize || this._fontSize) * this._scale));
+        const safeFamily = family.replace(/"/g, "");
+        entry.set_style("background-color: rgba(0, 0, 0, 0.0); border: 1px dashed rgba(120, 180, 255, 0.95);"
+            + " border-radius: 2px; box-shadow: none; padding: 0 2px; min-width: 24px;"
+            + " color: " + color + "; font-family: \"" + safeFamily + "\"; font-size: " + fontSize + "px;");
+        const x = Math.round(this._canvasX + annotation.x * this._scale);
+        const y = Math.round(this._canvasY + annotation.y * this._scale);
+        entry.set_position(x, y);
+    }
+
+    _commitTextEdit() {
+        const editor = this._textEditor;
+        if (!editor) {
+            return;
+        }
+        this._textEditor = null;
+        const annotation = editor.annotation;
+        const text = editor.entry.get_text().trim();
+        try {
+            editor.entry.destroy();
+        } catch (e) {
+            // The entry may already be destroyed.
+        }
+        const index = this._annotations.indexOf(annotation);
+        if (index === -1) {
             return;
         }
         if (!text) {
-            return;
+            this._annotations.splice(index, 1);
+            if (this._selected === annotation) {
+                this._selected = null;
+            }
+        } else if (editor.isNew) {
+            annotation.text = text;
+            this._annotations.splice(index, 1);
+            this._pushUndo();
+            this._annotations.splice(index, 0, annotation);
+        } else if (text !== editor.originalText) {
+            annotation.text = editor.originalText;
+            this._pushUndo();
+            annotation.text = text;
+        } else {
+            annotation.text = text;
         }
-        this._addTextAnnotation(this._textAnchor, text);
-        this._entry.set_text("");
-        this._textAnchor = null;
+        this._refreshObjectList();
+        if (this._drawingArea) {
+            this._drawingArea.queue_repaint();
+        }
     }
 
-    _addTextAnnotation(point, text) {
-        this._pushUndo();
-        this._annotations.push({
-            type: TOOL_TEXT,
-            color: this._color.slice(),
-            width: this._width,
-            x: point[0],
-            y: point[1],
-            text: text,
-            fontSize: this._fontSize,
-        });
+    _cancelTextEdit() {
+        const editor = this._textEditor;
+        if (!editor) {
+            return;
+        }
+        this._textEditor = null;
+        const annotation = editor.annotation;
+        try {
+            editor.entry.destroy();
+        } catch (e) {
+            // The entry may already be destroyed.
+        }
+        const index = this._annotations.indexOf(annotation);
+        if (index !== -1) {
+            if (editor.isNew) {
+                this._annotations.splice(index, 1);
+                if (this._selected === annotation) {
+                    this._selected = null;
+                }
+            } else {
+                annotation.text = editor.originalText;
+            }
+        }
         this._refreshObjectList();
-        this._drawingArea.queue_repaint();
+        if (this._drawingArea) {
+            this._drawingArea.queue_repaint();
+        }
     }
 
     // History ----------------------------------------------------------------
@@ -2448,6 +3014,9 @@ var AnnotationEditor = class AnnotationEditor {
     }
 
     _undo() {
+        if (this._textEditor) {
+            this._commitTextEdit();
+        }
         if (this._undoStack.length === 0) {
             return;
         }
@@ -2457,6 +3026,9 @@ var AnnotationEditor = class AnnotationEditor {
     }
 
     _redo() {
+        if (this._textEditor) {
+            this._commitTextEdit();
+        }
         if (this._redoStack.length === 0) {
             return;
         }
@@ -2466,6 +3038,9 @@ var AnnotationEditor = class AnnotationEditor {
     }
 
     _clear() {
+        if (this._textEditor) {
+            this._cancelTextEdit();
+        }
         if (this._annotations.length === 0) {
             return;
         }
@@ -2479,6 +3054,9 @@ var AnnotationEditor = class AnnotationEditor {
     // Saving and closing -----------------------------------------------------
 
     _save() {
+        if (this._textEditor) {
+            this._commitTextEdit();
+        }
         try {
             this._export(this._path);
         } catch (e) {
@@ -2527,6 +3105,9 @@ var AnnotationEditor = class AnnotationEditor {
     }
 
     _cancel() {
+        if (this._textEditor) {
+            this._cancelTextEdit();
+        }
         this._finish({ saved: false, cancelled: true });
     }
 

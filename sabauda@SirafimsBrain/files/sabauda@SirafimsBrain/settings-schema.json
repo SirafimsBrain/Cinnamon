@@ -40,12 +40,24 @@
         "section-tools": {
             "type": "section",
             "title": "Tools",
-            "keys": ["tools-placeholder"]
+            "keys": [
+                "key-select",
+                "tool-rect", "key-rect",
+                "tool-ellipse", "key-ellipse",
+                "tool-arrow", "key-arrow",
+                "tool-line", "key-line",
+                "tool-pen", "key-pen",
+                "tool-highlight", "key-highlight",
+                "tool-text", "key-text", "text-font", "text-size",
+                "tool-blur-rect", "key-blur-rect",
+                "tool-blur-ellipse", "key-blur-ellipse",
+                "tool-blur-finger", "key-blur-finger"
+            ]
         },
         "section-about": {
             "type": "section",
             "title": "About",
-            "keys": ["about-description", "about-version"]
+            "keys": ["about-icon", "about-description", "about-version"]
         }
     },
     "save-directory": {
@@ -124,9 +136,154 @@
         "description": "Recent annotation colors",
         "tooltip": "Last four colors chosen in the annotation palette, as comma separated hexadecimal values. Managed by the annotation editor."
     },
-    "tools-placeholder": {
-        "type": "label",
-        "description": "Tool settings will be added in a future version."
+    "text-font": {
+        "type": "entry",
+        "default": "",
+        "description": "Text font",
+        "tooltip": "Font family used by the text tool. An empty value means the Cinnamon system font. Managed by the annotation editor."
+    },
+    "text-size": {
+        "type": "spinbutton",
+        "default": 32,
+        "min": 6,
+        "max": 200,
+        "step": 1,
+        "units": "pixels",
+        "description": "Text size",
+        "tooltip": "Font size in pixels used by the text tool. Managed by the annotation editor."
+    },
+    "key-select": {
+        "type": "keybinding",
+        "default": "<Super>z",
+        "description": "Pointer shortcut",
+        "tooltip": "Key combination that activates the pointer tool in the annotation editor. The pointer tool is always available."
+    },
+    "tool-rect": {
+        "type": "switch",
+        "default": true,
+        "description": "Rectangle tool",
+        "tooltip": "Show the rectangle tool on the annotation toolbar."
+    },
+    "key-rect": {
+        "type": "keybinding",
+        "default": "<Super><Alt>r",
+        "description": "Rectangle shortcut",
+        "tooltip": "Key combination that activates the rectangle tool."
+    },
+    "tool-ellipse": {
+        "type": "switch",
+        "default": true,
+        "description": "Ellipse tool",
+        "tooltip": "Show the ellipse tool on the annotation toolbar."
+    },
+    "key-ellipse": {
+        "type": "keybinding",
+        "default": "<Super><Alt>e",
+        "description": "Ellipse shortcut",
+        "tooltip": "Key combination that activates the ellipse tool."
+    },
+    "tool-arrow": {
+        "type": "switch",
+        "default": true,
+        "description": "Arrow tool",
+        "tooltip": "Show the arrow tool on the annotation toolbar."
+    },
+    "key-arrow": {
+        "type": "keybinding",
+        "default": "<Super><Alt>a",
+        "description": "Arrow shortcut",
+        "tooltip": "Key combination that activates the arrow tool."
+    },
+    "tool-line": {
+        "type": "switch",
+        "default": true,
+        "description": "Line tool",
+        "tooltip": "Show the line tool on the annotation toolbar."
+    },
+    "key-line": {
+        "type": "keybinding",
+        "default": "<Super><Alt>l",
+        "description": "Line shortcut",
+        "tooltip": "Key combination that activates the line tool."
+    },
+    "tool-pen": {
+        "type": "switch",
+        "default": true,
+        "description": "Freehand line tool",
+        "tooltip": "Show the freehand line tool on the annotation toolbar."
+    },
+    "key-pen": {
+        "type": "keybinding",
+        "default": "<Super><Alt>p",
+        "description": "Freehand line shortcut",
+        "tooltip": "Key combination that activates the freehand line tool."
+    },
+    "tool-highlight": {
+        "type": "switch",
+        "default": true,
+        "description": "Highlight tool",
+        "tooltip": "Show the highlight tool on the annotation toolbar."
+    },
+    "key-highlight": {
+        "type": "keybinding",
+        "default": "<Super><Alt>h",
+        "description": "Highlight shortcut",
+        "tooltip": "Key combination that activates the highlight tool."
+    },
+    "tool-text": {
+        "type": "switch",
+        "default": true,
+        "description": "Text tool",
+        "tooltip": "Show the text tool and its font and size selectors on the annotation toolbar."
+    },
+    "key-text": {
+        "type": "keybinding",
+        "default": "<Super><Alt>t",
+        "description": "Text shortcut",
+        "tooltip": "Key combination that activates the text tool."
+    },
+    "tool-blur-rect": {
+        "type": "switch",
+        "default": true,
+        "description": "Blur rectangle tool",
+        "tooltip": "Show the blur rectangle tool on the annotation toolbar."
+    },
+    "key-blur-rect": {
+        "type": "keybinding",
+        "default": "<Super><Alt>b",
+        "description": "Blur rectangle shortcut",
+        "tooltip": "Key combination that activates the blur rectangle tool."
+    },
+    "tool-blur-ellipse": {
+        "type": "switch",
+        "default": true,
+        "description": "Blur ellipse tool",
+        "tooltip": "Show the blur ellipse tool on the annotation toolbar."
+    },
+    "key-blur-ellipse": {
+        "type": "keybinding",
+        "default": "<Super><Alt>o",
+        "description": "Blur ellipse shortcut",
+        "tooltip": "Key combination that activates the blur ellipse tool."
+    },
+    "tool-blur-finger": {
+        "type": "switch",
+        "default": true,
+        "description": "Blur brush tool",
+        "tooltip": "Show the blur brush tool on the annotation toolbar."
+    },
+    "key-blur-finger": {
+        "type": "keybinding",
+        "default": "<Super><Alt>f",
+        "description": "Blur brush shortcut",
+        "tooltip": "Key combination that activates the blur brush tool."
+    },
+    "about-icon": {
+        "type": "custom",
+        "file": "AboutIcon.py",
+        "widget": "AboutIcon",
+        "description": "Sabauda icon",
+        "default": ""
     },
     "about-description": {
         "type": "label",
@@ -134,6 +291,6 @@
     },
     "about-version": {
         "type": "label",
-        "description": "Version 0.7.1"
+        "description": "Version 0.8.0"
     }
 }
