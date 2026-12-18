@@ -2575,20 +2575,22 @@ var AnnotationEditor = class AnnotationEditor {
             return;
         }
 
-        // Cairo has no blur filter. Render the shadow silhouette into a small
-        // surface (one small pixel per blur factor image pixels), then paint
-        // it back scaled up with a good filter. The bilinear upscale blurs
-        // the edge smoothly without the banding of multiple stroked passes.
+        // Cairo has no blur filter. Render the shadow silhouette at the
+        // original resolution first: scaling the vector down directly would
+        // drop thin strokes (a few pixels wide) and break the shadow into
+        // separate marks. Then scale the raster down in halving steps and
+        // back up in halving steps with a good filter. Each step averages
+        // the neighbours, so thin lines keep a smooth, continuous edge.
         const bounds = this._shadowBounds(annotation);
         if (!(bounds.width > 0 && bounds.height > 0)) {
             return;
         }
         let factor = Math.max(2, Math.min(16, blur));
         const pad = factor * 3 + 2;
-        const left = Math.max(0, bounds.x - pad);
-        const top = Math.max(0, bounds.y - pad);
-        const right = Math.min(this._imageWidth, bounds.x + bounds.width + pad);
-        const bottom = Math.min(this._imageHeight, bounds.y + bounds.height + pad);
+        const left = Math.max(0, bounds.x + offsetX - pad);
+        const top = Math.max(0, bounds.y + offsetY - pad);
+        const right = Math.min(this._imageWidth, bounds.x + offsetX + bounds.width + pad);
+        const bottom = Math.min(this._imageHeight, bounds.y + offsetY + bounds.height + pad);
         const regionWidth = right - left;
         const regionHeight = bottom - top;
         if (!(regionWidth > 0 && regionHeight > 0)) {
@@ -2599,18 +2601,38 @@ var AnnotationEditor = class AnnotationEditor {
         const smallHeight = Math.max(1, Math.ceil(regionHeight / factor));
         let surface = null;
         try {
-            surface = new Cairo.ImageSurface(Cairo.Format.ARGB32, smallWidth, smallHeight);
-            const sctx = new Cairo.Context(surface);
-            sctx.scale(1 / factor, 1 / factor);
-            sctx.translate(-left, -top);
-            this._drawShadowShape(sctx, annotation, rgb, opacity);
+            surface = new Cairo.ImageSurface(Cairo.Format.ARGB32, regionWidth, regionHeight);
+            const ctx = new Cairo.Context(surface);
+            ctx.translate(-left + offsetX, -top + offsetY);
+            this._drawShadowShape(ctx, annotation, rgb, opacity);
+
+            let currentWidth = regionWidth;
+            let currentHeight = regionHeight;
+            while (currentWidth > smallWidth || currentHeight > smallHeight) {
+                const nextWidth = Math.max(smallWidth, Math.ceil(currentWidth / 2));
+                const nextHeight = Math.max(smallHeight, Math.ceil(currentHeight / 2));
+                if (nextWidth === currentWidth && nextHeight === currentHeight) {
+                    break;
+                }
+                surface = this._scaleSurface(surface, currentWidth, currentHeight,
+                    nextWidth, nextHeight);
+                currentWidth = nextWidth;
+                currentHeight = nextHeight;
+            }
+            while (currentWidth < regionWidth || currentHeight < regionHeight) {
+                const nextWidth = Math.min(regionWidth, currentWidth * 2);
+                const nextHeight = Math.min(regionHeight, currentHeight * 2);
+                surface = this._scaleSurface(surface, currentWidth, currentHeight,
+                    nextWidth, nextHeight);
+                currentWidth = nextWidth;
+                currentHeight = nextHeight;
+            }
         } catch (e) {
             global.logError("Sabauda: could not render the object shadow: " + e.message);
             return;
         }
         cr.save();
-        cr.translate(left + offsetX, top + offsetY);
-        cr.scale(factor, factor);
+        cr.translate(left, top);
         const pattern = new Cairo.SurfacePattern(surface);
         try {
             pattern.setFilter(Cairo.Filter.GOOD);
@@ -2620,6 +2642,21 @@ var AnnotationEditor = class AnnotationEditor {
         cr.setSource(pattern);
         cr.paint();
         cr.restore();
+    }
+
+    _scaleSurface(surface, sourceWidth, sourceHeight, targetWidth, targetHeight) {
+        const scaled = new Cairo.ImageSurface(Cairo.Format.ARGB32, targetWidth, targetHeight);
+        const ctx = new Cairo.Context(scaled);
+        const pattern = new Cairo.SurfacePattern(surface);
+        try {
+            pattern.setFilter(Cairo.Filter.GOOD);
+        } catch (e) {
+            // Keep the default surface filter.
+        }
+        ctx.scale(targetWidth / sourceWidth, targetHeight / sourceHeight);
+        ctx.setSource(pattern);
+        ctx.paint();
+        return scaled;
     }
 
     _drawShadowShape(cr, annotation, rgb, alpha) {

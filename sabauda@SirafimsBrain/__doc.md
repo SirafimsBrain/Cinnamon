@@ -520,10 +520,12 @@ settings `text-font` and `text-size` through `onTextStyleChanged`.
   Y offset, blur and opacity. Every annotation stores its own `shadow`
   object, so shadows are fully per object. The canvas shadow is drawn by
   `_drawShadow()`: the exact annotation silhouette (including the arrow
-  head) is rendered into a small Cairo surface, one small pixel per blur
-  factor image pixels, and painted back with a good bilinear filter. This
-  gives a smooth blurred edge without the banding of multiple stroked
-  passes; with blur 0 a single crisp pass is drawn. Blur tools themselves
+  head) is rendered into a Cairo surface at the original resolution, then
+  scaled down in halving steps to about one pixel per blur factor and back
+  up in halving steps with a good filter (`_scaleSurface()`). Rendering the
+  vector at full resolution first keeps thin strokes continuous; downscaling
+  the vector directly dropped them and broke the shadow into marks. With
+  blur 0 a single crisp pass is drawn. Blur tools themselves
   have no shadow. Editing one shadow field pushes one undo step per focus
   session, not one per keystroke. The text size list highlights the size
   of the selected text object or the current default.
@@ -784,8 +786,9 @@ architecture notes found and fixed:
 - Object shadows rendered with four wider-stroke Cairo passes showed
   visible bands/gradients, and the arrow shadow head used a different
   head size than the arrow itself, so it broke away from the shaft. The
-  shadow now renders the exact silhouette to a downscaled surface and
-  blurs it with a bilinear upscale; the arrow head shares `_arrowHeadSize()`
+  shadow now renders the exact silhouette at the original resolution and
+  scales it down and back up in halving steps with a good filter, so the
+  shadow follows the outline smoothly; the arrow head shares `_arrowHeadSize()`
   and `_arrowWingPoints()` with the arrow itself. Annotation bounds and hit
   testing include the arrow head.
 - The object list now shows a shadow badge on objects with a shadow and
@@ -815,9 +818,10 @@ architecture notes found and fixed:
 - Verified (2026-12-18): `node --check` for `applet.js` and all `lib/*.js`,
   JSON validation of `metadata.json` and `settings-schema.json`, `msgfmt -c`
   for all catalogs and the template. Cinnamon was restarted and a synthetic
-  editor session created rectangle, ellipse, arrow, text and line objects
-  with shadows; the exported PNG was inspected and shows smooth shadows
-  with the arrow shadow aligned to the head and no banding. Object list
+  editor session created rectangle, ellipse, arrow, pen, text and line objects
+  with shadows; the exported PNG was inspected and shows continuous smooth
+  shadows that follow each outline, with the arrow shadow aligned to the
+  head and no banding or broken marks. Object list
   rows had the expected child counts with shadow badges and the delete
   button ended 4 px from the row right edge; the size list selection synced;
   closing an unopened editor did not throw; no new Sabauda errors appeared
