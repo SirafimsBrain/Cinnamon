@@ -4,7 +4,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: sabauda@SirafimsBrain 0.9.1\n"
+"Project-Id-Version: sabauda@SirafimsBrain 0.9.2\n"
 "Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
 "POT-Creation-Date: 2026-12-18 17:00\n"
 "MIME-Version: 1.0\n"
@@ -123,6 +123,9 @@ msgid "Text font"
 msgstr ""
 
 msgid "Text size"
+msgstr ""
+
+msgid "Line width"
 msgstr ""
 
 msgid "Colors"

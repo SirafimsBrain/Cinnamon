@@ -201,6 +201,10 @@ var AnnotationEditor = class AnnotationEditor {
         this._syncingCustom = false;
 
         this._width = DEFAULT_WIDTH;
+        const requestedWidth = parseInt(options.lineWidth, 10);
+        if (isFinite(requestedWidth)) {
+            this._width = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, Math.round(requestedWidth)));
+        }
         const systemFont = systemBaseFont();
         this._systemFontFamily = systemFont.family;
         this._systemFontSize = systemFont.size || 14;
@@ -212,6 +216,8 @@ var AnnotationEditor = class AnnotationEditor {
             : DEFAULT_FONT_SIZE;
         this._onTextStyleChanged = typeof options.onTextStyleChanged === "function"
             ? options.onTextStyleChanged : null;
+        this._onLineWidthChanged = typeof options.onLineWidthChanged === "function"
+            ? options.onLineWidthChanged : null;
 
         // Font and shadow of the floating panel and its popups. The panel
         // font falls back to the Cinnamon system font.
@@ -1054,10 +1060,10 @@ var AnnotationEditor = class AnnotationEditor {
         if (!isFinite(value)) {
             return;
         }
-        this._setWidth(value, false);
+        this._setWidth(value, false, true);
     }
 
-    _setWidth(value, clampEntryText) {
+    _setWidth(value, clampEntryText, persist = false) {
         const clamped = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, Math.round(value)));
         this._width = clamped;
         if (this._widthEntry) {
@@ -1077,10 +1083,17 @@ var AnnotationEditor = class AnnotationEditor {
                 this._drawingArea.queue_repaint();
             }
         }
+        if (persist && this._onLineWidthChanged) {
+            try {
+                this._onLineWidthChanged(clamped);
+            } catch (e) {
+                global.logError("Sabauda: could not save the line width: " + e.message);
+            }
+        }
     }
 
     _stepWidth(delta) {
-        this._setWidth(this._width + delta, true);
+        this._setWidth(this._width + delta, true, true);
     }
 
     _onScroll(event) {
@@ -1105,7 +1118,7 @@ var AnnotationEditor = class AnnotationEditor {
         if (delta === 0) {
             return Clutter.EVENT_PROPAGATE;
         }
-        this._setWidth(this._width + delta, true);
+        this._setWidth(this._width + delta, true, true);
         return Clutter.EVENT_STOP;
     }
 

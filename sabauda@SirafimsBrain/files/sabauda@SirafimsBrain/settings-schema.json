@@ -57,7 +57,7 @@
                 "tool-line", "key-line",
                 "tool-pen", "key-pen",
                 "tool-highlight", "key-highlight",
-                "tool-text", "key-text", "text-font", "text-size",
+                "tool-text", "key-text", "text-font", "text-size", "line-width",
                 "tool-blur-rect", "key-blur-rect",
                 "tool-blur-ellipse", "key-blur-ellipse",
                 "tool-blur-finger", "key-blur-finger"
@@ -160,6 +160,16 @@
         "units": "pixels",
         "description": "Text size",
         "tooltip": "Font size in pixels used by the text tool. Managed by the annotation editor."
+    },
+    "line-width": {
+        "type": "spinbutton",
+        "default": 4,
+        "min": 1,
+        "max": 64,
+        "step": 1,
+        "units": "pixels",
+        "description": "Line width",
+        "tooltip": "Thickness of tool lines in pixels. Managed by the annotation editor."
     },
     "panel-font": {
         "type": "entry",

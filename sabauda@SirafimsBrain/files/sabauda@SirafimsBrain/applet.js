@@ -52,6 +52,7 @@ class SabaudaApplet extends Applet.IconApplet {
         this._settings.bind("recent-colors", "recentColors");
         this._settings.bind("text-font", "textFont");
         this._settings.bind("text-size", "textSize");
+        this._settings.bind("line-width", "lineWidth");
         this._settings.bind("panel-font", "panelFont");
         this._settings.bind("panel-font-size", "panelFontSize");
         this._settings.bind("panel-shadow", "panelShadow");
@@ -358,6 +359,11 @@ class SabaudaApplet extends Applet.IconApplet {
                 onTextStyleChanged: (fontFamily, fontSize) => {
                     this.textFont = fontFamily;
                     this.textSize = fontSize;
+                },
+                lineWidth: parseInt(this.lineWidth, 10) || 4,
+                onLineWidthChanged: (lineWidth) => {
+                    global.log("Sabauda: saving line width " + lineWidth);
+                    this.lineWidth = lineWidth;
                 },
                 panelFontFamily: this.panelFont || "",
                 panelFontSize: parseInt(this.panelFontSize, 10) || 0,
