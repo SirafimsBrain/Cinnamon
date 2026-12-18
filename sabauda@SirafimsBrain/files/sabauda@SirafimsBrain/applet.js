@@ -26,6 +26,7 @@ let AnnotationEditorClass = null;
 let AnnotationEditorLoadError = "";
 let CapabilitiesModule = null;
 let CapabilitiesClass = null;
+let Colors = null;
 
 class SabaudaApplet extends Applet.IconApplet {
     constructor(metadata, orientation, panel_height, instance_id) {
@@ -345,7 +346,7 @@ class SabaudaApplet extends Applet.IconApplet {
                 .filter((value) => value.length > 0);
             editor = new AnnotationEditorClass({
                 path: path,
-                color: this._parseColor(this.annotationColor),
+                color: Colors.parseColor(this.annotationColor),
                 recentColors: recent,
                 onColorsChanged: (recentColors) => {
                     this.recentColors = recentColors.join(",");
@@ -362,7 +363,7 @@ class SabaudaApplet extends Applet.IconApplet {
                 panelFontSize: parseInt(this.panelFontSize, 10) || 0,
                 panelShadow: {
                     enabled: this.panelShadow !== false,
-                    color: this._parseColor(this.panelShadowColor),
+                    color: Colors.parseColor(this.panelShadowColor),
                     opacity: Math.max(0, Math.min(1,
                         (parseInt(this.panelShadowOpacity, 10) || 0) / 100)),
                     blur: Math.max(0, parseInt(this.panelShadowBlur, 10) || 0),
@@ -385,21 +386,16 @@ class SabaudaApplet extends Applet.IconApplet {
                     }
                 }
                 if (this.copyClipboard) {
-                    try {
-                        await Clipboard.copyFile(path);
-                        if (!persist && this.notifyOnSave) {
-                            Main.notify(_("Annotated screenshot copied to clipboard"));
-                        }
-                    } catch (clipboardError) {
-                        global.logError("Sabauda: clipboard copy failed: " +
-                            (clipboardError && clipboardError.message ? clipboardError.message : clipboardError));
+                    const clipboardError = await this._copyToClipboard(path);
+                    if (!clipboardError && !persist && this.notifyOnSave) {
+                        Main.notify(_("Annotated screenshot copied to clipboard"));
                     }
                 }
             } else {
                 global.log("Sabauda: annotation cancelled, the original screenshot is kept");
             }
         } catch (e) {
-            const message = e && e.message ? e.message : String(e);
+            const message = this._errorMessage(e);
             global.logError("Sabauda: annotation failed: " + message);
             if (this.notifyOnSave) {
                 Main.notify(_("Annotation failed"), message);
@@ -412,36 +408,21 @@ class SabaudaApplet extends Applet.IconApplet {
         }
     }
 
-    // Parses a color value into the RGBA list the editor uses. The settings
-    // color chooser writes rgb()/rgba() strings, older values are hexadecimal
-    // RGB. An invalid value falls back to the default red.
-    _parseColor(value) {
-        const fallback = [0.87, 0.17, 0.17, 1.0];
-        const raw = String(value || "").trim();
-        const rgbMatch = raw.match(/^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*([0-9.]+))?\s*\)$/i);
-        if (rgbMatch) {
-            const channel = (text) => Math.max(0, Math.min(255, parseInt(text, 10))) / 255;
-            let alpha = rgbMatch[4] !== undefined ? parseFloat(rgbMatch[4]) : 1.0;
-            if (!isFinite(alpha)) {
-                alpha = 1.0;
-            }
-            return [channel(rgbMatch[1]), channel(rgbMatch[2]), channel(rgbMatch[3]),
-                Math.max(0, Math.min(1, alpha))];
+    _errorMessage(e) {
+        return e && e.message ? e.message : String(e);
+    }
+
+    // Copies path to the clipboard and returns an error message, or an empty
+    // string on success. Logging stays here so callers only show the result.
+    async _copyToClipboard(path) {
+        try {
+            await Clipboard.copyFile(path);
+            return "";
+        } catch (e) {
+            const message = this._errorMessage(e);
+            global.logError("Sabauda: clipboard copy failed: " + message);
+            return message;
         }
-        const text = raw.replace(/^#/, "");
-        let hex = text;
-        if (/^[0-9a-fA-F]{3}$/.test(text)) {
-            hex = text[0] + text[0] + text[1] + text[1] + text[2] + text[2];
-        }
-        if (!/^[0-9a-fA-F]{6}$/.test(hex)) {
-            return fallback;
-        }
-        return [
-            parseInt(hex.slice(0, 2), 16) / 255,
-            parseInt(hex.slice(2, 4), 16) / 255,
-            parseInt(hex.slice(4, 6), 16) / 255,
-            1.0,
-        ];
     }
 
     async _capture(mode) {
@@ -465,6 +446,19 @@ class SabaudaApplet extends Applet.IconApplet {
                 await this._waitForDelay(delay);
             }
 
+            // Select the area first: a cancelled selection must not create
+            // the output directory or a temporary file.
+            let rect = null;
+            if (mode === "area") {
+                const selector = new AreaSelectorClass();
+                rect = await selector.open();
+                if (!rect) {
+                    // Cancelled by the user: not an error.
+                    global.log("Sabauda: area selection cancelled");
+                    return;
+                }
+            }
+
             // When saving is disabled the capture goes to a temporary file
             // and is removed after the clipboard copy and the annotation
             // editor have finished, so nothing lands in the save directory.
@@ -480,16 +474,11 @@ class SabaudaApplet extends Applet.IconApplet {
                     + "-" + Math.floor(Math.random() * 1000000) + ".png"]);
                 captureFilename = temporaryPath;
             }
+            // Remember the temporary file before the capture starts, so the
+            // finally block removes it even when the capture fails.
+            this._temporaryScreenshotPath = temporaryPath;
             const options = { filename: captureFilename };
-
-            if (mode === "area") {
-                const selector = new AreaSelectorClass();
-                const rect = await selector.open();
-                if (!rect) {
-                    // Cancelled by the user: not an error.
-                    global.log("Sabauda: area selection cancelled");
-                    return;
-                }
+            if (rect) {
                 options.rect = rect;
             }
 
@@ -498,7 +487,6 @@ class SabaudaApplet extends Applet.IconApplet {
                 includeFrame: this.includeFrame !== false,
             });
             const result = await backend.capture(mode, options);
-            this._temporaryScreenshotPath = temporaryPath;
             if (targetPath) {
                 this._lastScreenshotPath = result.path;
                 global.log("Sabauda: screenshot saved to " + result.path);
@@ -512,19 +500,14 @@ class SabaudaApplet extends Applet.IconApplet {
             }
 
             if (this.copyClipboard) {
-                try {
-                    await Clipboard.copyFile(result.path);
+                const clipboardError = await this._copyToClipboard(result.path);
+                if (!clipboardError) {
                     global.log("Sabauda: screenshot copied to clipboard");
                     if (!targetPath && this.notifyOnSave) {
                         Main.notify(_("Screenshot copied to clipboard"));
                     }
-                } catch (clipboardError) {
-                    global.logError("Sabauda: clipboard copy failed: " +
-                        (clipboardError && clipboardError.message ? clipboardError.message : clipboardError));
-                    if (this.notifyOnSave) {
-                        Main.notify(_("Screenshot saved, but the clipboard copy failed"),
-                            clipboardError && clipboardError.message ? clipboardError.message : "");
-                    }
+                } else if (this.notifyOnSave) {
+                    Main.notify(_("Screenshot saved, but the clipboard copy failed"), clipboardError);
                 }
             }
 
@@ -549,7 +532,7 @@ class SabaudaApplet extends Applet.IconApplet {
             if (e && e.cancelled) {
                 global.log("Sabauda: capture cancelled");
             } else {
-                const message = e && e.message ? e.message : String(e);
+                const message = this._errorMessage(e);
                 global.logError("Sabauda: capture failed: " + message);
                 if (this.notifyOnSave) {
                     Main.notify(_("Screenshot failed"), message);
@@ -605,6 +588,7 @@ function main(metadata, orientation, panel_height, instance_id) {
     if (imports.searchPath.indexOf(appletPath) === -1) {
         imports.searchPath.unshift(appletPath);
     }
+    Colors = imports.lib.colors;
     Capture = imports.lib.capture;
     Clipboard = imports.lib.clipboard;
     AreaSelectorModule = imports.lib.areaSelector;

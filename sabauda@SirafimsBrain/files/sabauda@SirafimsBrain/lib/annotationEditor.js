@@ -31,6 +31,13 @@ const Gdk = imports.gi.Gdk;
 const GdkPixbuf = imports.gi.GdkPixbuf;
 const St = imports.gi.St;
 const Main = imports.ui.main;
+const Colors = imports.lib.colors;
+
+const normalizeHex = Colors.normalizeHex;
+const hexToRgba = Colors.hexToRgba;
+const rgbaToHex = Colors.rgbaToHex;
+const rgbToHex = Colors.rgbToHex;
+const mixHex = Colors.mixHex;
 
 imports.gi.versions.cairo = "1.0";
 const Cairo = imports.gi.cairo;
@@ -120,53 +127,6 @@ function systemBaseFontFamily() {
     return systemBaseFont().family;
 }
 
-function normalizeHex(value) {
-    let text = String(value || "").trim().replace(/^#/, "");
-    if (/^[0-9a-fA-F]{3}$/.test(text)) {
-        text = text[0] + text[0] + text[1] + text[1] + text[2] + text[2];
-    }
-    if (!/^[0-9a-fA-F]{6}$/.test(text)) {
-        return null;
-    }
-    return "#" + text.toLowerCase();
-}
-
-function hexToRgba(hex) {
-    const normalized = normalizeHex(hex) || DEFAULT_CUSTOM;
-    return [
-        parseInt(normalized.slice(1, 3), 16) / 255,
-        parseInt(normalized.slice(3, 5), 16) / 255,
-        parseInt(normalized.slice(5, 7), 16) / 255,
-        1.0,
-    ];
-}
-
-function rgbaToHex(rgba) {
-    const channel = (value) => {
-        const clamped = Math.max(0, Math.min(255, Math.round(value * 255)));
-        return ("0" + clamped.toString(16)).slice(-2);
-    };
-    return ("#" + channel(rgba[0]) + channel(rgba[1]) + channel(rgba[2])).toLowerCase();
-}
-
-function rgbToHex(red, green, blue) {
-    const channel = (value) => {
-        const clamped = Math.max(0, Math.min(255, Math.round(value)));
-        return ("0" + clamped.toString(16)).slice(-2);
-    };
-    return ("#" + channel(red) + channel(green) + channel(blue)).toLowerCase();
-}
-
-// Mixes a color toward white (target 255) or black (target 0).
-function mixHex(hex, target, amount) {
-    const normalized = normalizeHex(hex) || DEFAULT_CUSTOM;
-    const channels = [1, 3, 5].map((offset) => {
-        const value = parseInt(normalized.slice(offset, offset + 2), 16);
-        return Math.round(value + (target - value) * amount);
-    });
-    return rgbToHex(channels[0], channels[1], channels[2]);
-}
-
 const GRAY_COLORS = [];
 for (let i = 0; i < 16; i++) {
     const value = Math.round(255 * (1 - i / 15));
@@ -208,11 +168,13 @@ var AnnotationEditor = class AnnotationEditor {
         const initialTool = options.initialTool || TOOL_SELECT;
         this._tool = initialTool === TOOL_SELECT || this._enabledTools[initialTool] !== false
             ? initialTool : TOOL_SELECT;
-        this._color = hexToRgba(options.color ? rgbaToHex([
-            options.color[0], options.color[1], options.color[2], 1.0,
-        ]) : DEFAULT_RECENT[0]);
-        if (options.color && options.color.length >= 3) {
-            this._color = [options.color[0], options.color[1], options.color[2], 1.0];
+        this._color = hexToRgba(DEFAULT_RECENT[0]);
+        if (Array.isArray(options.color) && options.color.length >= 3) {
+            const channels = [0, 1, 2].map((index) => {
+                const value = Number(options.color[index]);
+                return isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
+            });
+            this._color = [channels[0], channels[1], channels[2], 1.0];
         }
 
         // Recent and custom colors come from the applet settings, so they
@@ -618,6 +580,7 @@ var AnnotationEditor = class AnnotationEditor {
         if (this._sizeButtonLabel) {
             this._sizeButtonLabel.set_text(String(this._fontSize));
         }
+        this._syncSizePanel();
     }
 
     _getFontFamilies() {
@@ -728,12 +691,12 @@ var AnnotationEditor = class AnnotationEditor {
             style: this._panelStyle() + " spacing: 1px;",
         });
         this._group.add_actor(this._sizePanel);
+        this._sizeRows = {};
         for (const size of FONT_SIZES) {
-            const selected = size === this._fontSize;
             const row = new St.Button({
                 reactive: true,
                 style: "padding: 3px 14px; border-radius: 4px; background-color: "
-                    + (selected ? "rgba(52, 152, 219, 0.58);" : "rgba(255, 255, 255, 0.0);"),
+                    + (size === this._fontSize ? "rgba(52, 152, 219, 0.58);" : "rgba(255, 255, 255, 0.0);"),
             });
             row.set_child(new St.Label({
                 text: String(size),
@@ -744,6 +707,19 @@ var AnnotationEditor = class AnnotationEditor {
                 this._closePopups();
             });
             this._sizePanel.add_child(row);
+            this._sizeRows[size] = row;
+        }
+    }
+
+    _syncSizePanel() {
+        if (!this._sizeRows) {
+            return;
+        }
+        for (const key of Object.keys(this._sizeRows)) {
+            const size = parseInt(key, 10);
+            const selected = size === this._fontSize;
+            this._sizeRows[key].set_style("padding: 3px 14px; border-radius: 4px; background-color: "
+                + (selected ? "rgba(52, 152, 219, 0.58);" : "rgba(255, 255, 255, 0.0);"));
         }
     }
 
@@ -795,7 +771,22 @@ var AnnotationEditor = class AnnotationEditor {
             style: "width: " + width + "px; " + this._panelFontStyle(12),
         });
         this._makeTooltip(entry, tooltip);
-        entry.clutter_text.connect("text-changed", () => this._onShadowFieldChanged());
+        entry.clutter_text.connect("text-changed", () => this._onShadowFieldChanged(entry));
+        entry.connect("key-focus-in", () => {
+            entry._sabaudaUndoPushed = false;
+            return Clutter.EVENT_PROPAGATE;
+        });
+        entry.connect("key-focus-out", () => {
+            entry._sabaudaUndoPushed = false;
+            return Clutter.EVENT_PROPAGATE;
+        });
+        entry.clutter_text.connect("key-press-event", (actor, event) => {
+            const symbol = event.get_key_symbol();
+            if (symbol === Clutter.KEY_Return || symbol === Clutter.KEY_KP_Enter) {
+                entry._sabaudaUndoPushed = false;
+            }
+            return Clutter.EVENT_PROPAGATE;
+        });
         return entry;
     }
 
@@ -818,7 +809,7 @@ var AnnotationEditor = class AnnotationEditor {
             opacity: Math.max(0, Math.min(1, Number(source.opacity) || 0)),
             offsetX: Number(source.offsetX) || 0,
             offsetY: Number(source.offsetY) || 0,
-            blur: Math.max(0, Number(source.blur) || 0),
+            blur: Math.max(0, Math.min(64, Number(source.blur) || 0)),
         };
     }
 
@@ -847,6 +838,12 @@ var AnnotationEditor = class AnnotationEditor {
         this._updateShadowToggle();
     }
 
+    _syncShadowPanelIfOpen() {
+        if (this._shadowPanel && this._activePopup === this._shadowPanel) {
+            this._syncShadowPanel();
+        }
+    }
+
     _updateShadowToggle() {
         if (!this._shadowToggleLabel || !this._shadowToggle) {
             return;
@@ -863,6 +860,7 @@ var AnnotationEditor = class AnnotationEditor {
         if (annotation) {
             this._pushUndo();
             annotation.shadow.enabled = !annotation.shadow.enabled;
+            this._refreshObjectList();
             this._drawingArea.queue_repaint();
         } else {
             this._objectShadow.enabled = !this._objectShadow.enabled;
@@ -870,7 +868,7 @@ var AnnotationEditor = class AnnotationEditor {
         this._updateShadowToggle();
     }
 
-    _onShadowFieldChanged() {
+    _onShadowFieldChanged(entry) {
         if (this._syncingShadow) {
             return;
         }
@@ -908,8 +906,16 @@ var AnnotationEditor = class AnnotationEditor {
             return;
         }
         if (annotation) {
-            this._pushUndo();
+            if (!entry || !entry._sabaudaUndoPushed) {
+                this._pushUndo();
+                if (entry) {
+                    entry._sabaudaUndoPushed = true;
+                }
+            }
             annotation.shadow = next;
+            if (next.enabled !== current.enabled) {
+                this._refreshObjectList();
+            }
             this._drawingArea.queue_repaint();
         } else {
             this._objectShadow = next;
@@ -1058,11 +1064,9 @@ var AnnotationEditor = class AnnotationEditor {
             const entryText = this._widthEntry.get_text();
             const current = parseInt(entryText, 10);
             const outOfRange = !/^\d+$/.test(entryText) || current < MIN_WIDTH || current > MAX_WIDTH;
-            if (clampEntryText || outOfRange || entryText !== String(clamped)) {
-                // Do not rewrite a valid in-range value while the user types.
-                if (clampEntryText || outOfRange) {
-                    this._syncWidthEntry();
-                }
+            // Do not rewrite a valid in-range value while the user types.
+            if (clampEntryText || outOfRange) {
+                this._syncWidthEntry();
             }
         }
         if (this._selected && this._selected.type !== TOOL_TEXT) {
@@ -1453,6 +1457,7 @@ var AnnotationEditor = class AnnotationEditor {
             const row = new St.BoxLayout({
                 vertical: false,
                 reactive: true,
+                x_expand: true,
                 style: "spacing: 6px; padding: 3px 4px; border-radius: 5px; background-color: "
                     + (selected ? "rgba(52, 152, 219, 0.58);" : "rgba(255, 255, 255, 0.0);"),
             });
@@ -1501,6 +1506,17 @@ var AnnotationEditor = class AnnotationEditor {
                 });
                 row.add_child(label);
             }
+
+            if (annotation.shadow && annotation.shadow.enabled) {
+                const shadowMark = new St.DrawingArea({ reactive: false });
+                shadowMark.set_size(16, 16);
+                shadowMark.connect("repaint", (actor) => this._drawShadowMark(actor));
+                this._makeTooltip(shadowMark, _("Object shadow"));
+                row.add_child(shadowMark);
+            }
+
+            // Push the delete button to the right edge of the list row.
+            row.add_child(new St.Widget({ x_expand: true }));
 
             const deleteButton = new St.Button({
                 style: "padding: 0px 5px; border-radius: 4px; background-color: rgba(255, 255, 255, 0.10);",
@@ -1576,6 +1592,42 @@ var AnnotationEditor = class AnnotationEditor {
             return "«" + value + "»";
         }
         return "«" + value.slice(0, maxLength - 1) + "…»";
+    }
+
+    // Small shadow badge shown in the object list when an object has a shadow.
+    _drawShadowMark(area) {
+        let cr = null;
+        try {
+            cr = area.get_context();
+        } catch (e) {
+            return;
+        }
+        if (!cr) {
+            return;
+        }
+        let width = 16;
+        let height = 16;
+        try {
+            const size = area.get_surface_size();
+            width = size[0] || width;
+            height = size[1] || height;
+        } catch (e) {
+            // Use the default badge size.
+        }
+        cr.save();
+        cr.setOperator(Cairo.Operator.CLEAR);
+        cr.setSourceRGBA(0, 0, 0, 0);
+        cr.paint();
+        cr.restore();
+        cr.save();
+        cr.setSourceRGBA(0.48, 0.48, 0.48, 0.8);
+        cr.arc(width / 2 + 1.5, height / 2 + 1.5, 4.2, 0, 2 * Math.PI);
+        cr.fill();
+        cr.setSourceRGBA(0.9, 0.9, 0.9, 0.95);
+        cr.setLineWidth(1.4);
+        cr.arc(width / 2 - 1, height / 2 - 1, 4.2, 0, 2 * Math.PI);
+        cr.stroke();
+        cr.restore();
     }
 
     // Popups -----------------------------------------------------------------
@@ -1736,6 +1788,7 @@ var AnnotationEditor = class AnnotationEditor {
             // Positioning is cosmetic; keep the tooltip visible near the
             // toolbar when transformed coordinates are unavailable.
             position = [this._toolbarX, this._toolbarY + this._toolbarHeight];
+            size = [0, 0];
         }
         const preferred = this._tooltip.get_preferred_size();
         const tooltipWidth = preferred[2] || preferred[0];
@@ -1854,7 +1907,8 @@ var AnnotationEditor = class AnnotationEditor {
         // motion stretches the stroke to the new pointer position.
         if (this._draft) {
             if (type === Clutter.EventType.MOTION) {
-                return this._updateDraft(event);
+                this._updateDraft(event);
+                return Clutter.EVENT_STOP;
             }
             if (type === Clutter.EventType.BUTTON_RELEASE) {
                 return this._finishDraft();
@@ -2354,22 +2408,29 @@ var AnnotationEditor = class AnnotationEditor {
         return null;
     }
 
-    _annVisibleWidth(annotation) {
-        return annotation.width;
-    }
-
     _annotationBounds(annotation) {
         if (annotation.points && annotation.points.length > 0) {
             let minX = Infinity;
             let minY = Infinity;
             let maxX = -Infinity;
             let maxY = -Infinity;
-            const half = this._annVisibleWidth(annotation) / 2;
-            for (const point of annotation.points) {
+            const half = annotation.width / 2;
+            const include = (point) => {
                 minX = Math.min(minX, point[0] - half);
                 minY = Math.min(minY, point[1] - half);
                 maxX = Math.max(maxX, point[0] + half);
                 maxY = Math.max(maxY, point[1] + half);
+            };
+            for (const point of annotation.points) {
+                include(point);
+            }
+            if (annotation.type === TOOL_ARROW) {
+                const wings = this._arrowWingPoints(annotation.points, annotation.width);
+                if (wings) {
+                    for (const wing of wings) {
+                        include(wing);
+                    }
+                }
             }
             return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
         }
@@ -2400,6 +2461,86 @@ var AnnotationEditor = class AnnotationEditor {
         cr.paint();
     }
 
+    _arrowHeadSize(width) {
+        return Math.max(12, width * 4);
+    }
+
+    _arrowWingPoints(points, width) {
+        if (!points || points.length < 2) {
+            return null;
+        }
+        const end = points[points.length - 1];
+        const previous = points[points.length - 2];
+        const dx = end[0] - previous[0];
+        const dy = end[1] - previous[1];
+        const length = Math.sqrt(dx * dx + dy * dy);
+        if (length === 0) {
+            return null;
+        }
+        const size = this._arrowHeadSize(width);
+        const ux = dx / length;
+        const uy = dy / length;
+        const px = -uy;
+        const py = ux;
+        return [
+            [end[0], end[1]],
+            [end[0] - ux * size + px * size * 0.6, end[1] - uy * size + py * size * 0.6],
+            [end[0] - ux * size - px * size * 0.6, end[1] - uy * size - py * size * 0.6],
+        ];
+    }
+
+    // Bounding box of the painted silhouette of an annotation, including the
+    // stroke width and the arrow head. Used for the shadow layer.
+    _shadowBounds(annotation) {
+        const half = annotation.width / 2;
+        if (annotation.points && annotation.points.length > 0) {
+            let minX = Infinity;
+            let minY = Infinity;
+            let maxX = -Infinity;
+            let maxY = -Infinity;
+            const include = (point) => {
+                minX = Math.min(minX, point[0] - half);
+                minY = Math.min(minY, point[1] - half);
+                maxX = Math.max(maxX, point[0] + half);
+                maxY = Math.max(maxY, point[1] + half);
+            };
+            for (const point of annotation.points) {
+                include(point);
+            }
+            if (annotation.type === TOOL_ARROW) {
+                const wings = this._arrowWingPoints(annotation.points, annotation.width);
+                if (wings) {
+                    for (const wing of wings) {
+                        include(wing);
+                    }
+                }
+            }
+            return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+        }
+        if (annotation.type === TOOL_TEXT) {
+            const layout = this._createTextLayout(annotation.text, annotation.fontSize,
+                annotation.fontFamily);
+            if (!layout) {
+                return { x: annotation.x, y: annotation.y, width: 1, height: 1 };
+            }
+            const [width, height] = layout.get_pixel_size();
+            return {
+                x: annotation.x,
+                y: annotation.y,
+                width: Math.max(1, width),
+                height: Math.max(1, height),
+            };
+        }
+        const x = Math.min(annotation.x1, annotation.x2) - half;
+        const y = Math.min(annotation.y1, annotation.y2) - half;
+        return {
+            x: x,
+            y: y,
+            width: Math.abs(annotation.x2 - annotation.x1) + half * 2,
+            height: Math.abs(annotation.y2 - annotation.y1) + half * 2,
+        };
+    }
+
     _drawShadow(cr, annotation) {
         const shadow = annotation.shadow;
         if (!shadow || !shadow.enabled) {
@@ -2409,46 +2550,94 @@ var AnnotationEditor = class AnnotationEditor {
             || annotation.type === TOOL_BLUR_FINGER) {
             return;
         }
-        const opacity = Math.max(0, Math.min(1, Number(shadow.opacity)));
+        let opacity = Number(shadow.opacity);
+        if (!isFinite(opacity)) {
+            opacity = 0;
+        }
+        opacity = Math.max(0, Math.min(1, opacity));
         if (opacity <= 0) {
             return;
         }
         const rgb = hexToRgba(shadow.colorHex || "#000000");
-        const blur = Math.max(0, Number(shadow.blur) || 0);
-        // Cairo has no blur filter, so the shadow is drawn in several passes
-        // with a wider stroke and a lower alpha. The passes overlap at the
-        // center, which gives a soft edge without external libraries.
-        const passes = blur > 0 ? 4 : 1;
-        cr.save();
-        cr.translate(Number(shadow.offsetX) || 0, Number(shadow.offsetY) || 0);
-        cr.setLineCap(Cairo.LineCap.ROUND);
-        cr.setLineJoin(Cairo.LineJoin.ROUND);
-        for (let pass = passes - 1; pass >= 0; pass--) {
-            const spread = passes === 1 ? 0 : (blur * 0.5) * (pass / (passes - 1));
-            this._drawShadowShape(cr, annotation, rgb, opacity / passes, spread);
+        let blur = Number(shadow.blur);
+        if (!isFinite(blur) || blur < 0) {
+            blur = 0;
         }
+        blur = Math.min(64, blur);
+        const offsetX = Number(shadow.offsetX) || 0;
+        const offsetY = Number(shadow.offsetY) || 0;
+
+        if (blur <= 0) {
+            cr.save();
+            cr.translate(offsetX, offsetY);
+            this._drawShadowShape(cr, annotation, rgb, opacity);
+            cr.restore();
+            return;
+        }
+
+        // Cairo has no blur filter. Render the shadow silhouette into a small
+        // surface (one small pixel per blur factor image pixels), then paint
+        // it back scaled up with a good filter. The bilinear upscale blurs
+        // the edge smoothly without the banding of multiple stroked passes.
+        const bounds = this._shadowBounds(annotation);
+        if (!(bounds.width > 0 && bounds.height > 0)) {
+            return;
+        }
+        let factor = Math.max(2, Math.min(16, blur));
+        const pad = factor * 3 + 2;
+        const left = Math.max(0, bounds.x - pad);
+        const top = Math.max(0, bounds.y - pad);
+        const right = Math.min(this._imageWidth, bounds.x + bounds.width + pad);
+        const bottom = Math.min(this._imageHeight, bounds.y + bounds.height + pad);
+        const regionWidth = right - left;
+        const regionHeight = bottom - top;
+        if (!(regionWidth > 0 && regionHeight > 0)) {
+            return;
+        }
+        factor = Math.max(factor, regionWidth / 4096, regionHeight / 4096);
+        const smallWidth = Math.max(1, Math.ceil(regionWidth / factor));
+        const smallHeight = Math.max(1, Math.ceil(regionHeight / factor));
+        let surface = null;
+        try {
+            surface = new Cairo.ImageSurface(Cairo.Format.ARGB32, smallWidth, smallHeight);
+            const sctx = new Cairo.Context(surface);
+            sctx.scale(1 / factor, 1 / factor);
+            sctx.translate(-left, -top);
+            this._drawShadowShape(sctx, annotation, rgb, opacity);
+        } catch (e) {
+            global.logError("Sabauda: could not render the object shadow: " + e.message);
+            return;
+        }
+        cr.save();
+        cr.translate(left + offsetX, top + offsetY);
+        cr.scale(factor, factor);
+        const pattern = new Cairo.SurfacePattern(surface);
+        try {
+            pattern.setFilter(Cairo.Filter.GOOD);
+        } catch (e) {
+            // Keep the default surface filter.
+        }
+        cr.setSource(pattern);
+        cr.paint();
         cr.restore();
     }
 
-    _drawShadowShape(cr, annotation, rgb, alpha, spread) {
+    _drawShadowShape(cr, annotation, rgb, alpha) {
+        cr.save();
+        cr.setSourceRGBA(rgb[0], rgb[1], rgb[2], alpha);
         if (annotation.type === TOOL_TEXT) {
             const layout = this._createTextLayout(annotation.text, annotation.fontSize,
                 annotation.fontFamily);
-            if (!layout) {
-                return;
-            }
-            const offsets = spread > 0
-                ? [[-spread, 0], [spread, 0], [0, -spread], [0, spread], [0, 0]]
-                : [[0, 0]];
-            cr.setSourceRGBA(rgb[0], rgb[1], rgb[2], alpha / offsets.length);
-            for (const offset of offsets) {
-                cr.moveTo(annotation.x + offset[0], annotation.y + offset[1]);
+            if (layout) {
+                cr.moveTo(annotation.x, annotation.y);
                 PangoCairo.show_layout(cr, layout);
             }
+            cr.restore();
             return;
         }
-        cr.setSourceRGBA(rgb[0], rgb[1], rgb[2], alpha);
-        cr.setLineWidth(annotation.width + spread * 2);
+        cr.setLineWidth(annotation.width);
+        cr.setLineCap(Cairo.LineCap.ROUND);
+        cr.setLineJoin(Cairo.LineJoin.ROUND);
         switch (annotation.type) {
         case TOOL_RECT:
             cr.rectangle(annotation.x1, annotation.y1,
@@ -2461,7 +2650,7 @@ var AnnotationEditor = class AnnotationEditor {
             break;
         case TOOL_ARROW:
             this._drawPolyline(cr, annotation.points);
-            this._drawArrowHead(cr, annotation.points, annotation.width + spread * 2);
+            this._drawArrowHead(cr, annotation.points, annotation.width);
             break;
         case TOOL_LINE:
             this._drawPolyline(cr, annotation.points);
@@ -2473,6 +2662,7 @@ var AnnotationEditor = class AnnotationEditor {
         default:
             break;
         }
+        cr.restore();
     }
 
     _drawAnnotation(cr, annotation) {
@@ -2661,29 +2851,14 @@ var AnnotationEditor = class AnnotationEditor {
     }
 
     _drawArrowHead(cr, points, annotationWidth) {
-        if (!points || points.length < 2) {
+        const wings = this._arrowWingPoints(points, annotationWidth);
+        if (!wings) {
             return;
         }
-        const end = points[points.length - 1];
-        const previous = points[points.length - 2];
-        const dx = end[0] - previous[0];
-        const dy = end[1] - previous[1];
-        const length = Math.sqrt(dx * dx + dy * dy);
-        if (length === 0) {
-            return;
-        }
-        const headSize = Math.max(12, annotationWidth * 4);
-        const ux = dx / length;
-        const uy = dy / length;
-        const px = -uy;
-        const py = ux;
-
-        cr.moveTo(end[0], end[1]);
-        cr.lineTo(end[0] - ux * headSize + px * headSize * 0.6,
-            end[1] - uy * headSize + py * headSize * 0.6);
-        cr.moveTo(end[0], end[1]);
-        cr.lineTo(end[0] - ux * headSize - px * headSize * 0.6,
-            end[1] - uy * headSize - py * headSize * 0.6);
+        cr.moveTo(wings[0][0], wings[0][1]);
+        cr.lineTo(wings[1][0], wings[1][1]);
+        cr.moveTo(wings[0][0], wings[0][1]);
+        cr.lineTo(wings[2][0], wings[2][1]);
         cr.stroke();
     }
 
@@ -2736,7 +2911,7 @@ var AnnotationEditor = class AnnotationEditor {
     }
 
     _hitAnnotation(annotation, point) {
-        const tolerance = 8 / this._scale + this._annVisibleWidth(annotation) / 2;
+        const tolerance = 8 / this._scale + annotation.width / 2;
 
         if (annotation.points) {
             const points = annotation.type === TOOL_ARROW
@@ -2752,13 +2927,17 @@ var AnnotationEditor = class AnnotationEditor {
                 const dy = point[1] - points[0][1];
                 return Math.sqrt(dx * dx + dy * dy) <= tolerance;
             }
+            if (annotation.type === TOOL_ARROW) {
+                const wings = this._arrowWingPoints(annotation.points, annotation.width);
+                if (wings) {
+                    for (const wing of [wings[1], wings[2]]) {
+                        if (this._distanceToSegment(point, wings[0], wing) <= tolerance) {
+                            return true;
+                        }
+                    }
+                }
+            }
             return false;
-        }
-
-        if (annotation.type === TOOL_TEXT) {
-            const bounds = this._annotationBounds(annotation);
-            return point[0] >= bounds.x - tolerance && point[0] <= bounds.x + bounds.width + tolerance
-                && point[1] >= bounds.y - tolerance && point[1] <= bounds.y + bounds.height + tolerance;
         }
 
         const bounds = this._annotationBounds(annotation);
@@ -2799,9 +2978,7 @@ var AnnotationEditor = class AnnotationEditor {
             this._updateToolStates();
         }
         this._refreshObjectList();
-        if (this._shadowPanel && this._activePopup === this._shadowPanel) {
-            this._syncShadowPanel();
-        }
+        this._syncShadowPanelIfOpen();
         if (this._drawingArea) {
             this._drawingArea.queue_repaint();
         }
@@ -2957,6 +3134,7 @@ var AnnotationEditor = class AnnotationEditor {
             this._selected = null;
         }
         this._refreshObjectList();
+        this._syncShadowPanelIfOpen();
         this._drawingArea.queue_repaint();
     }
 
@@ -3039,44 +3217,26 @@ var AnnotationEditor = class AnnotationEditor {
         const startPoint = [point[0], point[1]];
         const secondPoint = [point[0], point[1]];
         const shadow = this._cloneShadow(this._objectShadow);
-        if (this._tool === TOOL_LINE || this._tool === TOOL_ARROW) {
+        const width = this._width * this._widthFactor(this._tool);
+        const straight = this._tool === TOOL_LINE || this._tool === TOOL_ARROW;
+        const freehand = this._tool === TOOL_PEN || this._tool === TOOL_HIGHLIGHT
+            || this._tool === TOOL_BLUR_FINGER;
+        if (straight || freehand) {
             this._draft = {
                 type: this._tool,
                 color: this._color.slice(),
-                width: this._width,
-                shadow: shadow,
-                straight: true,
-                points: [startPoint, secondPoint],
-            };
-        } else if (this._tool === TOOL_PEN) {
-            this._draft = {
-                type: this._tool,
-                color: this._color.slice(),
-                width: this._width,
+                width: width,
                 shadow: shadow,
                 points: [startPoint, secondPoint],
             };
-        } else if (this._tool === TOOL_HIGHLIGHT) {
-            this._draft = {
-                type: this._tool,
-                color: this._color.slice(),
-                width: this._width * HIGHLIGHT_WIDTH_FACTOR,
-                shadow: shadow,
-                points: [startPoint, secondPoint],
-            };
-        } else if (this._tool === TOOL_BLUR_FINGER) {
-            this._draft = {
-                type: this._tool,
-                color: this._color.slice(),
-                width: this._width * BLUR_FINGER_WIDTH_FACTOR,
-                shadow: shadow,
-                points: [startPoint, secondPoint],
-            };
+            if (straight) {
+                this._draft.straight = true;
+            }
         } else {
             this._draft = {
                 type: this._tool,
                 color: this._color.slice(),
-                width: this._width,
+                width: width,
                 shadow: shadow,
                 x1: point[0],
                 y1: point[1],
@@ -3176,6 +3336,21 @@ var AnnotationEditor = class AnnotationEditor {
             }
             if (this._activePopup) {
                 this._closePopups();
+                if (this._isTextInputFocused()) {
+                    try {
+                        this._group.grab_key_focus();
+                    } catch (e) {
+                        // Focus is cosmetic; the popup is already closed.
+                    }
+                }
+                return Clutter.EVENT_STOP;
+            }
+            if (this._isTextInputFocused()) {
+                try {
+                    this._group.grab_key_focus();
+                } catch (e) {
+                    // Focus is cosmetic; ignore.
+                }
                 return Clutter.EVENT_STOP;
             }
             this._cancel();
@@ -3316,6 +3491,9 @@ var AnnotationEditor = class AnnotationEditor {
             return;
         }
         if (!text) {
+            if (!editor.isNew) {
+                this._pushUndo();
+            }
             this._annotations.splice(index, 1);
             if (this._selected === annotation) {
                 this._selected = null;
@@ -3333,6 +3511,7 @@ var AnnotationEditor = class AnnotationEditor {
             annotation.text = text;
         }
         this._refreshObjectList();
+        this._syncShadowPanelIfOpen();
         if (this._drawingArea) {
             this._drawingArea.queue_repaint();
         }
@@ -3362,6 +3541,7 @@ var AnnotationEditor = class AnnotationEditor {
             }
         }
         this._refreshObjectList();
+        this._syncShadowPanelIfOpen();
         if (this._drawingArea) {
             this._drawingArea.queue_repaint();
         }
@@ -3383,9 +3563,7 @@ var AnnotationEditor = class AnnotationEditor {
             this._selected = null;
         }
         this._refreshObjectList();
-        if (this._shadowPanel && this._activePopup === this._shadowPanel) {
-            this._syncShadowPanel();
-        }
+        this._syncShadowPanelIfOpen();
         this._drawingArea.queue_repaint();
     }
 
@@ -3424,6 +3602,7 @@ var AnnotationEditor = class AnnotationEditor {
         this._annotations = [];
         this._selected = null;
         this._refreshObjectList();
+        this._syncShadowPanelIfOpen();
         this._drawingArea.queue_repaint();
     }
 
@@ -3492,12 +3671,18 @@ var AnnotationEditor = class AnnotationEditor {
             return;
         }
         this._finished = true;
+        const resolve = this._resolve;
+        this._resolve = null;
+        if (!this._group) {
+            if (resolve) {
+                resolve(result);
+            }
+            return;
+        }
 
         Main.popModal(this._group);
         this._group.hide();
 
-        const resolve = this._resolve;
-        this._resolve = null;
         GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
             this._destroy();
             return GLib.SOURCE_REMOVE;

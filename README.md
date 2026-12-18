@@ -17,7 +17,7 @@ the start (session-independent backends, feature detection).
 
 | Spice | Type | Description | Docs |
 |---|---|---|---|
-| [Sabauda](sabauda@SirafimsBrain/README.md) | Applet | Desktop screenshots from the panel (scaffold — not functional yet) | [README](sabauda@SirafimsBrain/README.md) · [technical doc](sabauda@SirafimsBrain/__doc.md) |
+| [Sabauda](sabauda@SirafimsBrain/README.md) | Applet | Desktop screenshots from the panel with a built-in annotation editor | [README](sabauda@SirafimsBrain/README.md) · [technical doc](sabauda@SirafimsBrain/__doc.md) |
 
 ## Development quickstart
 

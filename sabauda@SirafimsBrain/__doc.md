@@ -1,6 +1,6 @@
 # Sabauda — technical documentation
 
-> Status: **base implementation (0.9.0).** The `Cinnamon.Screenshot`
+> Status: **base implementation (0.9.1).** The `Cinnamon.Screenshot`
 > backend implements fullscreen, window and area capture. The applet menu
 > triggers them, optionally saves PNG files to the configured directory,
 > copies the image to the clipboard, shows notifications and supports delay,
@@ -13,7 +13,8 @@
 > colors, lighter and darker tones, HTML/RGB custom color), smooth freehand
 > strokes, in-place text editing with searchable font and size selectors,
 > resizable objects with drag handles, an object list with color dots,
-> per-object shadows and configurable panel font and shadow.
+> per-object shadows (marked in the object list), configurable panel font
+> and shadow, and shared colour helpers in `lib/colors.js`.
 > It opens after a capture by default. The settings window has tabs: Basic
 > settings, Annotations, Tools (per-tool enable switches and keybindings) and
 > About (application icon above the description). UI strings are localized
@@ -46,7 +47,7 @@ Reference spices consulted for structure/metadata only (no code copied):
 | UUID (directory names everywhere) | `sabauda@SirafimsBrain` |
 | Display name (`metadata.json:name`) | `Sabauda` |
 | Author (`info.json:author`, GitHub user) | `SirafimsBrain` |
-| Version (`metadata.json:version`) | `0.9.0` (bump rules: see repo `AGENTS.md`) |
+| Version (`metadata.json:version`) | `0.9.1` (bump rules: see repo `AGENTS.md`) |
 | License | GPLv3 (repo root `LICENSE`) |
 | Repository | https://github.com/SirafimsBrain/Cinnamon |
 
@@ -111,6 +112,7 @@ sabauda@SirafimsBrain/
         │   ├── clipboard.js        # copy saved PNG to clipboard via St.Clipboard
         │   ├── areaSelector.js     # modal area-selection overlay for "area" mode
         │   ├── annotationEditor.js # modal Cairo/Pango annotation editor
+        │   ├── colors.js           # shared colour parsing/hex/RGBA helpers
         │   └── capabilities.js     # optional-feature detection (never crash on a missing lib)
         └── po/                     # gettext: <UUID>.pot and *.po (generated via cinnamon-xlet-makepot)
 ```
@@ -350,8 +352,9 @@ is used as written.
 6. Multi-monitor "all monitors" stitching and window-shadow trimming
    (the known `gnome-screenshot` corner-transparency artefact on
    server-side decorations) are follow-ups, not v1 scope.
-7. The annotation editor writes PNG only, and supports neither moving an
-   already drawn annotation nor cropping. Both are planned (§11.3).
+7. The annotation editor writes PNG only, and does not support cropping
+   or rotating annotations yet. Moving and resizing annotations are
+   implemented (§10.2).
 
 ## 9. Development workflow
 
@@ -448,16 +451,18 @@ copy of the screenshot (scaled down and back up with bilinear interpolation,
 built once per editor session) to the drawn shape; the brush uses a union
 of circles along the stroke as clip mask.
 
-The toolbar shows a thickness input (1-64 px, default 4) with large plus
-and minus buttons, the last four colors, undo/redo (`Ctrl+Z` / `Ctrl+Y`),
-clear, delete selected, the text entry, save and cancel. Changing the
+The toolbar shows a drag grip, a thickness input (1-64 px, default 4)
+with large plus and minus buttons, the enabled tool icons, then a separator
+and the text block (text tool icon, font selector, size selector), the
+last four colors with palette, objects and object shadow buttons, undo/redo
+(`Ctrl+Z` / `Ctrl+Y`), clear, delete selected, save and cancel. Changing the
 thickness applies to the active tool and to the selected object; the mouse
 wheel over the canvas changes the thickness of the selected object. For
 highlight and blur brush the stored annotation width is the visible stroke
-width (6x and 4x the toolbar value). `Escape` cancels without touching the
-saved file (or closes an open popup first). Tool labels are used as
-translated tooltips/accessible names; the toolbar itself shows icons, not
-text buttons.
+width (6x and 4x the toolbar value). `Escape` closes an open popup, leaves
+a focused text field, and otherwise cancels without touching the saved
+file. Tool labels are used as translated tooltips/accessible names; the
+toolbar itself shows icons, not text buttons.
 
 In the pointer tool the selected arrow and line show two square handles at
 their endpoints (drag changes length and direction, not thickness);
@@ -514,9 +519,14 @@ settings `text-font` and `text-size` through `onTextStyleChanged`.
   for new objects when nothing is selected): shadow on/off, color, X and
   Y offset, blur and opacity. Every annotation stores its own `shadow`
   object, so shadows are fully per object. The canvas shadow is drawn by
-  `_drawShadow()` in Cairo passes with a wider stroke and lower alpha to
-  approximate blur (Cairo has no blur filter); blur tools themselves have
-  no shadow.
+  `_drawShadow()`: the exact annotation silhouette (including the arrow
+  head) is rendered into a small Cairo surface, one small pixel per blur
+  factor image pixels, and painted back with a good bilinear filter. This
+  gives a smooth blurred edge without the banding of multiple stroked
+  passes; with blur 0 a single crisp pass is drawn. Blur tools themselves
+  have no shadow. Editing one shadow field pushes one undo step per focus
+  session, not one per keystroke. The text size list highlights the size
+  of the selected text object or the current default.
 - The toolbar, popups and tooltip take their font family and size from
   the `panel-font` and `panel-font-size` settings (default: Cinnamon system
   font); when `panel-font-size` is 0 the system font size is used. The
@@ -530,11 +540,13 @@ settings `text-font` and `text-size` through `onTextStyleChanged`.
   between Cinnamon sessions; the custom palette color starts from
   `annotation-color`.
 - The object list button opens a panel listing annotations topmost first
-  with a type icon, a color dot (drawn with Cairo in the object color) and
-  a truncated text preview for text objects, plus a delete button. Selecting
-  an object switches to the select tool; objects can be dragged on the
-  canvas, deleted with Delete/Backspace or the toolbar button, recolored
-  with the palette; text objects are edited in place on the canvas.
+  with a type icon, a color dot (drawn with Cairo in the object color), a
+  truncated text preview for text objects and a shadow badge when the
+  object has a shadow; the delete button is pushed to the right edge of
+  each row. Selecting an object switches to the select tool; objects can
+  be dragged on the canvas, deleted with Delete/Backspace or the toolbar
+  button, recolored with the palette; text objects are edited in place on
+  the canvas.
 - A drag handle (six dots) and the empty toolbar background start a drag.
   `captured-event` on the overlay tracks motion and release until the
   pointer is released, even over a button, and the position is clamped to
@@ -642,8 +654,9 @@ Ordered by value and by how much they depend on other work.
 
 1. **Annotation editor** — done (§10). Rectangle, ellipse, arrow, line,
    highlight, text, undo/redo, native export.
-2. **Annotation refinement** — move / resize / rotate existing annotations,
-   crop, thickness and font-size controls, per-annotation selection.
+2. **Annotation refinement** — move / resize, thickness and font-size
+   controls and per-annotation selection are implemented; rotation and
+   crop remain open.
 3. **Output formats** — JPEG / WebP through `GdkPixbuf.savev` (no extra
    package). GIF can be written with the already-present Python Pillow on
    supported Mint/LMDE systems, but requires a Python integration path;
@@ -762,6 +775,54 @@ review (export/widgets → event handlers → settings) found and fixed:
    delivered to the overlay.
 7. Translation catalogs were missing entirely; English source + ru/de/zh_TW
    catalogs and dev install compilation were added.
+
+### 13.6 Changes in 0.9.1 (critical review and fixes)
+
+A critical review of the `dev` code against `__doc.md` and the Obsidian
+architecture notes found and fixed:
+
+- Object shadows rendered with four wider-stroke Cairo passes showed
+  visible bands/gradients, and the arrow shadow head used a different
+  head size than the arrow itself, so it broke away from the shaft. The
+  shadow now renders the exact silhouette to a downscaled surface and
+  blurs it with a bilinear upscale; the arrow head shares `_arrowHeadSize()`
+  and `_arrowWingPoints()` with the arrow itself. Annotation bounds and hit
+  testing include the arrow head.
+- The object list now shows a shadow badge on objects with a shadow and
+  pushes the delete button to the right edge of each row. The list is
+  refreshed when the shadow switch changes.
+- Editing a shadow field pushed an undo snapshot on every keystroke; it
+  now pushes one snapshot per focus session. The shadow panel stays in
+  sync after delete, clear, text edit and undo/redo.
+- The text size popup now updates its selected row when the size changes
+  or when a text object is selected.
+- The editor no longer throws when `close()` is called before `open()`;
+  the tooltip positioning fallback sets its missing size; `Escape` in a
+  focused entry leaves the entry instead of closing the editor; motion
+  during a draft no longer calls `_updateDraft()` twice; clearing an
+  existing text object to empty is now undoable.
+- Capture flow: area selection runs before the output path is created, so
+  cancelling it no longer creates the save directory or a temporary file;
+  the temporary file is recorded before the capture starts, so a failed
+  capture still cleans it up. Clipboard copy and error formatting are
+  single helpers.
+- Colour parsing and conversions are shared by the applet and the editor
+  in `lib/colors.js` instead of three separate implementations; the
+  editor draft factory uses `_widthFactor()` instead of repeated factors.
+- About version strings updated to `Version 0.9.1` in the template and all
+  catalogs; the root README no longer calls Sabauda a non-functional
+  scaffold.
+- Verified (2026-12-18): `node --check` for `applet.js` and all `lib/*.js`,
+  JSON validation of `metadata.json` and `settings-schema.json`, `msgfmt -c`
+  for all catalogs and the template. Cinnamon was restarted and a synthetic
+  editor session created rectangle, ellipse, arrow, text and line objects
+  with shadows; the exported PNG was inspected and shows smooth shadows
+  with the arrow shadow aligned to the head and no banding. Object list
+  rows had the expected child counts with shadow badges and the delete
+  button ended 4 px from the row right edge; the size list selection synced;
+  closing an unopened editor did not throw; no new Sabauda errors appeared
+  in `~/.xsession-errors`. Manual visual check in Cinnamon is still
+  recommended for the new badge and shadow style.
 
 ### 13.5 Changes in 0.9.0
 

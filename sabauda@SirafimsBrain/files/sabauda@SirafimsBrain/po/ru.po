@@ -4,7 +4,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: sabauda@SirafimsBrain 0.9.0\n"
+"Project-Id-Version: sabauda@SirafimsBrain 0.9.1\n"
 "Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
 "POT-Creation-Date: 2026-12-18 17:00\n"
 "PO-Revision-Date: 2026-12-18 17:00\n"
@@ -471,8 +471,8 @@ msgstr "Значок Sabauda"
 msgid "Sabauda is a screenshot applet for the Cinnamon desktop. It captures the full screen, a window or a selected area, copies the result to the clipboard, optionally saves it to a file and opens a built-in annotation editor with drawing, blur and text tools."
 msgstr "Sabauda — апплет скриншотов для рабочего стола Cinnamon. Он делает снимоквсего экрана, окна или выбранной области, копирует результат в буферобмена, при необходимости сохраняет его в файл и открывает встроенныйредактор аннотаций с инструментами рисования, размытия и текста."
 
-msgid "Version 0.9.0"
-msgstr "Версия 0.9.0"
+msgid "Version 0.9.1"
+msgstr "Версия 0.9.1"
 
 msgid "Screenshot applet with fullscreen, window, area capture and a built-in annotation editor."
 msgstr "Апплет для снимков экрана: весь экран, окно, область и встроенный редактор аннотаций."

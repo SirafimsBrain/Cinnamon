@@ -4,7 +4,7 @@ Screenshot applet for the Cinnamon desktop (Linux Mint / LMDE):
 quick full-screen, window and area captures from the panel, saved to
 disk and copied to the clipboard.
 
-> **Status: under development (0.9.0).** Basic capture works on
+> **Status: under development (0.9.1).** Basic capture works on
 > Cinnamon 6.6 / X11: full screen, window and area modes, optional save to
 > disk, clipboard copy, notifications, delay and capture settings. The
 > native annotation editor has a floating, movable icon toolbar with a
@@ -41,7 +41,9 @@ disk and copied to the clipboard.
   default is the Cinnamon system base font
 - Per-object shadows: the shadow button on the toolbar opens settings for
   the selected object (enabled, color, X/Y offset, blur, opacity); each
-  object stores its own shadow, and new objects get the current defaults
+  object stores its own shadow, and new objects get the current defaults.
+  Shadows are rendered with a smooth blurred edge (no banding) and follow
+  the exact shape, including the arrow head
 - Panel settings in Basic settings: font family and size of the floating
   annotation panel (defaults follow the Cinnamon system font) and a
   configurable panel shadow (enabled, color, opacity, blur, X/Y offset)
@@ -49,9 +51,10 @@ disk and copied to the clipboard.
   can be dragged, rectangles, ellipses and blur areas resize with handles,
   the mouse wheel changes the thickness of the selected object, and the
   pointer tool only selects objects on the canvas
-- Annotation object list: type icon, color dot and text preview for text
-  objects; objects can be selected, dragged, deleted and recolored, and
-  text objects can be edited
+- Annotation object list: type icon, color dot, text preview for text
+  objects and a shadow badge when the object has a shadow; the delete
+  button sits at the right edge of each row. Objects can be selected,
+  dragged, deleted and recolored, and text objects can be edited
 - Tabbed settings window: Basic settings, Annotations, Tools and About;
   the Tools tab has an enable switch and an editable key combination for
   every tool (the pointer tool is always enabled and uses `Alt+Super+Z` by
