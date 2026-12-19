@@ -1,6 +1,6 @@
 # Sabauda — technical documentation
 
-> Status: **base implementation (0.9.1).** The `Cinnamon.Screenshot`
+> Status: **base implementation (0.11.0).** The `Cinnamon.Screenshot`
 > backend implements fullscreen, window and area capture. The applet menu
 > triggers them, optionally saves PNG files to the configured directory,
 > copies the image to the clipboard, shows notifications and supports delay,
@@ -16,8 +16,9 @@
 > per-object shadows (marked in the object list), configurable panel font
 > and shadow, and shared colour helpers in `lib/colors.js`.
 > It opens after a capture by default. The settings window has tabs: Basic
-> settings, Annotations, Tools (per-tool enable switches and keybindings) and
-> About (application icon above the description). UI strings are localized
+> settings, Annotations, Annotation panel, Tools (per-tool enable switches),
+> Shortcuts (per-tool keybindings, each shown only when its tool is enabled)
+> and About (application icon above the description). UI strings are localized
 > into Russian, German and Traditional Chinese, with English as the default
 > fallback. Portal/CLI fallbacks and filename settings beyond the current
 > GLib pattern are still planned.
@@ -265,15 +266,31 @@ settings UI). No GSettings schemas, no hand-editing of
 `~/.config/cinnamon/spices/sabauda@SirafimsBrain/*.json`.
 
 The window is grouped with the Cinnamon `layout` setting type into tabs:
-**Basic settings** (sections Output and Capture), **Annotations** (sections
-Annotations and Annotation panel), **Tools** (per-tool enable switches,
-per-tool keybindings and the text font/size settings) and **About** (custom
-icon widget `AboutIcon.py` using the shipped `about.png`, description and
-version labels). All layout page and section titles are translated through
-the xlet gettext domain. The settings window itself adds a vertical scroll
-bar when its natural height exceeds the monitor work area (`xlet-settings`
-`check_sizing` resizes it to 800x600 and enables the scroll policy), so
-the long Tools tab stays usable on small screens.
+**Basic settings** (sections Output and Capture), **Annotations** (section
+Annotations, now also holding the text font/size settings), **Annotation
+panel** (section Annotation panel), **Tools** (per-tool enable switches),
+**Shortcuts** (per-tool keybindings, each revealed only when its tool is
+enabled) and **About** (custom icon widget `AboutIcon.py` using the shipped
+`about.png`, description and version labels). All layout page and section
+titles are translated through the xlet gettext domain. Row counts per tab:
+Basic settings 11, Annotations 6, Annotation panel 8, Tools 11, Shortcuts
+12 (fewer while some tools are disabled, see below) and About 3. The window
+therefore fits even 768p laptop screens without relying on the
+`xlet-settings` `check_sizing` fallback: that handler runs on `realize`,
+and `get_monitor_at_window()` can still return `None` there, which raises
+`AttributeError` inside the callback and silently leaves the oversized
+window without a scroll bar. When the natural height does exceed the
+monitor work area, `check_sizing` resizes the window to 800x600 and enables
+the vertical scroll policy.
+
+Every `key-*` binding except `key-select` carries
+`"dependency": "tool-<name>"`, so `JSONSettingsRevealer` in
+`xlet-settings.py` hides the shortcut row while the corresponding tool is
+disabled on the Tools tab. The pointer tool has no `tool-*` switch and is
+always enabled, so `key-select` always stays visible. Key names and
+defaults are unchanged by this regrouping, so `applet.js` bindings and the
+cached per-user settings values carry over (the schema `__md5__` changes,
+and `AppletSettings` rebuilds the cached config on the next applet load).
 
 Implemented keys (bound in `applet.js` via `Settings.AppletSettings`):
 
@@ -878,6 +895,39 @@ architecture notes found and fixed:
   closing an unopened editor did not throw; no new Sabauda errors appeared
   in `~/.xsession-errors`. Manual visual check in Cinnamon is still
   recommended for the new badge and shadow style.
+
+### 13.8 Changes in 0.11.0
+
+- Settings window height fix: the old Tools tab held 26 keys (tool switches,
+  keybindings and the text settings), and because the `SettingsStack` window
+  takes the height of its tallest tab, every tab opened taller than small
+  laptop screens, with the upstream `check_sizing` scroll fallback failing
+  silently when `get_monitor_at_window()` returns `None` on `realize`.
+- The `layout1` grouping in `settings-schema.json` now has six pages: Basic
+  settings (Output, Capture), Annotations (section Annotations, now also
+  holding `text-font`, `text-size` and `line-width`), Annotation panel
+  (section Annotation panel, moved out of the Annotations page), Tools
+  (only the 11 `tool-*` switches), Shortcuts (only the 12 `key-*` bindings)
+  and About. The longest tab now has 12 rows.
+- Every `key-*` binding except `key-select` gained
+  `"dependency": "tool-<name>"`, so its row is hidden while the tool is
+  disabled. Key names and defaults are unchanged; `applet.js` needed no
+  change and existing per-user values are preserved across the schema
+  `__md5__` rebuild.
+- New `Shortcuts` page/section title translated in Russian, German and
+  Traditional Chinese in the template and all three catalogs; the About tab
+  version label and `Project-Id-Version` headers updated to 0.11.0.
+- Verified (2026-12-19): JSON validation of `settings-schema.json` and
+  `metadata.json`; a consistency check that every layout key exists exactly
+  once, with no duplicates, missing or orphan keys, and that every
+  `dependency` names an existing `tool-*` switch; `msgfmt -c` for all
+  catalogs; `node --check` for `applet.js` and `lib/*.js`. The dev copy was
+  reinstalled with `scripts/install-dev.sh` (symlink into
+  `~/.local/share/cinnamon/applets/`, translations recompiled, applet
+  reloaded). Manual visual check still needed: open the settings window
+  from the panel applet, confirm the six tabs fit the screen on this
+  display, switch between tabs, and toggle a tool on the Tools tab to see
+  its shortcut row appear/disappear on the Shortcuts tab.
 
 ### 13.7 Changes in 0.10.0
 

@@ -4,7 +4,7 @@ Screenshot applet for the Cinnamon desktop (Linux Mint / LMDE):
 quick full-screen, window and area captures from the panel, saved to
 disk and copied to the clipboard.
 
-> **Status: under development (0.10.0).** Basic capture works on
+> **Status: under development (0.11.0).** Basic capture works on
 > Cinnamon 6.6 / X11: full screen, window and area modes, optional save to
 > disk, clipboard copy, notifications, delay and capture settings. The
 > native annotation editor has a floating, movable icon toolbar with a
@@ -51,7 +51,7 @@ disk and copied to the clipboard.
   object stores its own shadow, and new objects get the current defaults.
   Shadows are rendered with a smooth blurred edge (no banding) and follow
   the exact shape, including the arrow head
-- Panel settings in the Annotations tab: font family and size of the
+- Panel settings in the Annotation panel tab: font family and size of the
   floating annotation panel (defaults follow the Cinnamon system font) and a
   configurable panel shadow (enabled, color, opacity, blur, X/Y offset); the
   section was moved out of Basic settings so that page fits laptop screens
@@ -65,13 +65,14 @@ disk and copied to the clipboard.
   objects and a shadow badge when the object has a shadow; the delete
   button sits at the right edge of each row. Objects can be selected,
   dragged, deleted and recolored, and text objects can be edited
-- Tabbed settings window: Basic settings, Annotations, Tools and About;
-  the Tools tab has an enable switch and an editable key combination for
-  every tool including crop (the pointer tool is always enabled and uses
-  `Alt+Super+Z` by default), and the About tab shows the Sabauda icon above
-  the description.
-  When the window is taller than the screen, Cinnamon's settings tool
-  switches to a 800x600 window with a vertical scrollbar
+- Tabbed settings window: Basic settings, Annotations, Annotation panel,
+  Tools, Shortcuts and About. The Tools tab has an enable switch for every
+  tool including crop; the Shortcuts tab has an editable key combination for
+  every tool (the pointer tool is always enabled and uses `Alt+Super+Z` by
+  default), and a shortcut row is shown only while its tool is enabled. The
+  longest tab has 12 rows, so the window fits small laptop screens; if it
+  ever exceeds the screen, Cinnamon's settings tool switches to a 800x600
+  window with a vertical scrollbar
 
 - Localized interface: English (default fallback), Russian, German and
   Traditional Chinese, following the user's Cinnamon locale
