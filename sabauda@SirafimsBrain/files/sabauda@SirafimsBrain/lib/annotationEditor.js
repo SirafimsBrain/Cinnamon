@@ -48,6 +48,9 @@ const Pango = imports.gi.Pango;
 imports.gi.versions.PangoCairo = "1.0";
 const PangoCairo = imports.gi.PangoCairo;
 
+imports.gi.versions.Gtk = "3.0";
+const Gtk = imports.gi.Gtk;
+
 const PANGO_SCALE = 1024;
 
 let _ = function(str) {
@@ -69,6 +72,7 @@ const TOOL_TEXT = "text";
 const TOOL_BLUR_RECT = "blur-rect";
 const TOOL_BLUR_ELLIPSE = "blur-ellipse";
 const TOOL_BLUR_FINGER = "blur-finger";
+const TOOL_CROP = "crop";
 
 const RECENT_LIMIT = 4;
 const DEFAULT_RECENT = ["#df2b2b", "#1c70d9", "#30c279", "#edb336"];
@@ -93,6 +97,65 @@ const MAX_FONT_SIZE = 200;
 const DEFAULT_FONT_FAMILY = "Sans";
 const FONT_SIZES = [8, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40, 48, 56, 64, 72, 80, 96, 112, 128, 160, 200];
 const GENERAL_PANEL_STYLE = "padding: 6px; background-color: rgba(24, 24, 24, 0.96); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 10px;";
+const IMAGE_FORMATS = [
+    { format: "png", ext: "png" },
+    { format: "jpeg", ext: "jpg" },
+    { format: "webp", ext: "webp" },
+    { format: "bmp", ext: "bmp" },
+    { format: "tiff", ext: "tiff" },
+];
+
+function imageFormatLabel(format) {
+    switch (format) {
+    case "jpeg": return _("JPEG (*.jpg)");
+    case "webp": return _("WebP (*.webp)");
+    case "bmp": return _("BMP (*.bmp)");
+    case "tiff": return _("TIFF (*.tiff)");
+    default: return _("PNG (*.png)");
+    }
+}
+
+function normalizeImageFormat(value) {
+    const format = String(value || "").toLowerCase();
+    for (const entry of IMAGE_FORMATS) {
+        if (entry.format === format) {
+            return format;
+        }
+    }
+    return "png";
+}
+
+function imageFormatFromExtension(extension) {
+    switch (String(extension || "").toLowerCase()) {
+    case "png": return "png";
+    case "jpg":
+    case "jpeg": return "jpeg";
+    case "webp": return "webp";
+    case "bmp": return "bmp";
+    case "tif":
+    case "tiff": return "tiff";
+    default: return "";
+    }
+}
+
+function imageFormatFromPath(path) {
+    const name = String(path || "").split("/").pop();
+    const dot = name.lastIndexOf(".");
+    if (dot === -1) {
+        return "png";
+    }
+    return imageFormatFromExtension(name.slice(dot + 1)) || "png";
+}
+
+function imageFormatExtension(format) {
+    for (const entry of IMAGE_FORMATS) {
+        if (entry.format === format) {
+            return entry.ext;
+        }
+    }
+    return "png";
+}
+
 const ICON_BOX = 20;
 const TOOLBAR_TOP_RESERVE = 104;
 const SWATCH_STYLE = "padding: 0; width: 18px; height: 18px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.28);";
@@ -157,6 +220,7 @@ var AnnotationEditor = class AnnotationEditor {
             [TOOL_BLUR_RECT]: true,
             [TOOL_BLUR_ELLIPSE]: true,
             [TOOL_BLUR_FINGER]: true,
+            [TOOL_CROP]: true,
         };
         if (options.enabledTools && typeof options.enabledTools === "object") {
             for (const tool of Object.keys(this._enabledTools)) {
@@ -260,11 +324,17 @@ var AnnotationEditor = class AnnotationEditor {
         this._imageWidth = 0;
         this._imageHeight = 0;
         this._scale = 1;
+        this._actualSize = options.actualSize === true;
+        this._defaultFormat = normalizeImageFormat(options.defaultFormat);
+        this._saveDirectory = String(options.saveDirectory || "");
+        this._saveAsName = String(options.saveAsName || "");
         this._canvasX = 0;
         this._canvasY = 0;
         this._scratchContext = null;
         this._resolve = null;
         this._finished = false;
+        this._modalPushed = false;
+        this._saveDialog = null;
 
         this._monitor = null;
         this._toolbarX = 0;
@@ -308,11 +378,13 @@ var AnnotationEditor = class AnnotationEditor {
                 return;
             }
 
+            this._modalPushed = false;
             if (!Main.pushModal(this._group)) {
                 this._destroy();
                 reject(new Error(_("Could not start the annotation editor.")));
                 return;
             }
+            this._modalPushed = true;
 
             this._resolve = resolve;
             Main.uiGroup.set_child_above_sibling(this._group, null);
@@ -455,6 +527,7 @@ var AnnotationEditor = class AnnotationEditor {
             [TOOL_BLUR_RECT, _("Blur rectangle"), "blur-rect"],
             [TOOL_BLUR_ELLIPSE, _("Blur ellipse"), "blur-ellipse"],
             [TOOL_BLUR_FINGER, _("Blur brush"), "blur-finger"],
+            [TOOL_CROP, _("Crop"), "crop"],
         ];
 
         this._toolButtons = {};
@@ -546,8 +619,24 @@ var AnnotationEditor = class AnnotationEditor {
         this._makeIconButton("trash", _("Clear all"), () => this._clear());
         this._makeIconButton("remove", _("Delete selected object"), () => this._deleteSelected());
 
+        this._actualSizeButton = new St.Button({
+            reactive: true,
+            can_focus: true,
+            style: "padding: 3px 8px; border-radius: 6px; " + this._panelFontStyle(12),
+        });
+        this._actualSizeButtonLabel = new St.Label({
+            text: "1:1",
+            style: "color: #eeeeee; " + this._panelFontStyle(12),
+        });
+        this._actualSizeButton.set_child(this._actualSizeButtonLabel);
+        this._makeTooltip(this._actualSizeButton, _("Actual size"));
+        this._actualSizeButton.connect("clicked", () => this._toggleActualSize());
+        this._toolbar.add_child(this._actualSizeButton);
+        this._updateActualSizeButton();
+
         this._toolbar.add_child(this._makeSeparator());
 
+        this._makeIconButton("save-as", _("Save as…"), () => this._saveAs());
         this._makeIconButton("save", _("Save"), () => this._save(), [0.42, 0.81, 0.56, 1.0]);
         this._makeIconButton("cancel", _("Cancel"), () => this._cancel(), [0.94, 0.45, 0.47, 1.0]);
     }
@@ -2087,6 +2176,15 @@ var AnnotationEditor = class AnnotationEditor {
             cr.lineTo(13.2, 10);
             cr.stroke();
             break;
+        case "crop":
+            cr.moveTo(6, 3);
+            cr.lineTo(6, 14);
+            cr.lineTo(17, 14);
+            cr.moveTo(3, 6);
+            cr.lineTo(14, 6);
+            cr.lineTo(14, 17);
+            cr.stroke();
+            break;
         case "undo":
             this._drawIconCurvedArrow(cr, false);
             break;
@@ -2106,6 +2204,20 @@ var AnnotationEditor = class AnnotationEditor {
             cr.lineTo(9, 13);
             cr.moveTo(11, 9);
             cr.lineTo(11, 13);
+            cr.stroke();
+            break;
+        case "save-as":
+            cr.moveTo(4, 5.5);
+            cr.lineTo(5.5, 4);
+            cr.lineTo(14.5, 4);
+            cr.lineTo(16, 5.5);
+            cr.lineTo(16, 15);
+            cr.lineTo(4, 15);
+            cr.closePath();
+            cr.stroke();
+            cr.rectangle(7, 4, 6, 3.5);
+            cr.stroke();
+            cr.rectangle(6.5, 10.5, 7, 4.5);
             cr.stroke();
             break;
         case "save":
@@ -2248,29 +2360,80 @@ var AnnotationEditor = class AnnotationEditor {
         this._toolbarY = monitor.y + 12;
         this._toolbar.set_position(this._toolbarX, this._toolbarY);
 
+        this._applyCanvasLayout();
+    }
+
+    // Places the drawing area for the current image size and view mode. In
+    // fit mode the image is scaled to the monitor; in actual size mode one
+    // screenshot pixel is one screen pixel, so preview and export match.
+    _applyCanvasLayout() {
+        const monitor = this._monitor;
+        if (!monitor || !this._drawingArea) {
+            return;
+        }
         const margin = 24;
         const availableWidth = monitor.width - margin * 2;
         const availableHeight = monitor.height - TOOLBAR_TOP_RESERVE - margin;
 
-        this._scale = Math.min(
+        let fitScale = Math.min(
             availableWidth / this._imageWidth,
             availableHeight / this._imageHeight
         );
-        if (!isFinite(this._scale) || this._scale <= 0) {
-            this._scale = 1;
+        if (!isFinite(fitScale) || fitScale <= 0) {
+            fitScale = 1;
         }
+        this._scale = this._actualSize ? 1 : fitScale;
 
-        const displayWidth = Math.round(this._imageWidth * this._scale);
-        const displayHeight = Math.round(this._imageHeight * this._scale);
-        const x = monitor.x + Math.round((monitor.width - displayWidth) / 2);
-        const y = monitor.y + TOOLBAR_TOP_RESERVE
-            + Math.round((availableHeight - displayHeight) / 2);
+        const displayWidth = Math.max(1, Math.round(this._imageWidth * this._scale));
+        const displayHeight = Math.max(1, Math.round(this._imageHeight * this._scale));
+        let x = monitor.x + Math.round((monitor.width - displayWidth) / 2);
+        let y = 0;
+        if (this._actualSize) {
+            // Keep the image on the monitor: centered when it fits, aligned
+            // to the top-left edge when it is larger than the monitor.
+            x = Math.max(monitor.x,
+                Math.min(monitor.x + monitor.width - displayWidth, x));
+            if (displayHeight <= availableHeight) {
+                y = monitor.y + TOOLBAR_TOP_RESERVE
+                    + Math.round((availableHeight - displayHeight) / 2);
+            } else {
+                y = monitor.y;
+                y = Math.max(monitor.y,
+                    Math.min(monitor.y + monitor.height - displayHeight, y));
+            }
+        } else {
+            y = monitor.y + TOOLBAR_TOP_RESERVE
+                + Math.round((availableHeight - displayHeight) / 2);
+        }
 
         this._canvasX = x;
         this._canvasY = y;
         this._drawingArea.set_position(x, y);
         this._drawingArea.set_size(displayWidth, displayHeight);
         this._drawingArea.queue_repaint();
+    }
+
+    _toggleActualSize() {
+        if (this._textEditor) {
+            this._commitTextEdit();
+        }
+        if (this._dragState) {
+            this._endAnnotationDrag();
+        }
+        this._draft = null;
+        this._actualSize = !this._actualSize;
+        this._updateActualSizeButton();
+        this._applyCanvasLayout();
+        global.log("Sabauda: actual size " + (this._actualSize ? "on" : "off"));
+    }
+
+    _updateActualSizeButton() {
+        if (!this._actualSizeButton) {
+            return;
+        }
+        this._actualSizeButton.set_style("padding: 3px 8px; border-radius: 6px; "
+            + this._panelFontStyle(12) + " background-color: "
+            + (this._actualSize ? "rgba(52, 152, 219, 0.58);" : "rgba(255, 255, 255, 0.10);"));
     }
 
     _syncToolbarBounds() {
@@ -2331,12 +2494,54 @@ var AnnotationEditor = class AnnotationEditor {
             this._drawAnnotation(cr, annotation);
         }
         if (this._draft) {
-            this._drawAnnotation(cr, this._draft);
+            if (this._draft.type === TOOL_CROP) {
+                this._drawCropPreview(cr, this._draft);
+            } else {
+                this._drawAnnotation(cr, this._draft);
+            }
         }
         if (this._selected && this._annotations.indexOf(this._selected) !== -1) {
             this._drawSelection(cr, this._selected);
         }
         cr.restore();
+    }
+
+    _drawCropPreview(cr, draft) {
+        const left = Math.max(0, Math.min(this._imageWidth,
+            Math.round(Math.min(draft.x1, draft.x2))));
+        const top = Math.max(0, Math.min(this._imageHeight,
+            Math.round(Math.min(draft.y1, draft.y2))));
+        const right = Math.max(0, Math.min(this._imageWidth,
+            Math.round(Math.max(draft.x1, draft.x2))));
+        const bottom = Math.max(0, Math.min(this._imageHeight,
+            Math.round(Math.max(draft.y1, draft.y2))));
+        const width = right - left;
+        const height = bottom - top;
+        cr.save();
+        cr.setSourceRGBA(0, 0, 0, 0.5);
+        if (top > 0) {
+            cr.rectangle(0, 0, this._imageWidth, top);
+        }
+        if (bottom < this._imageHeight) {
+            cr.rectangle(0, bottom, this._imageWidth, this._imageHeight - bottom);
+        }
+        if (left > 0) {
+            cr.rectangle(0, top, left, height);
+        }
+        if (right < this._imageWidth) {
+            cr.rectangle(right, top, this._imageWidth - right, height);
+        }
+        cr.fill();
+        cr.restore();
+        if (width > 0 && height > 0) {
+            cr.save();
+            cr.setSourceRGBA(1, 1, 1, 0.95);
+            cr.setLineWidth(1.5 / this._scale);
+            cr.setDash([6 / this._scale, 4 / this._scale], 0);
+            cr.rectangle(left, top, width, height);
+            cr.stroke();
+            cr.restore();
+        }
     }
 
     _drawSelection(cr, annotation) {
@@ -2912,6 +3117,66 @@ var AnnotationEditor = class AnnotationEditor {
         cr.stroke();
     }
 
+    // Applies the crop rectangle of the crop tool. The image is replaced by
+    // the selected part, annotations completely inside the rectangle stay
+    // and are shifted to the new image origin, the others are removed.
+    _applyCrop(draft) {
+        let left = Math.round(Math.min(draft.x1, draft.x2));
+        let top = Math.round(Math.min(draft.y1, draft.y2));
+        let right = Math.round(Math.max(draft.x1, draft.x2));
+        let bottom = Math.round(Math.max(draft.y1, draft.y2));
+        left = Math.max(0, Math.min(this._imageWidth, left));
+        right = Math.max(0, Math.min(this._imageWidth, right));
+        top = Math.max(0, Math.min(this._imageHeight, top));
+        bottom = Math.max(0, Math.min(this._imageHeight, bottom));
+        const width = right - left;
+        const height = bottom - top;
+        if (width < 2 || height < 2) {
+            this._drawingArea.queue_repaint();
+            return;
+        }
+        if (left === 0 && top === 0 && width === this._imageWidth
+            && height === this._imageHeight) {
+            this._drawingArea.queue_repaint();
+            return;
+        }
+        let nextPixbuf = null;
+        try {
+            nextPixbuf = this._pixbuf.new_subpixbuf(left, top, width, height);
+        } catch (e) {
+            const message = e && e.message ? e.message : String(e);
+            global.logError("Sabauda: could not crop the screenshot: " + message);
+            Main.notify(_("Could not crop the screenshot"), message);
+            this._drawingArea.queue_repaint();
+            return;
+        }
+        this._pushUndo();
+        const kept = [];
+        for (const annotation of this._annotations) {
+            const bounds = this._shadowBounds(annotation);
+            const inside = bounds.x >= left && bounds.y >= top
+                && bounds.x + bounds.width <= right
+                && bounds.y + bounds.height <= bottom;
+            if (!inside) {
+                continue;
+            }
+            this._shiftAnnotation(annotation, -left, -top);
+            kept.push(annotation);
+        }
+        this._annotations = kept;
+        if (this._selected && kept.indexOf(this._selected) === -1) {
+            this._selected = null;
+        }
+        this._pixbuf = nextPixbuf;
+        this._imageWidth = width;
+        this._imageHeight = height;
+        this._blurPixbuf = null;
+        this._refreshObjectList();
+        this._syncShadowPanelIfOpen();
+        this._applyCanvasLayout();
+        global.log("Sabauda: cropped screenshot to " + width + "x" + height);
+    }
+
     _drawText(cr, annotation) {
         const layout = this._createTextLayout(annotation.text, annotation.fontSize,
             annotation.fontFamily);
@@ -3319,8 +3584,13 @@ var AnnotationEditor = class AnnotationEditor {
                 this._draft.points.push([point[0], point[1]]);
             }
         } else {
-            this._draft.x2 = point[0];
-            this._draft.y2 = point[1];
+            if (this._draft.type === TOOL_CROP) {
+                this._draft.x2 = Math.max(0, Math.min(this._imageWidth, point[0]));
+                this._draft.y2 = Math.max(0, Math.min(this._imageHeight, point[1]));
+            } else {
+                this._draft.x2 = point[0];
+                this._draft.y2 = point[1];
+            }
         }
         this._drawingArea.queue_repaint();
         return Clutter.EVENT_PROPAGATE;
@@ -3336,6 +3606,11 @@ var AnnotationEditor = class AnnotationEditor {
     _finishDraft() {
         const draft = this._draft;
         this._draft = null;
+
+        if (draft.type === TOOL_CROP) {
+            this._applyCrop(draft);
+            return Clutter.EVENT_STOP;
+        }
 
         if (draft.points) {
             if (draft.points.length < 2
@@ -3603,13 +3878,35 @@ var AnnotationEditor = class AnnotationEditor {
         return this._annotations.map((annotation) => JSON.parse(JSON.stringify(annotation)));
     }
 
+    // A history entry also keeps the image, so crop is undoable. GdkPixbuf
+    // objects are immutable, so storing the reference is enough.
+    _snapshot() {
+        return {
+            annotations: this._cloneAnnotations(),
+            pixbuf: this._pixbuf,
+            imageWidth: this._imageWidth,
+            imageHeight: this._imageHeight,
+        };
+    }
+
     _pushUndo() {
-        this._undoStack.push(this._cloneAnnotations());
+        this._undoStack.push(this._snapshot());
         this._redoStack = [];
     }
 
-    _restoreSelection() {
-        if (this._selected && this._annotations.indexOf(this._selected) === -1) {
+    _restoreSnapshot(snapshot) {
+        this._annotations = snapshot.annotations;
+        const imageChanged = snapshot.pixbuf !== this._pixbuf
+            || snapshot.imageWidth !== this._imageWidth
+            || snapshot.imageHeight !== this._imageHeight;
+        this._pixbuf = snapshot.pixbuf;
+        this._imageWidth = snapshot.imageWidth;
+        this._imageHeight = snapshot.imageHeight;
+        if (imageChanged) {
+            this._blurPixbuf = null;
+            this._selected = null;
+            this._applyCanvasLayout();
+        } else if (this._selected && this._annotations.indexOf(this._selected) === -1) {
             this._selected = null;
         }
         this._refreshObjectList();
@@ -3624,9 +3921,8 @@ var AnnotationEditor = class AnnotationEditor {
         if (this._undoStack.length === 0) {
             return;
         }
-        this._redoStack.push(this._cloneAnnotations());
-        this._annotations = this._undoStack.pop();
-        this._restoreSelection();
+        this._redoStack.push(this._snapshot());
+        this._restoreSnapshot(this._undoStack.pop());
     }
 
     _redo() {
@@ -3636,9 +3932,8 @@ var AnnotationEditor = class AnnotationEditor {
         if (this._redoStack.length === 0) {
             return;
         }
-        this._undoStack.push(this._cloneAnnotations());
-        this._annotations = this._redoStack.pop();
-        this._restoreSelection();
+        this._undoStack.push(this._snapshot());
+        this._restoreSnapshot(this._redoStack.pop());
     }
 
     _clear() {
@@ -3672,10 +3967,169 @@ var AnnotationEditor = class AnnotationEditor {
         this._finish({ saved: true, path: this._path });
     }
 
+    // The editor keeps a Cinnamon modal grab while it is open. A separate
+    // GTK window cannot receive input under that grab, so the grab is released
+    // while the save dialog is shown and taken again when it closes. The
+    // dialog is handled by its response signal, not by a nested run() loop.
+    _setModalPushed(pushed) {
+        if (!this._group) {
+            this._modalPushed = false;
+            return;
+        }
+        if (pushed && !this._modalPushed) {
+            this._modalPushed = !!Main.pushModal(this._group);
+        } else if (!pushed && this._modalPushed) {
+            Main.popModal(this._group);
+            this._modalPushed = false;
+        }
+    }
+
+    // Opens the file chooser and saves the rendered image to the path and
+    // format the user chooses. A successful Save as closes the editor, the
+    // same way Save does.
+    _saveAs() {
+        if (this._textEditor) {
+            this._commitTextEdit();
+        }
+        if (this._saveDialog) {
+            this._saveDialog.present();
+            return;
+        }
+        let dialog = null;
+        try {
+            dialog = new Gtk.FileChooserDialog({
+                title: _("Save as"),
+                action: Gtk.FileChooserAction.SAVE,
+                modal: false,
+            });
+            dialog.add_button(_("Cancel"), Gtk.ResponseType.CANCEL);
+            dialog.add_button(_("Save"), Gtk.ResponseType.ACCEPT);
+            dialog.set_default_response(Gtk.ResponseType.ACCEPT);
+            dialog.set_do_overwrite_confirmation(true);
+
+            for (const entry of IMAGE_FORMATS) {
+                const filter = new Gtk.FileFilter();
+                filter.set_name(imageFormatLabel(entry.format));
+                filter.add_pattern("*." + entry.ext);
+                if (entry.format === "jpeg") {
+                    filter.add_pattern("*.jpeg");
+                } else if (entry.format === "tiff") {
+                    filter.add_pattern("*.tif");
+                }
+                dialog.add_filter(filter);
+                if (entry.format === this._defaultFormat) {
+                    dialog.set_filter(filter);
+                }
+            }
+
+            if (this._saveDirectory) {
+                try {
+                    if (!GLib.file_test(this._saveDirectory, GLib.FileTest.IS_DIR)) {
+                        GLib.mkdir_with_parents(this._saveDirectory, 0o755);
+                    }
+                    dialog.set_current_folder(this._saveDirectory);
+                } catch (e) {
+                    // The chooser falls back to its own current folder.
+                }
+            }
+            let name = this._saveAsName.trim();
+            if (!name) {
+                name = "Sabauda";
+            }
+            if (!/\.[A-Za-z0-9]+$/.test(name)) {
+                name += "." + imageFormatExtension(this._defaultFormat);
+            }
+            dialog.set_current_name(name);
+
+            dialog.connect("response", (dlg, response) => {
+                this._onSaveAsResponse(dlg, response);
+            });
+            this._saveDialog = dialog;
+            this._setModalPushed(false);
+            dialog.show_all();
+            dialog.present();
+        } catch (e) {
+            global.logError("Sabauda: could not open the save dialog: " + e.message);
+            Main.notify(_("Could not save annotated screenshot"), e.message);
+            this._saveDialog = null;
+            if (dialog) {
+                try {
+                    dialog.destroy();
+                } catch (ignored) {
+                    // The dialog may already be closed.
+                }
+            }
+            if (!this._finished) {
+                this._setModalPushed(true);
+            }
+        }
+    }
+
+    _onSaveAsResponse(dialog, response) {
+        if (this._saveDialog === dialog) {
+            this._saveDialog = null;
+        }
+        let targetPath = "";
+        let chosenFormat = this._defaultFormat;
+        if (response === Gtk.ResponseType.ACCEPT) {
+            targetPath = dialog.get_filename() || "";
+            const activeFilter = dialog.get_filter();
+            if (activeFilter) {
+                const filterName = activeFilter.get_name();
+                for (const entry of IMAGE_FORMATS) {
+                    if (imageFormatLabel(entry.format) === filterName) {
+                        chosenFormat = entry.format;
+                        break;
+                    }
+                }
+            }
+        }
+        try {
+            dialog.destroy();
+        } catch (e) {
+            // The dialog may already be closed.
+        }
+        if (this._finished) {
+            return;
+        }
+        if (!targetPath) {
+            this._setModalPushed(true);
+            if (this._group) {
+                this._group.grab_key_focus();
+            }
+            return;
+        }
+
+        const fileName = targetPath.split("/").pop();
+        const dot = fileName.lastIndexOf(".");
+        const extension = dot > 0 ? fileName.slice(dot + 1) : "";
+        const extensionFormat = imageFormatFromExtension(extension);
+        if (extensionFormat) {
+            chosenFormat = extensionFormat;
+        } else {
+            targetPath += "." + imageFormatExtension(chosenFormat);
+        }
+
+        try {
+            this._export(targetPath, chosenFormat);
+        } catch (e) {
+            global.logError("Sabauda: could not save the annotated screenshot: " + e.message);
+            Main.notify(_("Could not save annotated screenshot"), e.message);
+            this._setModalPushed(true);
+            if (this._group) {
+                this._group.grab_key_focus();
+            }
+            return;
+        }
+        this._finish({ saved: true, path: targetPath, savedAs: true });
+    }
+
     // Renders the image plus the annotations at the original resolution and
-    // writes the result as a PNG. The result goes to a temporary file first
-    // and is moved over the target, so a failed render keeps the original.
-    _export(targetPath) {
+    // writes the result in the requested format (PNG when not given). The
+    // result goes to a temporary file first and is moved over the target, so
+    // a failed render keeps the original.
+    _export(targetPath, format) {
+        const selected = normalizeImageFormat(format || imageFormatFromPath(targetPath));
         const surface = new Cairo.ImageSurface(Cairo.Format.ARGB32, this._imageWidth, this._imageHeight);
         const cr = new Cairo.Context(surface);
 
@@ -3685,21 +4139,40 @@ var AnnotationEditor = class AnnotationEditor {
         }
         surface.flush();
 
-        const temporaryPath = targetPath + ".sabauda-tmp.png";
+        const pngPath = targetPath + ".sabauda-tmp.png";
+        const temporaryPath = selected === "png" ? pngPath
+            : targetPath + ".sabauda-tmp." + imageFormatExtension(selected);
         try {
-            surface.writeToPNG(temporaryPath);
-        } catch (e) {
-            GLib.unlink(temporaryPath);
-            throw e;
-        }
-        // The annotated image replaces the original only when the render
-        // succeeded; the original screenshot is never lost.
-        try {
+            surface.writeToPNG(pngPath);
+            if (selected !== "png") {
+                const pixbuf = GdkPixbuf.Pixbuf.new_from_file(pngPath);
+                const keys = [];
+                const values = [];
+                if (selected === "jpeg" || selected === "webp") {
+                    keys.push("quality");
+                    values.push("95");
+                }
+                pixbuf.savev(temporaryPath, selected, keys, values);
+                GLib.unlink(pngPath);
+            }
+            // The annotated image replaces the original only when the render
+            // succeeded; the original screenshot is never lost.
             if (GLib.rename(temporaryPath, targetPath) !== 0) {
                 throw new Error(_("Could not replace the original screenshot."));
             }
         } catch (e) {
-            GLib.unlink(temporaryPath);
+            try {
+                GLib.unlink(temporaryPath);
+            } catch (ignored) {
+                // Nothing to clean up.
+            }
+            if (temporaryPath !== pngPath) {
+                try {
+                    GLib.unlink(pngPath);
+                } catch (ignored) {
+                    // Nothing to clean up.
+                }
+            }
             throw e;
         }
     }
@@ -3730,7 +4203,16 @@ var AnnotationEditor = class AnnotationEditor {
             return;
         }
 
-        Main.popModal(this._group);
+        if (this._saveDialog) {
+            const dialog = this._saveDialog;
+            this._saveDialog = null;
+            try {
+                dialog.destroy();
+            } catch (e) {
+                // The dialog may already be closed.
+            }
+        }
+        this._setModalPushed(false);
         this._group.hide();
 
         GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {

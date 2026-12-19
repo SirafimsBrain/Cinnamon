@@ -4,7 +4,7 @@ Screenshot applet for the Cinnamon desktop (Linux Mint / LMDE):
 quick full-screen, window and area captures from the panel, saved to
 disk and copied to the clipboard.
 
-> **Status: under development (0.9.1).** Basic capture works on
+> **Status: under development (0.10.0).** Basic capture works on
 > Cinnamon 6.6 / X11: full screen, window and area modes, optional save to
 > disk, clipboard copy, notifications, delay and capture settings. The
 > native annotation editor has a floating, movable icon toolbar with a
@@ -19,20 +19,27 @@ disk and copied to the clipboard.
 ## Features
 
 - Full screen, active window and selected area capture from the panel menu
-- Screenshots optionally saved as PNG to a configurable directory and file
-  name pattern (the default follows the user's localized Pictures folder);
+- Screenshots optionally saved to a configurable directory and file name
+  pattern (the default follows the user's localized Pictures folder) in a
+  chosen file format (PNG by default, also JPEG, WebP, BMP and TIFF);
   saving is off by default, clipboard copy is on by default
+- Save as button on the floating annotation toolbar (before the green Save
+  checkmark): opens a file dialog where the user chooses the folder, the file
+  name and the image format; the Save as dialog uses the configured save
+  directory, file name pattern and default file format as initial values
 - Screenshot copied to the clipboard as an image
 - Optional desktop notifications, delay, mouse pointer, window frame and flash
 - Built-in annotation editor: pointer, rectangle, ellipse, arrow, straight
-  line, freehand line, highlighter, text and blur tools (rectangle, ellipse,
-  brush), with undo and redo
+  line, freehand line, highlighter, text, blur tools (rectangle, ellipse,
+  brush) and crop, with undo and redo (crop included). Cropping keeps objects
+  that lie completely inside the selected area and removes the others
 - Floating annotation toolbar with icon buttons, a thickness input (1-64 px)
   with large plus/minus buttons, the last four chosen colours, a colour
   palette button (grayscale, 16 classic web colours, lighter and darker
-  half-tone rows, HTML/RGB custom color; remembered between sessions) and
-  a drag handle; it opens with the editor after each capture (enabled by
-  default) and can be moved anywhere on the monitor with the mouse
+  half-tone rows, HTML/RGB custom color; remembered between sessions), a
+  `1:1` actual size button that shows the screenshot at real size without
+  stretching, and a drag handle; it opens with the editor after each capture
+  (enabled by default) and can be moved anywhere on the monitor with the mouse
 - Text tool: text is entered and edited directly in the object on the
   canvas (click with the text tool; double-click or Enter a selected text
   object with the pointer tool). The text tool icon and its searchable font
@@ -44,9 +51,12 @@ disk and copied to the clipboard.
   object stores its own shadow, and new objects get the current defaults.
   Shadows are rendered with a smooth blurred edge (no banding) and follow
   the exact shape, including the arrow head
-- Panel settings in Basic settings: font family and size of the floating
-  annotation panel (defaults follow the Cinnamon system font) and a
-  configurable panel shadow (enabled, color, opacity, blur, X/Y offset)
+- Panel settings in the Annotations tab: font family and size of the
+  floating annotation panel (defaults follow the Cinnamon system font) and a
+  configurable panel shadow (enabled, color, opacity, blur, X/Y offset); the
+  section was moved out of Basic settings so that page fits laptop screens
+- Original size switch in Basic settings → Capture (off by default): opens
+  the annotation editor at the original screenshot size (1:1)
 - Freehand strokes are drawn as smooth curves; arrow and line endpoints
   can be dragged, rectangles, ellipses and blur areas resize with handles,
   the mouse wheel changes the thickness of the selected object, and the
@@ -57,8 +67,9 @@ disk and copied to the clipboard.
   dragged, deleted and recolored, and text objects can be edited
 - Tabbed settings window: Basic settings, Annotations, Tools and About;
   the Tools tab has an enable switch and an editable key combination for
-  every tool (the pointer tool is always enabled and uses `Alt+Super+Z` by
-  default), and the About tab shows the Sabauda icon above the description.
+  every tool including crop (the pointer tool is always enabled and uses
+  `Alt+Super+Z` by default), and the About tab shows the Sabauda icon above
+  the description.
   When the window is taller than the screen, Cinnamon's settings tool
   switches to a 800x600 window with a vertical scrollbar
 

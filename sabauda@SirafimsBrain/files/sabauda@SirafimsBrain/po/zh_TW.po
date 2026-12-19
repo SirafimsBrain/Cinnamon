@@ -4,10 +4,10 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: sabauda@SirafimsBrain 0.9.2\n"
+"Project-Id-Version: sabauda@SirafimsBrain 0.10.0\n"
 "Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
-"POT-Creation-Date: 2026-12-18 17:00\n"
-"PO-Revision-Date: 2026-12-18 17:00\n"
+"POT-Creation-Date: 2026-12-19 12:00\n"
+"PO-Revision-Date: 2026-12-19 12:00\n"
 "Last-Translator: SirafimsBrain\n"
 "Language-Team: zh_TW\n"
 "Language: zh\n"
@@ -130,7 +130,10 @@ msgid "Text size"
 msgstr "文字大小"
 
 msgid "Line width"
-msgstr ""
+msgstr "線條寬度"
+
+msgid "Thickness of tool lines in pixels. Managed by the annotation editor."
+msgstr "工具線條的粗細（像素）。由註解編輯器管理。"
 
 msgid "Colors"
 msgstr "色彩"
@@ -267,8 +270,35 @@ msgstr "儲存截圖的資料夾。預設為使用者「圖片」資料夾中的
 msgid "File name pattern"
 msgstr "檔案名稱樣式"
 
-msgid "GLib date and time format for the file name. The .png extension is added automatically."
-msgstr "檔案名稱使用的 GLib 日期與時間格式。會自動加上 .png 副檔名。"
+msgid "GLib date and time format for the file name. The file extension is added automatically according to the selected file format."
+msgstr "檔案名稱使用的 GLib 日期與時間格式。會依所選檔案格式自動加上副檔名。"
+
+msgid "File format"
+msgstr "檔案格式"
+
+msgid "Default file format for saved screenshots and the Save as dialog."
+msgstr "儲存截圖與「另存新檔」對話框的預設檔案格式。"
+
+msgid "PNG (*.png)"
+msgstr "PNG (*.png)"
+
+msgid "JPEG (*.jpg)"
+msgstr "JPEG (*.jpg)"
+
+msgid "WebP (*.webp)"
+msgstr "WebP (*.webp)"
+
+msgid "BMP (*.bmp)"
+msgstr "BMP (*.bmp)"
+
+msgid "TIFF (*.tiff)"
+msgstr "TIFF (*.tiff)"
+
+msgid "Save as…"
+msgstr "另存新檔…"
+
+msgid "Save as"
+msgstr "另存新檔"
 
 msgid "Save to file"
 msgstr "儲存至檔案"
@@ -474,8 +504,8 @@ msgstr "Sabauda 圖示"
 msgid "Sabauda is a screenshot applet for the Cinnamon desktop. It captures the full screen, a window or a selected area, copies the result to the clipboard, optionally saves it to a file and opens a built-in annotation editor with drawing, blur and text tools."
 msgstr "Sabauda 是 Cinnamon桌面的螢幕擷取程式。它可擷取整個畫面、視窗或選取區域，將結果複製到剪貼簿，可選擇儲存為檔案，並開啟內建註解編輯器，提供繪圖、模糊與文字工具。"
 
-msgid "Version 0.9.1"
-msgstr "版本 0.9.1"
+msgid "Version 0.10.0"
+msgstr "版本 0.10.0"
 
 msgid "Screenshot applet with fullscreen, window, area capture and a built-in annotation editor."
 msgstr "支援全螢幕、視窗、區域截圖並內建標註編輯器的截圖小程式。"
@@ -575,3 +605,30 @@ msgstr "開啟"
 
 msgid "Off"
 msgstr "關閉"
+
+msgid "Crop"
+msgstr "裁切"
+
+msgid "Actual size"
+msgstr "實際大小"
+
+msgid "Could not crop the screenshot"
+msgstr "無法裁切截圖"
+
+msgid "Original size"
+msgstr "原始大小"
+
+msgid "Open the annotation editor at the original screenshot size (1:1) instead of scaling it to fit the screen."
+msgstr "以截圖的原始大小 (1:1) 開啟註解編輯器，而不縮放至螢幕。"
+
+msgid "Crop tool"
+msgstr "裁切工具"
+
+msgid "Show the crop tool on the annotation toolbar."
+msgstr "在註解工具列上顯示裁切工具。"
+
+msgid "Crop shortcut"
+msgstr "裁切快速鍵"
+
+msgid "Key combination that activates the crop tool."
+msgstr "啟動裁切工具的按鍵組合。"

@@ -9,6 +9,7 @@ const PopupMenu = imports.ui.popupMenu;
 const Settings = imports.ui.settings;
 const Gettext = imports.gettext;
 const GLib = imports.gi.GLib;
+const GdkPixbuf = imports.gi.GdkPixbuf;
 const Main = imports.ui.main;
 const Flashspot = imports.ui.flashspot;
 
@@ -40,6 +41,7 @@ class SabaudaApplet extends Applet.IconApplet {
         this._settings = new Settings.AppletSettings(this, metadata.uuid, instance_id);
         this._settings.bind("save-directory", "saveDirectory");
         this._settings.bind("filename-pattern", "filenamePattern");
+        this._settings.bind("file-format", "fileFormat");
         this._settings.bind("delay-seconds", "delaySeconds");
         this._settings.bind("include-pointer", "includePointer");
         this._settings.bind("include-frame", "includeFrame");
@@ -47,6 +49,7 @@ class SabaudaApplet extends Applet.IconApplet {
         this._settings.bind("copy-clipboard", "copyClipboard");
         this._settings.bind("notify", "notifyOnSave");
         this._settings.bind("flash", "flashOnCapture");
+        this._settings.bind("original-size", "originalSize");
         this._settings.bind("annotate-after-capture", "annotateAfterCapture");
         this._settings.bind("annotation-color", "annotationColor");
         this._settings.bind("recent-colors", "recentColors");
@@ -74,6 +77,7 @@ class SabaudaApplet extends Applet.IconApplet {
         this._settings.bind("tool-blur-rect", "toolBlurRect");
         this._settings.bind("tool-blur-ellipse", "toolBlurEllipse");
         this._settings.bind("tool-blur-finger", "toolBlurFinger");
+        this._settings.bind("tool-crop", "toolCrop");
 
         // Keybindings for each tool. The defaults use Super+Alt plus a letter
         // for every tool, so they do not collide with the default Cinnamon
@@ -90,6 +94,7 @@ class SabaudaApplet extends Applet.IconApplet {
             ["blur-rect", "key-blur-rect", "keyBlurRect"],
             ["blur-ellipse", "key-blur-ellipse", "keyBlurEllipse"],
             ["blur-finger", "key-blur-finger", "keyBlurFinger"],
+            ["crop", "key-crop", "keyCrop"],
         ];
         for (const [tool, key, prop] of this._toolBindings) {
             this._settings.bind(key, prop, () => this._rebindHotkeys());
@@ -147,6 +152,7 @@ class SabaudaApplet extends Applet.IconApplet {
             "blur-rect": "toolBlurRect",
             "blur-ellipse": "toolBlurEllipse",
             "blur-finger": "toolBlurFinger",
+            "crop": "toolCrop",
         };
         const prop = props[tool];
         return prop ? this[prop] !== false : false;
@@ -155,7 +161,7 @@ class SabaudaApplet extends Applet.IconApplet {
     _enabledToolsMap() {
         const map = {};
         for (const tool of ["rect", "ellipse", "arrow", "line", "pen", "highlight",
-            "text", "blur-rect", "blur-ellipse", "blur-finger"]) {
+            "text", "blur-rect", "blur-ellipse", "blur-finger", "crop"]) {
             map[tool] = this._isToolEnabled(tool);
         }
         return map;
@@ -266,7 +272,7 @@ class SabaudaApplet extends Applet.IconApplet {
         return "~/Pictures/Screenshots";
     }
 
-    _buildOutputPath() {
+    _resolveSaveDirectory() {
         const configured = (this.saveDirectory || "").trim();
         let dir = configured;
         if (!dir || dir === "~/Pictures/Screenshots") {
@@ -277,28 +283,74 @@ class SabaudaApplet extends Applet.IconApplet {
         } else if (dir.startsWith("~/")) {
             dir = GLib.get_home_dir() + dir.slice(1);
         }
+        return dir;
+    }
 
+    _outputFormat() {
+        const value = String(this.fileFormat || "png").toLowerCase();
+        return ["png", "jpeg", "webp", "bmp", "tiff"].indexOf(value) !== -1 ? value : "png";
+    }
+
+    _formatExtension(format) {
+        switch (format) {
+        case "jpeg": return "jpg";
+        case "webp": return "webp";
+        case "bmp": return "bmp";
+        case "tiff": return "tiff";
+        default: return "png";
+        }
+    }
+
+    _buildOutputFileName(format) {
+        const pattern = (this.filenamePattern || "").trim() || "Sabauda_%Y-%m-%d_%H-%M-%S";
+        let base = GLib.DateTime.new_now_local().format(pattern);
+        base = base.replace(/\//g, "_").replace(/^\.+/, "");
+        base = base.replace(/\.(png|jpe?g|webp|bmp|tiff?)$/i, "");
+        if (!base) {
+            base = "Sabauda";
+        }
+        return base + "." + this._formatExtension(format);
+    }
+
+    _buildOutputPath(format = this._outputFormat()) {
+        const dir = this._resolveSaveDirectory();
         if (GLib.mkdir_with_parents(dir, 0o755) !== 0) {
             throw new Capture.CaptureError(_("Could not create the screenshot directory %s.").format(dir));
         }
 
-        const pattern = (this.filenamePattern || "").trim() || "Sabauda_%Y-%m-%d_%H-%M-%S";
-        let base = GLib.DateTime.new_now_local().format(pattern);
-        base = base.replace(/\//g, "_").replace(/^\.+/, "");
-        if (!base || base === ".png") {
-            base = "Sabauda";
-        }
-        if (!base.toLowerCase().endsWith(".png")) {
-            base += ".png";
-        }
+        const base = this._buildOutputFileName(format);
+        const extension = "." + this._formatExtension(format);
+        const stem = base.slice(0, -extension.length);
         let path = GLib.build_filenamev([dir, base]);
-        let stem = base.slice(0, -4);
         let counter = 1;
         while (GLib.file_test(path, GLib.FileTest.EXISTS)) {
-            path = GLib.build_filenamev([dir, stem + "_" + counter + ".png"]);
+            path = GLib.build_filenamev([dir, stem + "_" + counter + extension]);
             counter++;
         }
         return path;
+    }
+
+    // Converts a PNG capture to another format with GdkPixbuf, which is
+    // already part of Cinnamon. The target file is written directly: it is
+    // a new capture file, never an existing screenshot.
+    _convertImage(sourcePath, targetPath, format) {
+        const pixbuf = GdkPixbuf.Pixbuf.new_from_file(sourcePath);
+        const keys = [];
+        const values = [];
+        if (format === "jpeg" || format === "webp") {
+            keys.push("quality");
+            values.push("95");
+        }
+        try {
+            pixbuf.savev(targetPath, format, keys, values);
+        } catch (e) {
+            try {
+                GLib.unlink(targetPath);
+            } catch (ignored) {
+                // Nothing to clean up.
+            }
+            throw new Capture.CaptureError(_("Failed to save the screenshot to %s.").format(targetPath) + " (" + e.message + ")");
+        }
     }
 
     _waitForDelay(seconds) {
@@ -354,6 +406,10 @@ class SabaudaApplet extends Applet.IconApplet {
                 },
                 enabledTools: this._enabledToolsMap(),
                 initialTool: initialTool,
+                actualSize: this.originalSize === true,
+                defaultFormat: this._outputFormat(),
+                saveDirectory: this._resolveSaveDirectory(),
+                saveAsName: this._buildOutputFileName(this._outputFormat()),
                 fontFamily: this.textFont || "",
                 fontSize: parseInt(this.textSize, 10) || 32,
                 onTextStyleChanged: (fontFamily, fontSize) => {
@@ -380,7 +436,14 @@ class SabaudaApplet extends Applet.IconApplet {
             this._editor = editor;
             const result = await editor.open();
             if (result && result.saved) {
-                if (persist) {
+                const resultPath = result.path || path;
+                if (result.savedAs) {
+                    this._lastScreenshotPath = resultPath;
+                    global.log("Sabauda: annotated screenshot saved as " + resultPath);
+                    if (this.notifyOnSave) {
+                        Main.notify(_("Annotated screenshot saved"), resultPath);
+                    }
+                } else if (persist) {
                     global.log("Sabauda: annotated screenshot saved to " + path);
                     if (this.notifyOnSave) {
                         Main.notify(_("Annotated screenshot saved"), path);
@@ -392,8 +455,8 @@ class SabaudaApplet extends Applet.IconApplet {
                     }
                 }
                 if (this.copyClipboard) {
-                    const clipboardError = await this._copyToClipboard(path);
-                    if (!clipboardError && !persist && this.notifyOnSave) {
+                    const clipboardError = await this._copyToClipboard(resultPath);
+                    if (!clipboardError && !persist && !result.savedAs && this.notifyOnSave) {
                         Main.notify(_("Annotated screenshot copied to clipboard"));
                     }
                 }
@@ -468,13 +531,16 @@ class SabaudaApplet extends Applet.IconApplet {
             // When saving is disabled the capture goes to a temporary file
             // and is removed after the clipboard copy and the annotation
             // editor have finished, so nothing lands in the save directory.
+            const outputFormat = this._outputFormat();
             let targetPath = null;
             if (this.saveToFile === true) {
-                targetPath = this._buildOutputPath();
+                targetPath = this._buildOutputPath(outputFormat);
             }
+            // The Cinnamon screenshot service writes PNG. A non-PNG target
+            // is captured to a temporary PNG first and converted afterwards.
             let temporaryPath = null;
             let captureFilename = targetPath;
-            if (!captureFilename) {
+            if (!captureFilename || (targetPath && outputFormat !== "png")) {
                 temporaryPath = GLib.build_filenamev([GLib.get_tmp_dir(),
                     "sabauda-capture-" + GLib.DateTime.new_now_local().to_unix()
                     + "-" + Math.floor(Math.random() * 1000000) + ".png"]);
@@ -494,6 +560,21 @@ class SabaudaApplet extends Applet.IconApplet {
             });
             const result = await backend.capture(mode, options);
             if (targetPath) {
+                if (outputFormat !== "png") {
+                    try {
+                        this._convertImage(result.path, targetPath, outputFormat);
+                    } finally {
+                        try {
+                            GLib.unlink(temporaryPath);
+                        } catch (e) {
+                            global.logError("Sabauda: could not remove the temporary capture: " + e.message);
+                        }
+                        if (this._temporaryScreenshotPath === temporaryPath) {
+                            this._temporaryScreenshotPath = null;
+                        }
+                    }
+                    result.path = targetPath;
+                }
                 this._lastScreenshotPath = result.path;
                 global.log("Sabauda: screenshot saved to " + result.path);
             } else {

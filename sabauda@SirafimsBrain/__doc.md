@@ -265,8 +265,8 @@ settings UI). No GSettings schemas, no hand-editing of
 `~/.config/cinnamon/spices/sabauda@SirafimsBrain/*.json`.
 
 The window is grouped with the Cinnamon `layout` setting type into tabs:
-**Basic settings** (sections Output, Capture and Annotation panel),
-**Annotations** (section Annotations), **Tools** (per-tool enable switches,
+**Basic settings** (sections Output and Capture), **Annotations** (sections
+Annotations and Annotation panel), **Tools** (per-tool enable switches,
 per-tool keybindings and the text font/size settings) and **About** (custom
 icon widget `AboutIcon.py` using the shipped `about.png`, description and
 version labels). All layout page and section titles are translated through
@@ -280,7 +280,8 @@ Implemented keys (bound in `applet.js` via `Settings.AppletSettings`):
 | Key | Type | Default | Purpose |
 |---|---|---|---|
 | `save-directory` | entry | `~/Pictures/Screenshots` | output directory, created on demand; the default resolves to the localized XDG Pictures folder + `Screenshots` |
-| `filename-pattern` | entry | `Sabauda_%Y-%m-%d_%H-%M-%S` | GLib `DateTime` format; `.png` added if missing |
+| `filename-pattern` | entry | `Sabauda_%Y-%m-%d_%H-%M-%S` | GLib `DateTime` format; the extension of the selected file format is added if missing |
+| `file-format` | combobox | `png` | default output format: `png`, `jpeg`, `webp`, `bmp` or `tiff`; used for saved captures and as the initial format of the Save as dialog |
 | `save-to-file` | switch | `false` | save captures as files without asking; when off, captures use a temporary file that is deleted afterwards |
 | `copy-clipboard` | switch | `true` | copy the PNG to the clipboard via `St.Clipboard` |
 | `notify` | switch | `true` | desktop notification on save or error |
@@ -323,9 +324,28 @@ is used as written.
   file, and the temporary file is deleted when the capture flow finishes.
   Nothing is written to `save-directory` in that mode. When `save-to-file`
   is on, the capture is saved to `save-directory` without a prompt as before.
-- PNG output only for now; the file name is generated from
-  `filename-pattern` with local date/time, `/` replaced by `_`, and a
-  numeric suffix added if the file already exists.
+- Output format follows `file-format` (PNG by default; JPEG, WebP, BMP and
+  TIFF are also available). The file name is generated from
+  `filename-pattern` with local date/time, `/` replaced by `_`, the extension
+  of the selected format is appended, and a numeric suffix is added if the
+  file already exists. The Cinnamon screenshot service writes PNG, so a
+  non-PNG capture goes to a temporary PNG first and is converted with
+  `GdkPixbuf.Pixbuf.savev()` before it is saved to the target path.
+- Save as: the button before the green Save checkmark on the floating
+  toolbar opens a `Gtk.FileChooserDialog` in save mode. It starts in the
+  configured save directory with a name from `filename-pattern` (or the last
+  capture name before the extension), offers PNG/JPEG/WebP/BMP/TIFF filters,
+  confirms overwriting and lets the user pick any folder and file name. The
+  extension decides the format when it is one of the known ones; otherwise
+  the selected filter format is appended. The editor renders the image with
+  annotations into that file and closes with a saved result; the applet then
+  notifies, copies that file to the clipboard when clipboard copy is on and
+  remembers it as the last screenshot. Normal Save writes the path's own
+  format, so editing a JPEG capture writes JPEG. The editor releases its
+  Cinnamon modal grab (`Main.popModal()`) while the GTK dialog is open and
+  takes it again after cancel or failure; the dialog is handled by its
+  `response` signal, not by a nested `run()` loop. Under the grab the GTK
+  window gets no input, which freezes the whole screen.
 - Clipboard copy reads the saved PNG asynchronously
   (`Gio.File.load_contents_async`) and calls
   `St.Clipboard.get_default().set_content(St.ClipboardType.CLIPBOARD,
@@ -352,9 +372,14 @@ is used as written.
 6. Multi-monitor "all monitors" stitching and window-shadow trimming
    (the known `gnome-screenshot` corner-transparency artefact on
    server-side decorations) are follow-ups, not v1 scope.
-7. The annotation editor writes PNG only, and does not support cropping
-   or rotating annotations yet. Moving and resizing annotations are
-   implemented (§10.2).
+7. The annotation editor writes PNG/JPEG/WebP/BMP/TIFF (§7). Cropping is
+   implemented as a compromise (§10.2): annotations fully inside the crop
+   stay, the others are removed; annotations are not clipped or rotated
+   yet. Moving and resizing annotations are implemented (§10.2).
+8. Visual note from manual scaling tests in 0.10.0: with the fit scale the
+   object shadow can look like a grey blur spread under the object ("dust")
+   instead of a solid shadow. It is not a blocker; revisit the shadow blur
+   rendering in a later version.
 
 ## 9. Development workflow
 
@@ -437,6 +462,17 @@ the full-resolution export. Text layouts are created on a scratch context
 with an identity transformation matrix, so the Pango metrics stay in
 screenshot pixels regardless of the canvas scale.
 
+The editor has two view modes. By default the screenshot is scaled to fit
+the monitor. The `1:1` button on the toolbar switches to actual size, where
+one screenshot pixel is one screen pixel, so text and line thickness look
+exactly as in the exported image; the `original-size` switch in Basic
+settings → Capture opens the editor in that mode (off by default). The
+view mode only changes `_scale` and the canvas placement in
+`_applyCanvasLayout()`; annotations stay in screenshot coordinates, so
+toggling the view never moves objects relative to the image. After a crop
+`_applyCanvasLayout()` recalculates the scale and position for the new
+image size and the kept annotations are shifted to the new image origin.
+
 On a multi-monitor setup the editor stays on **one** monitor — the one the
 pointer is on, otherwise the primary one (`global.display.get_monitor_geometry()`).
 Stretching the canvas over two screens would cut the screenshot in half.
@@ -446,16 +482,27 @@ Stretching the canvas over two screens would cut the screenshot in half.
 Pointer (the default tool: a click only selects objects on the canvas and
 starts dragging or resizing), rectangle, ellipse, arrow, straight line,
 freehand line (pen), highlighter (translucent), text, blur rectangle,
-blur ellipse and blur brush (freehand blur). The blur tools clip a blurred
+blur ellipse, blur brush (freehand blur) and crop. The blur tools clip a blurred
 copy of the screenshot (scaled down and back up with bilinear interpolation,
 built once per editor session) to the drawn shape; the brush uses a union
 of circles along the stroke as clip mask.
+
+The crop tool draws a selection rectangle with the area outside it darkened.
+On release (`_applyCrop()`) the image is replaced by the selected part
+(`GdkPixbuf.Pixbuf.new_subpixbuf()`). Annotations are not clipped: an
+annotation whose painted bounds lie completely inside the crop rectangle
+stays and is shifted by the crop origin; every other annotation is removed.
+A crop is one undo step: history snapshots store the pixbuf reference and
+the image size together with the annotations, so undo and redo restore both
+the image and the objects (the blur layer is rebuilt lazily). The crop tool
+is controlled by `tool-crop` and `key-crop` in the Tools settings tab.
 
 The toolbar shows a drag grip, a thickness input (1-64 px, default 4)
 with large plus and minus buttons, the enabled tool icons, then a separator
 and the text block (text tool icon, font selector, size selector), the
 last four colors with palette, objects and object shadow buttons, undo/redo
-(`Ctrl+Z` / `Ctrl+Y`), clear, delete selected, save and cancel. Changing the
+(`Ctrl+Z` / `Ctrl+Y`), clear, delete selected, the `1:1` actual size toggle,
+save and cancel. Changing the
 thickness applies to the active tool and to the selected object; the mouse
 wheel over the canvas changes the thickness of the selected object. For
 highlight and blur brush the stored annotation width is the visible stroke
@@ -503,7 +550,11 @@ theme or binary asset is needed.
   enabled tools (pointer is always present; the text tool and its font and
   size selectors form a separate block after a vertical separator, with the
   text icon right before the font list), color palette, object list,
-  object shadow, undo, redo, clear, delete selected, save and cancel. The
+  object shadow, undo, redo, clear, delete selected, actual size (`1:1`),
+  save and cancel. The crop tool uses the classic crop icon. The `1:1`
+  button is a small label button that is highlighted while actual size mode
+  is active; toggling commits an active text edit, cancels a draft and ends
+  a drag before the canvas is laid out again. The
   icons are drawn by `_drawIcon()` at 20x20 with Cairo; the selected tool
   gets a blue highlight, hover gets a lighter background, and a small
   `St.Label` tooltip shows the localized tool name. Tools disabled in the
@@ -615,7 +666,7 @@ must always work.
 | Notifications, flash | `imports.ui.main`, `imports.ui.flashspot` | done |
 | Area selection overlay | `St`, `Clutter` | done |
 | Annotation editor | `Cairo`, `Pango`, `PangoCairo`, `St`, `GdkPixbuf` | done (§10) |
-| Undo/redo, crop-free vector annotations | in-process JS | done (§10) |
+| Undo/redo (including crop), vector annotations | in-process JS | done (§10) |
 | Desktop notifications of blocked features | `Main.notify` | done |
 
 **Category B — Python, no user installation required.**
@@ -657,8 +708,8 @@ Ordered by value and by how much they depend on other work.
 1. **Annotation editor** — done (§10). Rectangle, ellipse, arrow, line,
    highlight, text, undo/redo, native export.
 2. **Annotation refinement** — move / resize, thickness and font-size
-   controls and per-annotation selection are implemented; rotation and
-   crop remain open.
+   controls, per-annotation selection, crop and an actual size view are
+   implemented; rotation and clipping annotations at crop edges remain open.
 3. **Output formats** — JPEG / WebP through `GdkPixbuf.savev` (no extra
    package). GIF can be written with the already-present Python Pillow on
    supported Mint/LMDE systems, but requires a Python integration path;
@@ -828,6 +879,59 @@ architecture notes found and fixed:
   in `~/.xsession-errors`. Manual visual check in Cinnamon is still
   recommended for the new badge and shadow style.
 
+### 13.7 Changes in 0.10.0
+
+- New Save as button on the floating annotation toolbar, placed before the
+  green Save checkmark. It opens a file dialog to choose the folder, file
+  name and image format (PNG, JPEG, WebP, BMP, TIFF) and saves the annotated
+  image there. Normal Save and Save as now write the format of the target
+  extension (PNG uses Cairo directly, other formats use
+  `GdkPixbuf.Pixbuf.savev()`).
+- New `file-format` combobox in Basic settings → Output (default `png`):
+  default format for saved screenshots and the initial format of the Save as
+  dialog. Captures in other formats are converted from the PNG made by the
+  Cinnamon screenshot service with GdkPixbuf.
+- The Annotation panel settings section moved from Basic settings to the
+  Annotations tab, so the Basic settings page fits laptop screens without
+  vertical scrolling. All new strings are translated in Russian, German and
+  Traditional Chinese.
+- New crop tool (`tool-crop`, `key-crop`, default `Alt+Super+C`). A drag
+  selects the kept rectangle and the area outside it is darkened. On
+  release the image becomes the selected part. As a deliberate compromise
+  annotations are not clipped: objects whose painted bounds are fully inside
+  the rectangle stay and are shifted by the crop origin, all other objects
+  are removed. The crop is undoable; history snapshots now hold the image
+  size and pixbuf reference along with the annotations, so undo/redo restore
+  both image and objects and the canvas is laid out again.
+- New actual size view: a `1:1` toggle button on the toolbar displays the
+  screenshot at one screenshot pixel per screen pixel, and the new
+  `original-size` switch in Basic settings → Capture (off by default) opens
+  the editor in that mode. The default fit view is unchanged. Annotations
+  stay in screenshot pixels, so switching the view does not move them; the
+  canvas scale and position are recalculated in `_applyCanvasLayout()`, and
+  `_eventToImage()` uses the same scale and origin for pointer input.
+- Translations updated for the new strings in the template and all three
+  catalogs; the missing tooltip of the `line-width` setting and the empty
+  German/Chinese `Line width` entries were filled as well. Version 0.10.0.
+- Verified (2026-12-19): `node --check` for `applet.js` and
+  `lib/annotationEditor.js`, JSON validation of `metadata.json` and
+  `settings-schema.json`, `msgfmt -c` for all catalogs. Cinnamon restarted
+  with the updated dev copy and synthetic tests ran through the real
+  handlers: fit view (scale 3.573, canvas 1429x1072) and actual size view
+  (scale 1, canvas 400x300) both map pointer coordinates `(100,60)` to
+  image `(100,60)`; dragging a rectangle moved it by exactly the pointer
+  delta in both views; toggling actual size and back restored the original
+  scale and canvas position. A crop from `(50,40)` to `(250,200)` produced a
+  200x160 PNG whose corner pixels and grid match the source crop; the
+  inside rectangle and ellipse stayed shifted by `(-50,-40)`, the outside
+  rectangle and the crossing line were removed; undo restored the 400x300
+  image with all 5 objects and redo re-applied the crop. A crop in fit view
+  also aligned its output to the rounded image coordinates. The exported
+  full image kept all annotation pixels at their original positions. No
+  new Sabauda errors appeared in `~/.xsession-errors`. Manual visual check
+  of the crop overlay, the `1:1` button and the Original size switch in
+  Cinnamon is still needed.
+
 ### 13.5 Changes in 0.9.0
 
 - Pointer tool default shortcut changed from `Super+Z` to `Alt+Super+Z`;
@@ -947,9 +1051,9 @@ architecture notes found and fixed:
   settings binding and no Sabauda errors in `~/.xsession-errors`). The
   palette and list popup visuals still need a manual look in Cinnamon.
 
-Remaining known issues are listed in §8: no crop, portal/CLI capture
-fallbacks are still planned, and real pointer interaction on HiDPI/multi-
-monitor configurations still needs a manual Cinnamon test.
+Remaining known issues are listed in §8: portal/CLI capture fallbacks are
+still planned, and real pointer interaction on HiDPI/multi-monitor
+configurations still needs a manual Cinnamon test.
 
 ## 14. References
 

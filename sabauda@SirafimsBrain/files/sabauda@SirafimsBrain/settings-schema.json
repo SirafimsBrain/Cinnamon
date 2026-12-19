@@ -5,12 +5,12 @@
         "page-basic": {
             "type": "page",
             "title": "Basic settings",
-            "sections": ["section-output", "section-capture", "section-panel"]
+            "sections": ["section-output", "section-capture"]
         },
         "page-annotations": {
             "type": "page",
             "title": "Annotations",
-            "sections": ["section-annotation"]
+            "sections": ["section-annotation", "section-panel"]
         },
         "page-tools": {
             "type": "page",
@@ -25,12 +25,12 @@
         "section-output": {
             "type": "section",
             "title": "Output",
-            "keys": ["save-directory", "filename-pattern", "save-to-file", "copy-clipboard", "notify"]
+            "keys": ["save-directory", "filename-pattern", "file-format", "save-to-file", "copy-clipboard", "notify"]
         },
         "section-capture": {
             "type": "section",
             "title": "Capture",
-            "keys": ["delay-seconds", "include-pointer", "include-frame", "flash"]
+            "keys": ["delay-seconds", "include-pointer", "include-frame", "flash", "original-size"]
         },
         "section-annotation": {
             "type": "section",
@@ -60,7 +60,8 @@
                 "tool-text", "key-text", "text-font", "text-size", "line-width",
                 "tool-blur-rect", "key-blur-rect",
                 "tool-blur-ellipse", "key-blur-ellipse",
-                "tool-blur-finger", "key-blur-finger"
+                "tool-blur-finger", "key-blur-finger",
+                "tool-crop", "key-crop"
             ]
         },
         "section-about": {
@@ -79,7 +80,20 @@
         "type": "entry",
         "default": "Sabauda_%Y-%m-%d_%H-%M-%S",
         "description": "File name pattern",
-        "tooltip": "GLib date and time format for the file name. The .png extension is added automatically."
+        "tooltip": "GLib date and time format for the file name. The file extension is added automatically according to the selected file format."
+    },
+    "file-format": {
+        "type": "combobox",
+        "default": "png",
+        "description": "File format",
+        "tooltip": "Default file format for saved screenshots and the Save as dialog.",
+        "options": {
+            "PNG (*.png)": "png",
+            "JPEG (*.jpg)": "jpeg",
+            "WebP (*.webp)": "webp",
+            "BMP (*.bmp)": "bmp",
+            "TIFF (*.tiff)": "tiff"
+        }
     },
     "save-to-file": {
         "type": "switch",
@@ -126,6 +140,12 @@
         "default": false,
         "description": "Flash after capture",
         "tooltip": "Show a short screen flash after the screenshot is taken."
+    },
+    "original-size": {
+        "type": "switch",
+        "default": false,
+        "description": "Original size",
+        "tooltip": "Open the annotation editor at the original screenshot size (1:1) instead of scaling it to fit the screen."
     },
     "annotate-after-capture": {
         "type": "switch",
@@ -365,6 +385,18 @@
         "description": "Blur brush shortcut",
         "tooltip": "Key combination that activates the blur brush tool."
     },
+    "tool-crop": {
+        "type": "switch",
+        "default": true,
+        "description": "Crop tool",
+        "tooltip": "Show the crop tool on the annotation toolbar."
+    },
+    "key-crop": {
+        "type": "keybinding",
+        "default": "<Super><Alt>c",
+        "description": "Crop shortcut",
+        "tooltip": "Key combination that activates the crop tool."
+    },
     "about-icon": {
         "type": "custom",
         "file": "AboutIcon.py",
@@ -378,6 +410,6 @@
     },
     "about-version": {
         "type": "label",
-        "description": "Version 0.9.1"
+        "description": "Version 0.10.0"
     }
 }

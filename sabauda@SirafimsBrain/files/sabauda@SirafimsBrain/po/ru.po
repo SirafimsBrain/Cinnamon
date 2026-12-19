@@ -4,10 +4,10 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: sabauda@SirafimsBrain 0.9.2\n"
+"Project-Id-Version: sabauda@SirafimsBrain 0.10.0\n"
 "Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
-"POT-Creation-Date: 2026-12-18 17:00\n"
-"PO-Revision-Date: 2026-12-18 17:00\n"
+"POT-Creation-Date: 2026-12-19 12:00\n"
+"PO-Revision-Date: 2026-12-19 12:00\n"
 "Last-Translator: SirafimsBrain\n"
 "Language-Team: ru\n"
 "Language: ru\n"
@@ -131,6 +131,9 @@ msgstr "Размер текста"
 
 msgid "Line width"
 msgstr "Толщина линии"
+
+msgid "Thickness of tool lines in pixels. Managed by the annotation editor."
+msgstr "Толщина линий инструментов в пикселях. Управляется редактором аннотаций."
 
 msgid "Colors"
 msgstr "Цвета"
@@ -267,8 +270,35 @@ msgstr "Папка, в которой сохраняются снимки. По 
 msgid "File name pattern"
 msgstr "Шаблон имени файла"
 
-msgid "GLib date and time format for the file name. The .png extension is added automatically."
-msgstr "Формат даты и времени GLib для имени файла. Расширение .png добавляется автоматически."
+msgid "GLib date and time format for the file name. The file extension is added automatically according to the selected file format."
+msgstr "Формат даты и времени GLib для имени файла. Расширение добавляется автоматически в соответствии с выбранным форматом файла."
+
+msgid "File format"
+msgstr "Формат файла"
+
+msgid "Default file format for saved screenshots and the Save as dialog."
+msgstr "Формат файла по умолчанию для сохранения снимков и диалога «Сохранить как»."
+
+msgid "PNG (*.png)"
+msgstr "PNG (*.png)"
+
+msgid "JPEG (*.jpg)"
+msgstr "JPEG (*.jpg)"
+
+msgid "WebP (*.webp)"
+msgstr "WebP (*.webp)"
+
+msgid "BMP (*.bmp)"
+msgstr "BMP (*.bmp)"
+
+msgid "TIFF (*.tiff)"
+msgstr "TIFF (*.tiff)"
+
+msgid "Save as…"
+msgstr "Сохранить как…"
+
+msgid "Save as"
+msgstr "Сохранить как"
 
 msgid "Save to file"
 msgstr "Сохранять в файл"
@@ -474,8 +504,8 @@ msgstr "Значок Sabauda"
 msgid "Sabauda is a screenshot applet for the Cinnamon desktop. It captures the full screen, a window or a selected area, copies the result to the clipboard, optionally saves it to a file and opens a built-in annotation editor with drawing, blur and text tools."
 msgstr "Sabauda — апплет скриншотов для рабочего стола Cinnamon. Он делает снимоквсего экрана, окна или выбранной области, копирует результат в буферобмена, при необходимости сохраняет его в файл и открывает встроенныйредактор аннотаций с инструментами рисования, размытия и текста."
 
-msgid "Version 0.9.1"
-msgstr "Версия 0.9.1"
+msgid "Version 0.10.0"
+msgstr "Версия 0.10.0"
 
 msgid "Screenshot applet with fullscreen, window, area capture and a built-in annotation editor."
 msgstr "Апплет для снимков экрана: весь экран, окно, область и встроенный редактор аннотаций."
@@ -575,3 +605,30 @@ msgstr "Вкл."
 
 msgid "Off"
 msgstr "Выкл."
+
+msgid "Crop"
+msgstr "Обрезка"
+
+msgid "Actual size"
+msgstr "Реальный размер"
+
+msgid "Could not crop the screenshot"
+msgstr "Не удалось обрезать снимок"
+
+msgid "Original size"
+msgstr "Оригинальный размер"
+
+msgid "Open the annotation editor at the original screenshot size (1:1) instead of scaling it to fit the screen."
+msgstr "Открывать редактор аннотаций в исходном размере снимка (1:1), не растягивая его под экран."
+
+msgid "Crop tool"
+msgstr "Инструмент «Обрезка»"
+
+msgid "Show the crop tool on the annotation toolbar."
+msgstr "Показывать инструмент «Обрезка» на панели аннотаций."
+
+msgid "Crop shortcut"
+msgstr "Сочетание клавиш для обрезки"
+
+msgid "Key combination that activates the crop tool."
+msgstr "Сочетание клавиш для выбора инструмента «Обрезка»."
