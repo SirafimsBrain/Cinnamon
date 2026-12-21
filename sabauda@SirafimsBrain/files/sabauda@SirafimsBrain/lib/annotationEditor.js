@@ -48,9 +48,6 @@ const Pango = imports.gi.Pango;
 imports.gi.versions.PangoCairo = "1.0";
 const PangoCairo = imports.gi.PangoCairo;
 
-imports.gi.versions.Gtk = "3.0";
-const Gtk = imports.gi.Gtk;
-
 const PANGO_SCALE = 1024;
 
 let _ = function(str) {
@@ -335,6 +332,7 @@ var AnnotationEditor = class AnnotationEditor {
         this._finished = false;
         this._modalPushed = false;
         this._saveDialog = null;
+        this._appletPath = String(options.appletPath || "");
 
         this._monitor = null;
         this._toolbarX = 0;
@@ -3967,10 +3965,11 @@ var AnnotationEditor = class AnnotationEditor {
         this._finish({ saved: true, path: this._path });
     }
 
-    // The editor keeps a Cinnamon modal grab while it is open. A separate
-    // GTK window cannot receive input under that grab, so the grab is released
-    // while the save dialog is shown and taken again when it closes. The
-    // dialog is handled by its response signal, not by a nested run() loop.
+    // The editor keeps a Cinnamon modal grab while it is open. The save
+    // dialog runs in a separate process (lib/saveDialog.py), so it needs no
+    // GTK window inside the Cinnamon process, which would freeze the shell.
+    // The grab is released while the dialog is open and taken again after
+    // cancel or failure. The background process is awaited asynchronously.
     _setModalPushed(pushed) {
         if (!this._group) {
             this._modalPushed = false;
@@ -3992,111 +3991,127 @@ var AnnotationEditor = class AnnotationEditor {
             this._commitTextEdit();
         }
         if (this._saveDialog) {
-            this._saveDialog.present();
             return;
         }
-        let dialog = null;
-        try {
-            dialog = new Gtk.FileChooserDialog({
-                title: _("Save as"),
-                action: Gtk.FileChooserAction.SAVE,
-                modal: false,
-            });
-            dialog.add_button(_("Cancel"), Gtk.ResponseType.CANCEL);
-            dialog.add_button(_("Save"), Gtk.ResponseType.ACCEPT);
-            dialog.set_default_response(Gtk.ResponseType.ACCEPT);
-            dialog.set_do_overwrite_confirmation(true);
-
-            for (const entry of IMAGE_FORMATS) {
-                const filter = new Gtk.FileFilter();
-                filter.set_name(imageFormatLabel(entry.format));
-                filter.add_pattern("*." + entry.ext);
-                if (entry.format === "jpeg") {
-                    filter.add_pattern("*.jpeg");
-                } else if (entry.format === "tiff") {
-                    filter.add_pattern("*.tif");
-                }
-                dialog.add_filter(filter);
-                if (entry.format === this._defaultFormat) {
-                    dialog.set_filter(filter);
-                }
-            }
-
-            if (this._saveDirectory) {
-                try {
-                    if (!GLib.file_test(this._saveDirectory, GLib.FileTest.IS_DIR)) {
-                        GLib.mkdir_with_parents(this._saveDirectory, 0o755);
-                    }
-                    dialog.set_current_folder(this._saveDirectory);
-                } catch (e) {
-                    // The chooser falls back to its own current folder.
-                }
-            }
-            let name = this._saveAsName.trim();
-            if (!name) {
-                name = "Sabauda";
-            }
-            if (!/\.[A-Za-z0-9]+$/.test(name)) {
-                name += "." + imageFormatExtension(this._defaultFormat);
-            }
-            dialog.set_current_name(name);
-
-            dialog.connect("response", (dlg, response) => {
-                this._onSaveAsResponse(dlg, response);
-            });
-            this._saveDialog = dialog;
-            this._setModalPushed(false);
-            dialog.show_all();
-            dialog.present();
-        } catch (e) {
-            global.logError("Sabauda: could not open the save dialog: " + e.message);
-            Main.notify(_("Could not save annotated screenshot"), e.message);
-            this._saveDialog = null;
-            if (dialog) {
-                try {
-                    dialog.destroy();
-                } catch (ignored) {
-                    // The dialog may already be closed.
-                }
-            }
-            if (!this._finished) {
-                this._setModalPushed(true);
-            }
+        const scriptPath = GLib.build_filenamev([this._appletPath, "lib", "saveDialog.py"]);
+        const python = GLib.find_program_in_path("python3");
+        if (!python || !this._appletPath || !GLib.file_test(scriptPath, GLib.FileTest.EXISTS)) {
+            global.logError("Sabauda: could not open the save dialog: python3 or " + scriptPath + " is missing");
+            Main.notify(_("Could not save annotated screenshot"), "python3 / saveDialog.py");
+            return;
         }
+
+        const filters = IMAGE_FORMATS.map((entry) => {
+            const patterns = ["*." + entry.ext];
+            if (entry.format === "jpeg") {
+                patterns.push("*.jpeg");
+            } else if (entry.format === "tiff") {
+                patterns.push("*.tif");
+            }
+            return {
+                name: imageFormatLabel(entry.format),
+                patterns: patterns,
+                default: entry.format === this._defaultFormat,
+            };
+        });
+        let name = this._saveAsName.trim();
+        if (!name) {
+            name = "Sabauda";
+        }
+        if (!/\.[A-Za-z0-9]+$/.test(name)) {
+            name += "." + imageFormatExtension(this._defaultFormat);
+        }
+        const config = JSON.stringify({
+            title: _("Save as"),
+            cancel: _("Cancel"),
+            save: _("Save"),
+            folder: this._saveDirectory,
+            name: name,
+            filters: filters,
+        });
+
+        let proc = null;
+        try {
+            proc = Gio.Subprocess.new(
+                [python, scriptPath],
+                Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_PIPE
+                    | Gio.SubprocessFlags.STDERR_PIPE
+            );
+        } catch (e) {
+            global.logError("Sabauda: could not start the save dialog: " + e.message);
+            Main.notify(_("Could not save annotated screenshot"), e.message);
+            return;
+        }
+        this._saveDialog = proc;
+        this._setModalPushed(false);
+        // Cinnamon draws its UI on the compositor stage, which is above
+        // every client window, including windows of other processes. Hide
+        // the editor overlay while the dialog is open, otherwise the dialog
+        // appears under the canvas.
+        this._group.hide();
+        proc.communicate_utf8_async(config, null, (p, result) => {
+            this._onSaveDialogDone(p, result);
+        });
     }
 
-    _onSaveAsResponse(dialog, response) {
-        if (this._saveDialog === dialog) {
+    // Shows the editor again and gives the Cinnamon modal grab back to it
+    // after the separate dialog process has exited (or failed).
+    _restoreEditorFocus() {
+        GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            if (!this._finished && this._group) {
+                this._setModalPushed(true);
+                Main.uiGroup.set_child_above_sibling(this._group, null);
+                this._group.show();
+                this._group.grab_key_focus();
+                if (this._drawingArea) {
+                    this._drawingArea.queue_repaint();
+                }
+            }
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _onSaveDialogDone(proc, result) {
+        if (this._saveDialog === proc) {
             this._saveDialog = null;
         }
+        let stdout = "";
+        let stderr = "";
+        try {
+            [, stdout, stderr] = proc.communicate_utf8_finish(result);
+        } catch (e) {
+            stderr = e.message;
+        }
+        const status = proc.get_exit_status();
+        if (this._finished) {
+            return;
+        }
+
         let targetPath = "";
         let chosenFormat = this._defaultFormat;
-        if (response === Gtk.ResponseType.ACCEPT) {
-            targetPath = dialog.get_filename() || "";
-            const activeFilter = dialog.get_filter();
-            if (activeFilter) {
-                const filterName = activeFilter.get_name();
+        if (status === 0 && stdout) {
+            try {
+                const answer = JSON.parse(stdout);
+                targetPath = String(answer.path || "");
+                const filterName = String(answer.filter || "");
                 for (const entry of IMAGE_FORMATS) {
                     if (imageFormatLabel(entry.format) === filterName) {
                         chosenFormat = entry.format;
                         break;
                     }
                 }
+            } catch (e) {
+                targetPath = "";
+                stderr = e.message;
             }
         }
-        try {
-            dialog.destroy();
-        } catch (e) {
-            // The dialog may already be closed.
-        }
-        if (this._finished) {
-            return;
+        if (status !== 0 && status !== 1) {
+            const reason = String(stderr || "").trim() || _("Could not save annotated screenshot");
+            global.logError("Sabauda: could not open the save dialog: " + reason);
+            Main.notify(_("Could not save annotated screenshot"), reason);
         }
         if (!targetPath) {
-            this._setModalPushed(true);
-            if (this._group) {
-                this._group.grab_key_focus();
-            }
+            this._restoreEditorFocus();
             return;
         }
 
@@ -4115,10 +4130,7 @@ var AnnotationEditor = class AnnotationEditor {
         } catch (e) {
             global.logError("Sabauda: could not save the annotated screenshot: " + e.message);
             Main.notify(_("Could not save annotated screenshot"), e.message);
-            this._setModalPushed(true);
-            if (this._group) {
-                this._group.grab_key_focus();
-            }
+            this._restoreEditorFocus();
             return;
         }
         this._finish({ saved: true, path: targetPath, savedAs: true });
@@ -4207,7 +4219,9 @@ var AnnotationEditor = class AnnotationEditor {
             const dialog = this._saveDialog;
             this._saveDialog = null;
             try {
-                dialog.destroy();
+                if (!dialog.get_if_exited()) {
+                    dialog.force_exit();
+                }
             } catch (e) {
                 // The dialog may already be closed.
             }

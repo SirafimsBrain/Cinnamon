@@ -4,7 +4,7 @@ Screenshot applet for the Cinnamon desktop (Linux Mint / LMDE):
 quick full-screen, window and area captures from the panel, saved to
 disk and copied to the clipboard.
 
-> **Status: under development (0.11.0).** Basic capture works on
+> **Status: under development (0.11.1).** Basic capture works on
 > Cinnamon 6.6 / X11: full screen, window and area modes, optional save to
 > disk, clipboard copy, notifications, delay and capture settings. The
 > native annotation editor has a floating, movable icon toolbar with a
@@ -83,9 +83,10 @@ disk and copied to the clipboard.
 - X11 session supported; Wayland (Cinnamon 6.8+) support is a release target
   and will be announced only after on-system testing
 - No external tools or additional libraries required: capture uses Cinnamon's
-  own screenshot service, clipboard copy uses Cinnamon's `St.Clipboard` and
+  own screenshot service, clipboard copy uses Cinnamon's `St.Clipboard`,
   the annotation editor uses the Cairo and Pango libraries that Cinnamon
-  already ships
+  already ships, and the Save as dialog runs with `python3` + PyGObject
+  Gtk 3.0, which Cinnamon already depends on (for `xlet-settings`)
 - Optional features are checked at startup; if a library is missing, only
   that feature is disabled with an explanation — the capture applet keeps
   running

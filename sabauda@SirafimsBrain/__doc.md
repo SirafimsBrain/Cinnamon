@@ -1,6 +1,6 @@
 # Sabauda — technical documentation
 
-> Status: **base implementation (0.11.0).** The `Cinnamon.Screenshot`
+> Status: **base implementation (0.11.1).** The `Cinnamon.Screenshot`
 > backend implements fullscreen, window and area capture. The applet menu
 > triggers them, optionally saves PNG files to the configured directory,
 > copies the image to the clipboard, shows notifications and supports delay,
@@ -349,20 +349,32 @@ is used as written.
   non-PNG capture goes to a temporary PNG first and is converted with
   `GdkPixbuf.Pixbuf.savev()` before it is saved to the target path.
 - Save as: the button before the green Save checkmark on the floating
-  toolbar opens a `Gtk.FileChooserDialog` in save mode. It starts in the
-  configured save directory with a name from `filename-pattern` (or the last
-  capture name before the extension), offers PNG/JPEG/WebP/BMP/TIFF filters,
-  confirms overwriting and lets the user pick any folder and file name. The
-  extension decides the format when it is one of the known ones; otherwise
-  the selected filter format is appended. The editor renders the image with
-  annotations into that file and closes with a saved result; the applet then
-  notifies, copies that file to the clipboard when clipboard copy is on and
-  remembers it as the last screenshot. Normal Save writes the path's own
-  format, so editing a JPEG capture writes JPEG. The editor releases its
-  Cinnamon modal grab (`Main.popModal()`) while the GTK dialog is open and
-  takes it again after cancel or failure; the dialog is handled by its
-  `response` signal, not by a nested `run()` loop. Under the grab the GTK
-  window gets no input, which freezes the whole screen.
+  toolbar opens a `Gtk.FileChooserDialog` in save mode. The dialog runs in
+  a separate `python3` process (`lib/saveDialog.py`, PyGObject Gtk 3.0,
+  already shipped with Cinnamon) and reads its configuration (title, button
+  labels, folder, name, filters) as JSON on stdin; it prints
+  `{"path": ..., "filter": ...}` on stdout when accepted. A GTK window
+  inside the Cinnamon process must not be used: even with the modal grab
+  released, a real click on an in-process dialog froze the whole Cinnamon
+  shell and blocked RestartCinnamon. The editor releases its Cinnamon modal
+  grab (`Main.popModal()`) before starting the helper and takes it again on
+  a later idle callback after cancel or failure; the helper is awaited with
+  `Gio.Subprocess.communicate_utf8_async()`, so Cinnamon stays responsive.
+  Cinnamon draws its UI on the compositor stage, which is above every
+  client window, including windows of other processes. Therefore the editor
+  hides its full-screen overlay (`_group.hide()`) while the dialog is open,
+  so the dialog is visible and not covered by the canvas, and shows the
+  overlay again when the dialog is cancelled or fails.
+  The dialog starts in the configured save directory with a name from
+  `filename-pattern` (or the last capture name before the extension), offers
+  PNG/JPEG/WebP/BMP/TIFF filters, confirms overwriting and lets the user pick
+  any folder and file name. The extension decides the format when it is one
+  of the known ones; otherwise the selected filter format is appended. The
+  editor renders the image with annotations into that file and closes with a
+  saved result; the applet then notifies, copies that file to the clipboard
+  when clipboard copy is on and remembers it as the last screenshot. Normal
+  Save writes the path's own format, so editing a JPEG capture writes JPEG.
+  Closing the editor while the dialog is open terminates the helper.
 - Clipboard copy reads the saved PNG asynchronously
   (`Gio.File.load_contents_async`) and calls
   `St.Clipboard.get_default().set_content(St.ClipboardType.CLIPBOARD,
@@ -895,6 +907,21 @@ architecture notes found and fixed:
   closing an unopened editor did not throw; no new Sabauda errors appeared
   in `~/.xsession-errors`. Manual visual check in Cinnamon is still
   recommended for the new badge and shadow style.
+
+### 13.9 Changes in 0.11.1
+
+- Fixed the Save as dialog that froze Cinnamon: the file chooser now runs in
+  a separate `python3` + PyGObject Gtk 3.0 process (`lib/saveDialog.py`),
+  configured as JSON on stdin and returning `{"path", "filter"}` on stdout.
+  The editor releases its Cinnamon modal grab while the dialog is open and
+  takes it again after cancel or failure.
+- The editor hides its full-screen overlay while the dialog is open, because
+  the Cinnamon stage is above every client window; the dialog is now visible
+  instead of opening under the canvas, and the overlay returns on cancel.
+- Save as keeps the configured folder/format behaviour, and the saved file
+  is copied to the clipboard by the applet when clipboard copy is on.
+  Verified manually in Cinnamon 6.6.9/X11; version label and catalog headers
+  updated to 0.11.1.
 
 ### 13.8 Changes in 0.11.0
 

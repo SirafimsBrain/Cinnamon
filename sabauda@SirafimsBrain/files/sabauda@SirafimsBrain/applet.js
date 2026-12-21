@@ -34,6 +34,7 @@ class SabaudaApplet extends Applet.IconApplet {
         super(orientation, panel_height, instance_id);
 
         const appletPath = AppletManager.appletMeta[metadata.uuid].path;
+        this._appletPath = appletPath;
         this.set_applet_icon_path(GLib.build_filenamev([appletPath, "icon.png"]));
         this.set_applet_tooltip(_("Sabauda"));
         this.setAllowedLayout(Applet.AllowedLayout.BOTH);
@@ -399,6 +400,7 @@ class SabaudaApplet extends Applet.IconApplet {
                 .filter((value) => value.length > 0);
             editor = new AnnotationEditorClass({
                 path: path,
+                appletPath: this._appletPath,
                 color: Colors.parseColor(this.annotationColor),
                 recentColors: recent,
                 onColorsChanged: (recentColors) => {
