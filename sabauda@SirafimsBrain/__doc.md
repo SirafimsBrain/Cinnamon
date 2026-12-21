@@ -1,6 +1,6 @@
 # Sabauda — technical documentation
 
-> Status: **base implementation (0.11.1).** The `Cinnamon.Screenshot`
+> Status: **base implementation (0.11.2).** The `Cinnamon.Screenshot`
 > backend implements fullscreen, window and area capture. The applet menu
 > triggers them, optionally saves PNG files to the configured directory,
 > copies the image to the clipboard, shows notifications and supports delay,
@@ -298,7 +298,7 @@ Implemented keys (bound in `applet.js` via `Settings.AppletSettings`):
 |---|---|---|---|
 | `save-directory` | entry | `~/Pictures/Screenshots` | output directory, created on demand; the default resolves to the localized XDG Pictures folder + `Screenshots` |
 | `filename-pattern` | entry | `Sabauda_%Y-%m-%d_%H-%M-%S` | GLib `DateTime` format; the extension of the selected file format is added if missing |
-| `file-format` | combobox | `png` | default output format: `png`, `jpeg`, `webp`, `bmp` or `tiff`; used for saved captures and as the initial format of the Save as dialog |
+| `file-format` | custom | `png` | default output format: `png`, `jpeg`, `webp`, `bmp` or `tiff`; used for saved captures and as the initial format of the Save as dialog. `FileFormat.py` shows the formats as radio buttons without a popup menu. `AppletSettings.bind()` rejects the `custom` schema type, so `applet.js` reads it with `getValue("file-format")` and follows `changed::file-format` |
 | `save-to-file` | switch | `false` | save captures as files without asking; when off, captures use a temporary file that is deleted afterwards |
 | `copy-clipboard` | switch | `true` | copy the PNG to the clipboard via `St.Clipboard` |
 | `notify` | switch | `true` | desktop notification on save or error |
@@ -907,6 +907,22 @@ architecture notes found and fixed:
   closing an unopened editor did not throw; no new Sabauda errors appeared
   in `~/.xsession-errors`. Manual visual check in Cinnamon is still
   recommended for the new badge and shadow style.
+
+### 13.10 Changes in 0.11.2
+
+- Fixed the frozen settings window after using the `file-format` dropdown.
+  A stuck `xlet-settings` process kept a hidden `GtkTreeMenu` (the
+  `GtkComboBox` popup) as `gtk_grab_get_current()`, so all mouse and
+  keyboard events inside the window went to the hidden menu. The settings
+  window now uses a custom widget (`FileFormat.py`) with a row of
+  `Gtk.RadioButton` items, so there is no popup menu and no popup grab to
+  leak. The option buttons use short labels (`PNG`,
+  `JPEG`, `WebP`, `BMP`, `TIFF`) so the row fits on one line; the setting
+  key, values and default are unchanged and existing user values are kept.
+  `applet.js` reads the custom key with `getValue()` and follows
+  `changed::file-format` because `AppletSettings.bind()` rejects the
+  `custom` schema type. Version label and catalog headers updated to
+  0.11.2.
 
 ### 13.9 Changes in 0.11.1
 

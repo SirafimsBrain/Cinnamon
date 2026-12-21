@@ -42,7 +42,13 @@ class SabaudaApplet extends Applet.IconApplet {
         this._settings = new Settings.AppletSettings(this, metadata.uuid, instance_id);
         this._settings.bind("save-directory", "saveDirectory");
         this._settings.bind("filename-pattern", "filenamePattern");
-        this._settings.bind("file-format", "fileFormat");
+        // file-format uses the custom FileFormat.py settings widget, and
+        // AppletSettings.bind() does not accept the custom type. Read it
+        // with getValue() and follow changed::file-format instead.
+        this.fileFormat = this._settings.getValue("file-format");
+        this._settings.connect("changed::file-format", (settings, key, oldValue, newValue) => {
+            this.fileFormat = newValue;
+        });
         this._settings.bind("delay-seconds", "delaySeconds");
         this._settings.bind("include-pointer", "includePointer");
         this._settings.bind("include-frame", "includeFrame");

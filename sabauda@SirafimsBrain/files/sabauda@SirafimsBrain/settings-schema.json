@@ -87,16 +87,18 @@
         "tooltip": "GLib date and time format for the file name. The file extension is added automatically according to the selected file format."
     },
     "file-format": {
-        "type": "combobox",
+        "type": "custom",
+        "file": "FileFormat.py",
+        "widget": "FileFormat",
         "default": "png",
         "description": "File format",
         "tooltip": "Default file format for saved screenshots and the Save as dialog.",
         "options": {
-            "PNG (*.png)": "png",
-            "JPEG (*.jpg)": "jpeg",
-            "WebP (*.webp)": "webp",
-            "BMP (*.bmp)": "bmp",
-            "TIFF (*.tiff)": "tiff"
+            "PNG": "png",
+            "JPEG": "jpeg",
+            "WebP": "webp",
+            "BMP": "bmp",
+            "TIFF": "tiff"
         }
     },
     "save-to-file": {
@@ -425,6 +427,6 @@
     },
     "about-version": {
         "type": "label",
-        "description": "Version 0.11.1"
+        "description": "Version 0.11.2"
     }
 }

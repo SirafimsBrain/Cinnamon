@@ -4,7 +4,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: sabauda@SirafimsBrain 0.11.1\n"
+"Project-Id-Version: sabauda@SirafimsBrain 0.11.2\n"
 "Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
 "POT-Creation-Date: 2026-12-19 12:00\n"
 "PO-Revision-Date: 2026-12-19 12:00\n"
@@ -282,20 +282,20 @@ msgstr "檔案格式"
 msgid "Default file format for saved screenshots and the Save as dialog."
 msgstr "儲存截圖與「另存新檔」對話框的預設檔案格式。"
 
-msgid "PNG (*.png)"
-msgstr "PNG (*.png)"
+msgid "PNG"
+msgstr "PNG"
 
-msgid "JPEG (*.jpg)"
-msgstr "JPEG (*.jpg)"
+msgid "JPEG"
+msgstr "JPEG"
 
-msgid "WebP (*.webp)"
-msgstr "WebP (*.webp)"
+msgid "WebP"
+msgstr "WebP"
 
-msgid "BMP (*.bmp)"
-msgstr "BMP (*.bmp)"
+msgid "BMP"
+msgstr "BMP"
 
-msgid "TIFF (*.tiff)"
-msgstr "TIFF (*.tiff)"
+msgid "TIFF"
+msgstr "TIFF"
 
 msgid "Save as…"
 msgstr "另存新檔…"
@@ -507,8 +507,8 @@ msgstr "Sabauda 圖示"
 msgid "Sabauda is a screenshot applet for the Cinnamon desktop. It captures the full screen, a window or a selected area, copies the result to the clipboard, optionally saves it to a file and opens a built-in annotation editor with drawing, blur and text tools."
 msgstr "Sabauda 是 Cinnamon桌面的螢幕擷取程式。它可擷取整個畫面、視窗或選取區域，將結果複製到剪貼簿，可選擇儲存為檔案，並開啟內建註解編輯器，提供繪圖、模糊與文字工具。"
 
-msgid "Version 0.11.1"
-msgstr "版本 0.11.1"
+msgid "Version 0.11.2"
+msgstr "版本 0.11.2"
 
 msgid "Screenshot applet with fullscreen, window, area capture and a built-in annotation editor."
 msgstr "支援全螢幕、視窗、區域截圖並內建標註編輯器的截圖小程式。"
