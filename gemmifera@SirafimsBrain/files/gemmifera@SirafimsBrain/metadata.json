@@ -1,0 +1,10 @@
+{
+    "uuid": "gemmifera@SirafimsBrain",
+    "name": "Gemmifera",
+    "description": "Clipboard history manager with text and image previews.",
+    "version": "0.2.0",
+    "author": "SirafimsBrain",
+    "url": "https://github.com/SirafimsBrain/Cinnamon",
+    "max-instances": 1,
+    "cinnamon-version": ["6.6", "6.8"]
+}

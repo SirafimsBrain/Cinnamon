@@ -1,0 +1,103 @@
+# GEMMIFERA
+# This file is put in the public domain.
+# SirafimsBrain, 2026
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: gemmifera@SirafimsBrain 0.2.0\n"
+"Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
+"POT-Creation-Date: 2026-12-22 21:30+0000\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Clipboard history"
+msgstr ""
+
+msgid "Clipboard history is empty"
+msgstr ""
+
+#, javascript-format
+msgid "Image %d x %d"
+msgstr ""
+
+msgid "Are you sure you want to clear the history?"
+msgstr ""
+
+msgid "Gemmifera"
+msgstr ""
+
+msgid "Clipboard history manager with text and image previews."
+msgstr ""
+
+msgid "Settings"
+msgstr ""
+
+msgid "Display"
+msgstr ""
+
+msgid "About"
+msgstr ""
+
+msgid "History"
+msgstr ""
+
+msgid "Thumbnails"
+msgstr ""
+
+msgid "Shortcuts"
+msgstr ""
+
+msgid "Counts on the panel icon"
+msgstr ""
+
+msgid "items"
+msgstr ""
+
+msgid "History size"
+msgstr ""
+
+msgid "Maximum number of entries kept in the clipboard history."
+msgstr ""
+
+msgid "Clear history"
+msgstr ""
+
+msgid "Remove all text and image entries from the clipboard history, including stored originals and thumbnails."
+msgstr ""
+
+msgid "pixels"
+msgstr ""
+
+msgid "Thumbnail height"
+msgstr ""
+
+msgid "Height of image thumbnails in the clipboard history, in pixels. Width follows the 16:9 aspect ratio and the image is fitted inside."
+msgstr ""
+
+msgid "Open clipboard history"
+msgstr ""
+
+msgid "Key combination that opens or closes the clipboard history menu."
+msgstr ""
+
+msgid "Text count color"
+msgstr ""
+
+msgid "Color of the number of text entries shown at the top left of the panel icon."
+msgstr ""
+
+msgid "Image count color"
+msgstr ""
+
+msgid "Color of the number of image entries shown at the top right of the panel icon."
+msgstr ""
+
+msgid "Gemmifera icon"
+msgstr ""
+
+msgid "Gemmifera is a clipboard history applet for the Cinnamon desktop. It keeps copied text and images in a persistent history, shows image thumbnails and hover previews, restores a chosen entry to the clipboard and displays the number of text and image entries on the panel icon."
+msgstr ""
+
+msgid "Version 0.2.0"
+msgstr ""

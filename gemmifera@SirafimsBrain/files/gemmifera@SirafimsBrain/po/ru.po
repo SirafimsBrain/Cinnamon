@@ -1,0 +1,108 @@
+# Russian translation for gemmifera@SirafimsBrain.
+# This file is put in the public domain.
+# SirafimsBrain, 2026
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: gemmifera@SirafimsBrain 0.2.0\n"
+"Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
+"POT-Creation-Date: 2026-12-22 21:30+0000\n"
+"PO-Revision-Date: 2026-12-22 21:30+0000\n"
+"Last-Translator: SirafimsBrain\n"
+"Language-Team: Russian\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
+
+msgid "Clipboard history"
+msgstr "История буфера обмена"
+
+msgid "Clipboard history is empty"
+msgstr "История буфера обмена пуста"
+
+#, javascript-format
+msgid "Image %d x %d"
+msgstr "Изображение %d x %d"
+
+msgid "Are you sure you want to clear the history?"
+msgstr "Вы уверены, что хотите очистить историю?"
+
+msgid "Gemmifera"
+msgstr "Gemmifera"
+
+msgid "Clipboard history manager with text and image previews."
+msgstr "Менеджер истории буфера обмена с предпросмотром текста и изображений."
+
+msgid "Settings"
+msgstr "Настройки"
+
+msgid "Display"
+msgstr "Отображение"
+
+msgid "About"
+msgstr "О программе"
+
+msgid "History"
+msgstr "История"
+
+msgid "Thumbnails"
+msgstr "Миниатюры"
+
+msgid "Shortcuts"
+msgstr "Сочетания клавиш"
+
+msgid "Counts on the panel icon"
+msgstr "Счётчики на иконке панели"
+
+msgid "items"
+msgstr "элементы"
+
+msgid "History size"
+msgstr "Размер истории"
+
+msgid "Maximum number of entries kept in the clipboard history."
+msgstr "Максимальное количество записей, хранимых в истории буфера обмена."
+
+msgid "Clear history"
+msgstr "Очистить историю"
+
+msgid "Remove all text and image entries from the clipboard history, including stored originals and thumbnails."
+msgstr "Удалить все текстовые записи и изображения из истории буфера обмена, включая сохранённые оригиналы и миниатюры."
+
+msgid "pixels"
+msgstr "пиксели"
+
+msgid "Thumbnail height"
+msgstr "Высота миниатюр"
+
+msgid "Height of image thumbnails in the clipboard history, in pixels. Width follows the 16:9 aspect ratio and the image is fitted inside."
+msgstr "Высота миниатюр изображений в истории буфера обмена в пикселях. Ширина определяется соотношением сторон 16:9, изображение вписывается внутрь."
+
+msgid "Open clipboard history"
+msgstr "Открыть историю буфера обмена"
+
+msgid "Key combination that opens or closes the clipboard history menu."
+msgstr "Сочетание клавиш для открытия или закрытия меню истории буфера обмена."
+
+msgid "Text count color"
+msgstr "Цвет числа текстовых записей"
+
+msgid "Color of the number of text entries shown at the top left of the panel icon."
+msgstr "Цвет числа текстовых записей, отображаемого в левом верхнем углу иконки панели."
+
+msgid "Image count color"
+msgstr "Цвет числа изображений"
+
+msgid "Color of the number of image entries shown at the top right of the panel icon."
+msgstr "Цвет числа изображений, отображаемого в правом верхнем углу иконки панели."
+
+msgid "Gemmifera icon"
+msgstr "Иконка Gemmifera"
+
+msgid "Gemmifera is a clipboard history applet for the Cinnamon desktop. It keeps copied text and images in a persistent history, shows image thumbnails and hover previews, restores a chosen entry to the clipboard and displays the number of text and image entries on the panel icon."
+msgstr "Gemmifera — аплет истории буфера обмена для рабочего стола Cinnamon. Он хранит скопированный текст и изображения в постоянной истории, показывает миниатюры и предпросмотр изображений при наведении, восстанавливает выбранную запись в буфер обмена и отображает количество текстовых записей и изображений на иконке панели."
+
+msgid "Version 0.2.0"
+msgstr "Версия 0.2.0"
