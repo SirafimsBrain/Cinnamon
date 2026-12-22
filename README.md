@@ -18,6 +18,7 @@ the start (session-independent backends, feature detection).
 | Spice | Type | Description | Docs |
 |---|---|---|---|
 | [Sabauda](sabauda@SirafimsBrain/README.md) | Applet | Desktop screenshots from the panel with a built-in annotation editor | [README](sabauda@SirafimsBrain/README.md) · [technical doc](sabauda@SirafimsBrain/__doc.md) |
+| [Gemmifera](gemmifera@SirafimsBrain/README.md) | Applet | Clipboard history manager with persistent history, image thumbnails, hover previews and panel count badges | [README](gemmifera@SirafimsBrain/README.md) · [technical doc](gemmifera@SirafimsBrain/__doc.md) |
 
 ## Development quickstart
 

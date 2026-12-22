@@ -1,0 +1,107 @@
+{
+    "layout1": {
+        "type": "layout",
+        "pages": ["page-general", "page-display", "page-about"],
+        "page-general": {
+            "type": "page",
+            "title": "Settings",
+            "sections": ["section-history", "section-display", "section-shortcuts"]
+        },
+        "page-display": {
+            "type": "page",
+            "title": "Display",
+            "sections": ["section-counts"]
+        },
+        "page-about": {
+            "type": "page",
+            "title": "About",
+            "sections": ["section-about"]
+        },
+        "section-history": {
+            "type": "section",
+            "title": "History",
+            "keys": ["history-size", "clear-history"]
+        },
+        "section-display": {
+            "type": "section",
+            "title": "Thumbnails",
+            "keys": ["thumbnail-height"]
+        },
+        "section-shortcuts": {
+            "type": "section",
+            "title": "Shortcuts",
+            "keys": ["key-toggle"]
+        },
+        "section-counts": {
+            "type": "section",
+            "title": "Counts on the panel icon",
+            "keys": ["count-text-color", "count-image-color"]
+        },
+        "section-about": {
+            "type": "section",
+            "title": "About",
+            "keys": ["about-icon", "about-description", "about-version"]
+        }
+    },
+    "history-size": {
+        "type": "spinbutton",
+        "default": 10,
+        "min": 1,
+        "max": 100,
+        "step": 1,
+        "units": "items",
+        "description": "History size",
+        "tooltip": "Maximum number of entries kept in the clipboard history."
+    },
+    "clear-history": {
+        "type": "custom",
+        "file": "ClearHistory.py",
+        "widget": "ClearHistory",
+        "default": 0,
+        "description": "Clear history",
+        "tooltip": "Remove all text and image entries from the clipboard history, including stored originals and thumbnails."
+    },
+    "thumbnail-height": {
+        "type": "spinbutton",
+        "default": 64,
+        "min": 24,
+        "max": 160,
+        "step": 8,
+        "units": "pixels",
+        "description": "Thumbnail height",
+        "tooltip": "Height of image thumbnails in the clipboard history, in pixels. Width follows the 16:9 aspect ratio and the image is fitted inside."
+    },
+    "key-toggle": {
+        "type": "keybinding",
+        "default": "<Super><Alt>v",
+        "description": "Open clipboard history",
+        "tooltip": "Key combination that opens or closes the clipboard history menu."
+    },
+    "count-text-color": {
+        "type": "colorchooser",
+        "default": "#ffffff",
+        "description": "Text count color",
+        "tooltip": "Color of the number of text entries shown at the top left of the panel icon."
+    },
+    "count-image-color": {
+        "type": "colorchooser",
+        "default": "#ffffff",
+        "description": "Image count color",
+        "tooltip": "Color of the number of image entries shown at the top right of the panel icon."
+    },
+    "about-icon": {
+        "type": "custom",
+        "file": "AboutIcon.py",
+        "widget": "AboutIcon",
+        "description": "Gemmifera icon",
+        "default": ""
+    },
+    "about-description": {
+        "type": "label",
+        "description": "Gemmifera is a clipboard history applet for the Cinnamon desktop. It keeps copied text and images in a persistent history, shows image thumbnails and hover previews, restores a chosen entry to the clipboard and displays the number of text and image entries on the panel icon."
+    },
+    "about-version": {
+        "type": "label",
+        "description": "Version 0.2.0"
+    }
+}
