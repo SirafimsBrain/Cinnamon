@@ -5,7 +5,7 @@ Gemmifera watches the clipboard, keeps a persistent history of copied text
 and images across Cinnamon sessions, and lets you put any entry back on the
 clipboard with one click.
 
-> **Status: under development (0.2.1).** Developed and tested on
+> **Status: under development (0.3.1).** Developed and tested on
 > Cinnamon 6.6.9 / X11 (LMDE 7). Cinnamon 6.8 / Wayland compatibility is
 > designed in through Cinnamon's own selection API, but has not been tested
 > on a 6.8 system yet. See `__doc.md` in this directory for the technical
@@ -32,9 +32,20 @@ clipboard with one click.
   decoding and checksums of large clipboard payloads do not block the
   Cinnamon main loop, so copying or restoring large images and texts does
   not freeze the desktop. Original image bytes are stored untouched and
-  images are decoded directly at thumbnail size
+  images are decoded directly at thumbnail size; only known raster image
+  formats are accepted, image dimensions and pixel count are checked from
+  the header before decoding, and oversized clipboard items are skipped
+  instead of being stored truncated
+- Stored files are created readable only by the current user (mode 0600)
+  inside a private (mode 0700) data directory
+- Secrets marked by password managers (MIME hints such as
+  `x-kde-passwordManagerHint` with value `secret`) are ignored by default
+  and can be allowed with the "Exclude secrets from history" setting
 - History size is configurable in the applet settings (default 10 entries,
-  maximum 100); the oldest entries are removed when the limit is reached
+  maximum 100); the oldest entries are removed when the limit is reached.
+  Because the history is limited by count, index loading never processes
+  more entries than the configured limit and rejects an oversized index
+  file
 - "Clear history" button in the settings with a confirmation dialog ("Are
   you sure you want to clear the history?"); it removes all text entries,
   originals and thumbnails
@@ -64,6 +75,9 @@ clipboard with one click.
 
 - **History size** - maximum number of entries kept in the clipboard
   history (default 10, range 1-100).
+- **Exclude secrets from history** - when enabled (default), clipboard
+  content marked as secret by password managers is not saved. Turn it off
+  if you want secret items in the history.
 - **Clear history** - button that asks for confirmation and removes all
   history entries, image originals and thumbnails.
 - **Thumbnail height** - height of image thumbnails in the history, in
@@ -92,7 +106,14 @@ clipboard with one click.
   originals and thumbnails are stored in separate subdirectories and are
   deleted when their entry is rotated out or the history is cleared.
   Clipboard content is therefore stored on disk (in a private user
-  directory) until it is cleared.
+  directory, files mode 0600) until it is cleared.
+- Secret filtering depends on the MIME hints set by the source
+  application. Password managers set them; browser extensions usually do
+  not. Disable "Exclude secrets from history" to keep secrets in the
+  history.
+- Clipboard items larger than 4 MiB (text) or 32 MiB (image) are skipped
+  with a log message; they are never stored truncated. Images with more
+  than 40 million pixels are rejected.
 - The history keeps the configured number of entries (default 10, maximum
   100). Clipboard items that offer only unsupported formats are ignored.
 

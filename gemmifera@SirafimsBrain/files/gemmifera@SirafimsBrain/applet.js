@@ -20,7 +20,7 @@ let _ = function(str) {
 };
 
 // Loaded in main() after the applet directory is added to imports.searchPath.
-let History = null;
+let HistoryStore = null;
 let Clipboard = null;
 
 const PREVIEW_HEIGHT = 100;
@@ -65,15 +65,21 @@ class GemmiferaApplet extends Applet.IconApplet {
         this._previewOwner = null;
         this._previewToken = 0;
         this._history = null;
+        this._historyChangedBound = null;
         this._watcher = null;
         this._destroyed = false;
+        this._menuDirty = false;
 
         this._createBadges();
 
         this.menu = new Applet.AppletPopupMenu(this, orientation);
         this._menuManager.addMenu(this.menu);
         this.menu.connect("open-state-changed", (menu, open) => {
-            if (!open) {
+            if (open) {
+                if (this._menuDirty) {
+                    this._rebuildMenu();
+                }
+            } else {
                 this._hidePreview();
             }
         });
@@ -83,6 +89,7 @@ class GemmiferaApplet extends Applet.IconApplet {
         this._settings = new Settings.AppletSettings(this, metadata.uuid, instance_id);
         this._settings.bind("thumbnail-height", "thumbnailHeight", () => this._onThumbnailHeightChanged());
         this._settings.bind("history-size", "historySize", () => this._onHistorySizeChanged());
+        this._settings.bind("exclude-secrets", "excludeSecrets", () => this._onExcludeSecretsChanged());
         this._settings.bind("key-toggle", "keyToggle", () => this._bindHotkey());
         this._settings.bind("count-text-color", "countTextColor", () => this._updateBadges());
         this._settings.bind("count-image-color", "countImageColor", () => this._updateBadges());
@@ -90,11 +97,15 @@ class GemmiferaApplet extends Applet.IconApplet {
         this._bindHotkey();
 
         // The index is loaded asynchronously; _onHistoryChanged refreshes the
-        // badges and an open menu when loading finishes.
-        this._history = new History(this._historySize(), () => this._onHistoryChanged());
+        // badges and marks an open menu dirty when loading finishes. The
+        // History store is shared between applet objects in this process.
+        this._historyChangedBound = () => this._onHistoryChanged();
+        this._history = HistoryStore.acquireHistory(this._historySize(), this._historyChangedBound);
         this._updateBadges();
 
-        this._watcher = new Clipboard.ClipboardWatcher((content) => this._onClipboardContent(content));
+        this._watcher = new Clipboard.ClipboardWatcher(
+            (content) => this._onClipboardContent(content),
+            { excludeSecrets: this.excludeSecrets !== false });
         if (!this._watcher.start()) {
             global.logError("Gemmifera: clipboard monitoring is not available in this session");
         } else {
@@ -193,6 +204,12 @@ class GemmiferaApplet extends Applet.IconApplet {
         }
     }
 
+    _onExcludeSecretsChanged() {
+        if (this._watcher) {
+            this._watcher.setExcludeSecrets(this.excludeSecrets !== false);
+        }
+    }
+
     _onClearHistoryRequested(value) {
         // The custom settings button writes a positive timestamp. Zero is the
         // schema default and is ignored so "Reset to defaults" keeps history.
@@ -210,7 +227,9 @@ class GemmiferaApplet extends Applet.IconApplet {
         this._hidePreview();
         this._updateBadges();
         if (this.menu && this.menu.isOpen) {
-            this._rebuildMenu();
+            // Do not destroy menu items under the pointer or an active
+            // keyboard grab; the open menu is rebuilt on its next open.
+            this._menuDirty = true;
         }
     }
 
@@ -297,6 +316,7 @@ class GemmiferaApplet extends Applet.IconApplet {
         if (this.menu.isOpen) {
             this.menu.close(true);
         } else {
+            this._menuDirty = false;
             this._rebuildMenu();
             this.menu.open(true);
         }
@@ -314,6 +334,7 @@ class GemmiferaApplet extends Applet.IconApplet {
     }
 
     _rebuildMenu() {
+        this._menuDirty = false;
         this._hidePreview();
         for (const item of this._items) {
             item.destroy();
@@ -471,6 +492,9 @@ class GemmiferaApplet extends Applet.IconApplet {
 
     _restoreEntry(entry) {
         this.menu.close(true);
+        if (!this._history) {
+            return;
+        }
         if (entry.kind === "text") {
             this._history.readText(entry, (text) => {
                 if (this._destroyed || text === null || !this._history) {
@@ -501,15 +525,24 @@ class GemmiferaApplet extends Applet.IconApplet {
         });
     }
 
-    on_panel_height_changed() {
-        if (this._iconStack) {
-            const iconSize = this._iconSizeForBadges();
-            this._iconStack.set_size(iconSize, iconSize);
-            if (this._applet_icon) {
-                this._applet_icon.set_position(0, 0);
-            }
-            this._updateBadges();
+    _resizeIconStack(size) {
+        if (!this._iconStack) {
+            return;
         }
+        const iconSize = size > 0 ? size : this._iconSizeForBadges();
+        this._iconStack.set_size(iconSize, iconSize);
+        if (this._applet_icon) {
+            this._applet_icon.set_position(0, 0);
+        }
+        this._updateBadges();
+    }
+
+    on_panel_height_changed() {
+        this._resizeIconStack(0);
+    }
+
+    on_panel_icon_size_changed(size) {
+        this._resizeIconStack(size);
     }
 
     on_applet_clicked(event) {
@@ -544,10 +577,17 @@ class GemmiferaApplet extends Applet.IconApplet {
             }
             this._items = [];
         }
-        // The history stays on disk between Cinnamon sessions.
+        if (this.menu) {
+            this.menu.destroy();
+            this.menu = null;
+        }
+        // The history stays on disk between Cinnamon sessions. Releasing the
+        // shared store flushes the pending index synchronously and cancels
+        // queued work when the last applet object in the process is gone.
         if (this._history) {
-            this._history.flush();
+            HistoryStore.releaseHistory(this._history, this._historyChangedBound);
             this._history = null;
+            this._historyChangedBound = null;
         }
         this._settings.finalize();
     }
@@ -566,7 +606,7 @@ function main(metadata, orientation, panel_height, instance_id) {
         imports.searchPath.unshift(libPath);
     }
     Clipboard = imports.gemmiferaClipboard;
-    History = imports.gemmiferaHistory.History;
+    HistoryStore = imports.gemmiferaHistory;
 
     return new GemmiferaApplet(metadata, orientation, panel_height, instance_id);
 }

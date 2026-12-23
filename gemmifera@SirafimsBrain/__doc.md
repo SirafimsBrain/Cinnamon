@@ -1,6 +1,6 @@
 # Gemmifera - technical documentation
 
-> Status: **persistent history, responsive storage (0.2.1).** A native
+> Status: **persistent history, responsive storage, secret filtering (0.3.1).** A native
 > Cinnamon clipboard history applet. It monitors clipboard owner changes and
 > reads clipboard data through Cinnamon/Muffin's `Meta.Selection`, keeps text
 > and image entries in a persistent history across Cinnamon sessions, writes
@@ -12,8 +12,9 @@
 > and count colours. Full text originals, full-size image originals and
 > thumbnails are stored in separate files; the index keeps short text
 > previews only, and all file I/O, image decoding and hashing of large
-> payloads are asynchronous so the Cinnamon main loop stays responsive. No
-> external tools or third-party libraries are used.
+> payloads are asynchronous so the Cinnamon main loop stays responsive.
+> Password-manager secrets are skipped by default with a user setting to
+> keep them. No external tools or third-party libraries are used.
 
 Project documentation (not shipped to users): this file lives in the spice
 root (`gemmifera@SirafimsBrain/__doc.md`), outside `files/`, like
@@ -38,7 +39,7 @@ written for forward migration to Cinnamon 6.8 on both X11 and Wayland.
 | UUID (directory names everywhere) | `gemmifera@SirafimsBrain` |
 | Display name (`metadata.json:name`) | `Gemmifera` |
 | Author (`info.json:author`, GitHub user) | `SirafimsBrain` |
-| Version (`metadata.json:version`) | `0.2.1` (bump rules: see repo `AGENTS.md`) |
+| Version (`metadata.json:version`) | `0.3.1` (bump rules: see repo `AGENTS.md`) |
 | License | GPLv3 (repo root `LICENSE`) |
 | Repository | https://github.com/SirafimsBrain/Cinnamon |
 
@@ -170,12 +171,20 @@ gemmifera@SirafimsBrain/
    `Meta.Selection` from `global.display`, connects to `owner-changed` and
    ignores primary/DND, ownerless and self-generated events. On every
    clipboard change it increments a generation counter (stale async reads
-   are ignored), reads `get_mimetypes()` and chooses an image MIME first
-   (`image/png`, `image/jpeg`, `image/webp`, `image/bmp`, `image/tiff`,
-   `image/gif`, then any `image/*`) or a text MIME
+   are ignored), reads    `get_mimetypes()` and checks for secret hints first (when
+   `exclude-secrets` is enabled): `x-kde-passwordManagerHint`,
+   `application/x-kde-passwordManagerHint`, `org.nspasteboard.ConcealedType`,
+   `org.nspasteboard.TransientType` and any MIME containing
+   `ExcludeClipboardContentFromMonitorProcessing`. Matching content is not
+   read and not stored. Otherwise the watcher chooses a whitelisted image
+   MIME (`image/png`, `image/jpeg`, `image/webp`, `image/bmp`, `image/tiff`,
+   `image/gif`; there is no `image/*` fallback, so SVG and unknown formats
+   never reach the image loader) or a text MIME
    (`text/plain;charset=utf-8`, `UTF8_STRING`, `text/plain`). Data is read
    with `transfer_async()` into a resizable `Gio.MemoryOutputStream`; limits
-   are 32 MiB for images and 4 MiB for text. Text bytes are passed to the
+   are 32 MiB for images and 4 MiB for text. The transfer requests limit + 1
+   bytes and an item that reaches the extra byte is skipped with a log
+   message instead of being stored truncated. Text bytes are passed to the
    history unchanged together with the decoded string. `runOwnChange()`
    wraps the applet's own `St.Clipboard` writes with a flag because
    `owner-changed` is emitted synchronously from `set_text()`/`set_content()`:
@@ -186,8 +195,14 @@ gemmifera@SirafimsBrain/
 2. `lib/gemmiferaHistory.js` (`History`) keeps the configured number of
    entries (default 10, maximum 100) in memory, newest first. Duplicate
    entries (identity is a SHA-256 checksum of the stored bytes) are promoted
-   to the top instead of added again. Storage is persistent under
-   `~/.local/share/gemmifera@SirafimsBrain/` (directories mode `0700`):
+   to the top instead of added again. One `History` object is shared by all
+   applet objects in the Cinnamon process through `acquireHistory()` /
+   `releaseHistory()` reference counting (the module is cached for the
+   process lifetime, and an applet reload can briefly overlap two objects);
+   a shared store prevents two writers from replacing or cleaning each
+   other's files. Storage is persistent under
+   `~/.local/share/gemmifera@SirafimsBrain/` (directories mode `0700`, all
+   files created with `Gio.FileCreateFlags.PRIVATE`, mode `0600`):
    - `history.json` - index version 2: text entries store `textName`, a
      short `preview` (at most 160 characters), `length` and `checksum`;
      image entries store MIME, file names, original dimensions and checksum.
@@ -200,19 +215,31 @@ gemmifera@SirafimsBrain/
    - `thumbnails/` - small 16:9 fitted preview sources (`thumb-<id>.png`,
      fitted into 284x160, enough for the largest thumbnail and the 100 px
      preview).
-   On start the index and the three directory listings are read
-   asynchronously. Entries whose files are missing are dropped, files not
-   referenced by any entry are removed, and the list is trimmed to the
-   configured limit. A version 1 history (0.2.0, full text inline) is
-   migrated automatically: each text is written to `texts/` and the index is
-   rewritten as version 2. Index saves are debounced by 400 ms and written
-   atomically with `Gio.File.replace_contents_bytes_async()`, which replaces
-   the file through a temporary file and a rename; a save requested while
-   another write is in flight is repeated after it finishes. `flush()`
-   writes a pending index immediately when the applet is removed. Entries
-   removed by rotation or clearing have their text, original and preview
-   files deleted asynchronously. The legacy 0.1.0 session cache in
-   `~/.cache/gemmifera@SirafimsBrain/` is cleaned at startup.
+   On start the index size is queried first: an index larger than 2 MiB is
+   ignored and logged instead of being read and parsed on the main loop. The
+   index and the three directory listings are read asynchronously. Entries
+   whose files are missing are dropped, files not referenced by any entry
+   are removed, and the list is trimmed to the configured limit. Because the
+   history is limited by count, loading stops after the configured number of
+   valid records (at most 100) and the rest of an oversized index is
+   ignored. File and record names are validated explicitly (`SAFE_NAME` and
+   a `.`/`..` rejection), and all filename sets use `Object.create(null)` so
+   names such as `constructor` cannot collide with prototype properties. A
+   version 1 history (0.2.0, full text inline) is migrated automatically:
+   each text is written to `texts/` and the index is rewritten as version 2.
+   Index saves are debounced by 400 ms and written atomically with
+   `Gio.File.replace_contents_bytes_async()`, which replaces the file
+   through a temporary file and a rename; a save requested while another
+   write is in flight is repeated after it finishes, and a pending async
+   write is cancelled when the store is destroyed. `flush()` writes a
+   pending index synchronously (the index is small) when the last applet
+   object is removed, so the latest state is on disk before the object goes
+   away. `destroy()` cancels the debounce timer, queued jobs and in-flight
+   index writes, bumps the generation so late callbacks are ignored, and
+   drops all listeners. Entries removed by rotation or clearing have their
+   text, original and preview files deleted asynchronously. The legacy 0.1.0
+   session cache in `~/.cache/gemmifera@SirafimsBrain/` is cleaned at
+   startup.
 3. `applet.js` (`GemmiferaApplet`) extends `Applet.IconApplet`. Left click
    or the keybinding rebuilds and toggles `Applet.AppletPopupMenu`. The
    history box is inside an `St.ScrollView` (`NEVER`/`AUTOMATIC` policy)
@@ -223,7 +250,10 @@ gemmifera@SirafimsBrain/
    `round(height * 16 / 9)` and load the cached preview with
    `St.TextureCache.load_image_from_file_async(previewPath, width, height)`
    which fits the image proportionally inside the box. A handle check
-   prevents stale callbacks after a menu rebuild.
+   prevents stale callbacks after a menu rebuild. History changes while the
+   menu is open only mark it dirty (`_menuDirty`); the list is rebuilt on
+   the next open instead of destroying items under the pointer or an active
+   grab.
 4. Panel count badges: `_createBadges()` replaces the icon box child with a
    non-filling centred `St.Bin` containing a square `St.Widget` with a
    `Clutter.FixedLayout`. The original `St.Icon` is placed at `(0, 0)`, and
@@ -236,8 +266,9 @@ gemmifera@SirafimsBrain/
    (`round(iconSize * 0.5)`, 12 px for the 24 px panel icon) and is reduced
    in 1 px steps (minimum 8 px) only while both labels side by side would
    exceed the icon width; positions are calculated after the final font
-   size, so the counts never overlap. `on_panel_height_changed()` updates
-   the square size, position and font after a panel resize.
+   size, so the counts never overlap. `on_panel_height_changed()` and
+   `on_panel_icon_size_changed(size)` update the square size, position and
+   font after a panel resize or an icon size change.
 5. Active entry marker: each `PopupBaseMenuItem` toggles Cinnamon's standard
    menu dot with `menuItem.setShowDot(active)` on its `active-changed`
    signal (hover or keyboard focus). The dot sits to the left of the item
@@ -252,6 +283,9 @@ gemmifera@SirafimsBrain/
    `runOwnChange()`. The entry is promoted when the write happens and the
    self-generated `owner-changed` event is suppressed, so there is no second
    read or checksum. Read errors are logged and the menu is already closed.
+   `on_applet_removed_from_panel()` also destroys the applet popup menu (it
+   is added to `Main.uiGroup`), stops the watcher, destroys the preview
+   actor and releases the shared history store.
 
 ### 4.2 UI and theming
 
@@ -305,10 +339,12 @@ clipboard. Version 0.2.1 changes:
 - image originals are written verbatim asynchronously with
   `replace_contents_bytes_async()` and never decoded at full resolution;
   the preview is decoded directly at thumbnail size with
-  `GdkPixbuf.Pixbuf.new_from_stream_at_scale_async()` (worker thread) and
-  finished with `new_from_stream_finish()` (the shared finish function for
-  both stream loaders); original dimensions come from
-  `GdkPixbuf.Pixbuf.get_file_info_async()`, which reads only the header;
+  `GdkPixbuf.Pixbuf.new_from_stream_at_scale_async()` and finished with
+  `new_from_stream_finish()` (the shared finish function for both stream
+  loaders); original dimensions and format come from
+  `GdkPixbuf.Pixbuf.get_file_info_async()`, which reads only the header,
+  and the decode starts only after the format, dimension and pixel-count
+  checks pass;
 - text previews are built from the first 1024 characters only and stored
   in the index; menu rebuilds and index saves never touch full texts;
 - full texts live in `texts/`, image originals in `originals/`, previews in
@@ -342,16 +378,17 @@ timer, maximum gap while copying through `St.Clipboard.set_content`):
 6-11 ms; index for 8 entries with full history - 2.2 KB. Residual
 main-thread costs are the clipboard buffer copies (a few ms per megabyte),
 the chunked hashing (about 2 ms per chunk) and
-`St.Clipboard.set_text()`/`set_content()` on restore; image decoding runs
-in a gdk-pixbuf worker thread inside the Cinnamon process, so it no longer
-blocks the main loop.
+`St.Clipboard.set_text()`/`set_content()` on restore; image decoding is
+done asynchronously by gdk-pixbuf inside the Cinnamon process, so the full
+image is no longer decoded synchronously on the main loop.
 
 ### 4.4 Settings, tabs and keybinding
 
 `settings-schema.json` uses a `layout` with three pages:
 
-- **Settings** (page-general): History (`history-size`, `clear-history`),
-  Thumbnails (`thumbnail-height`) and Shortcuts (`key-toggle`).
+- **Settings** (page-general): History (`history-size`, `exclude-secrets`,
+  `clear-history`), Thumbnails (`thumbnail-height`) and Shortcuts
+  (`key-toggle`).
 - **Display** (page-display): "Counts on the panel icon"
   (`count-text-color`, `count-image-color`).
 - **About** (page-about): `about-icon` (`AboutIcon.py` + `about.png`),
@@ -363,13 +400,14 @@ Keys:
 | Key | Type | Default | Purpose |
 |---|---|---|---|
 | `history-size` | spinbutton | `10` | maximum number of history entries, range 1-100; lowering it trims and deletes the oldest entries and their image files immediately |
+| `exclude-secrets` | checkbox | `true` | when enabled, clipboard content whose MIME list contains a secret hint (`x-kde-passwordManagerHint`, `application/x-kde-passwordManagerHint`, `org.nspasteboard.ConcealedType`, `org.nspasteboard.TransientType`, or `ExcludeClipboardContentFromMonitorProcessing`) is neither read nor stored; the running watcher is updated immediately when the setting changes. Disable it to keep secrets in the history |
 | `clear-history` | custom | `0` | `ClearHistory.py`: button "Clear history" opens a warning `Gtk.MessageDialog` "Are you sure you want to clear the history?"; on Yes it writes a positive timestamp to the key through `JSONSettingsHandler.set_value()`, which updates the running applet via `org.Cinnamon.updateSetting`; zero/empty values (schema reset) are ignored by the applet |
 | `thumbnail-height` | spinbutton | `64` | thumbnail height in pixels, 24-160, step 8; changing it while the menu is open rebuilds the history |
 | `key-toggle` | keybinding | `<Super><Alt>v` | registered with `Main.keybindingManager.addXletHotKey(this, "gemmifera-toggle", ...)`; re-registered on setting changes and removed together with the applet |
 | `count-text-color` | colorchooser | `#ffffff` | colour of the text-entry count at the top left of the panel icon |
 | `count-image-color` | colorchooser | `#ffffff` | colour of the image-entry count at the top right of the panel icon |
 | `about-icon` | custom | `""` | `AboutIcon.py` shows `about.png` |
-| `about-description`, `about-version` | label | - | About tab text (Version 0.2.1) |
+| `about-description`, `about-version` | label | - | About tab text (Version 0.3.1) |
 
 The custom widget receives the already translated `description` and
 `tooltip` from `xlet-settings`; the confirmation dialog text is translated
@@ -392,22 +430,71 @@ inside `ClearHistory.py` with the spice gettext domain.
   the Python `polib` module is missing, so the `.pot` is maintained
   manually and validated with `msgfmt -c` and `validate-spice`.
 
+### 4.6 Hardening (0.3.1)
+
+- Secret filtering: `ClipboardWatcher` checks the MIME list before reading
+  any data and skips content with password-manager hints while the
+  `exclude-secrets` setting is enabled (default `true`). The setting is
+  applied to the running watcher immediately.
+- Private storage: every stored file is created with
+  `Gio.FileCreateFlags.PRIVATE` (mode `0600`) in directories created with
+  mode `0700`.
+- Bounded queue and memory: `addText()` builds the preview and length when
+  the item is enqueued, so the queue keeps one byte payload and not a second
+  copy of a large string. The pending queue is capped at 20 jobs; items
+  beyond that are skipped with a log message.
+- Safe names and dictionaries: `_isSafeName()` rejects `.` and `..` in
+  addition to the character whitelist, and all filename sets
+  (`originals`, `thumbnails`, `texts`, keep sets, `_activeFiles`) use
+  `Object.create(null)` so names like `constructor` or `toString` cannot
+  collide with prototype properties.
+- Bounded index loading: the index file size is checked before reading
+  (over 2 MiB is ignored) and record processing stops at the configured
+  entry limit, which matches the count-based history design (maximum 100
+  entries).
+- Image input checks: the `image/*` fallback was removed, the file header
+  is checked for SVG and dimensions before the preview decode starts, and
+  images over 40 million pixels are rejected.
+- Cleanup: chunked `GLib.Checksum` objects are freed, cancellation checks
+  stop chunked hashing and migration after `destroy()`, and the shared
+  store cancels a pending index write before the synchronous final flush.
+
 ## 5. Limitations and design decisions
 
 - History persists between Cinnamon sessions under
   `~/.local/share/gemmifera@SirafimsBrain/` (`history.json`, `texts/`,
   `originals/`, `thumbnails/`). Text clipboard content and image files
-  therefore remain on disk in a private (mode `0700`) user directory until
-  rotated out or cleared. Applet removal no longer deletes history.
+  therefore remain on disk in a private (mode `0700`) user directory with
+  files created as mode `0600` until rotated out or cleared. Applet removal
+  no longer deletes history.
 - `history.json` (version 2) stores text previews and image metadata only;
   full texts, image originals and thumbnails are separate files in separate
   directories. Text bytes and image originals are copied from the clipboard
   without re-encoding; previews are fitted PNG files generated with
   `GdkPixbuf`. Version 1 indexes are migrated automatically on startup.
-- Image decoding and PNG encoding of the small preview run in a gdk-pixbuf
-  worker thread inside the Cinnamon process; the remaining main-thread work
-  is limited to small buffer copies, chunked hashing and clipboard writes.
+- Image decoding and PNG encoding of the small preview are done
+  asynchronously by gdk-pixbuf inside the Cinnamon process; the remaining
+  main-thread work is limited to small buffer copies, chunked hashing and
+  clipboard writes.
 - Image clipboard data is capped at 32 MiB and text at 4 MiB per entry.
+  Items that reach the limit (read limit + 1 bytes) are skipped with a log
+  message and are never stored truncated.
+- Only the whitelisted raster image MIME types are accepted; SVG and
+  unknown `image/*` formats are ignored. Before decoding, the header is
+  checked: SVG formats are rejected and images over 40 million pixels
+  (for example a compressed image bomb) are skipped.
+- Secrets marked by password managers are ignored while `exclude-secrets`
+  is enabled (the default). The filter relies on MIME hints set by the
+  source application; browser extensions usually do not set them, so the
+  option does not see secrets copied from browsers.
+- The restore path writes one MIME type only because
+  `St.Clipboard.set_content` creates a memory selection source with one
+  MIME type; multi-format clipboard entries (for example text + HTML) are
+  not restored as multi-format. `Meta.Selection` does not report the source
+  application, so filtering by source application is not possible.
+- The applet declares `max-instances: 1`; the shared `History` store with
+  reference counting also keeps a reloading applet object and a new one
+  from writing the same files at the same time.
 - Only the `CLIPBOARD` selection is tracked; `PRIMARY` and DND are ignored.
 - Unsupported clipboard formats (files, rich HTML-only content, etc.) are
   ignored. If a source offers both text and image, the image is preferred.
@@ -445,6 +532,15 @@ Checks on the final sources:
 | `xlet-settings applet gemmifera@SirafimsBrain` (tabs Settings, Display, About) | opens with all tabs and widgets, no stderr errors |
 | Cinnamon restart and applet load | no Gemmifera/TypeError errors in `~/.xsession-errors` |
 | standalone `cjs` tests of `History` with an isolated `XDG_DATA_HOME` (0.2.1) | 21/21 checks passed: v1 migration, index v2 previews only, chunked SHA-256 equals full SHA-256, duplicate dedup, queue order, verbatim text/image bytes, 284x160 preview, limit trim, reload, clear |
+| standalone `cjs` tests of `History` and `ClipboardWatcher` (0.3.1) | 13/13 History checks and 7/7 ClipboardWatcher checks passed: shared store and ref count, synchronous flush on destroy, file mode `0600`, SVG rejection, bad index names, >2 MiB index ignored, secret hint skipped, option off keeps secret, no `image/*` fallback, oversized text skipped |
+
+Live test results in Cinnamon 6.6.9 / X11 (2026-12-23, 0.3.1):
+
+- Restart load: settings upgraded for `exclude-secrets`, applet loaded in
+  14 ms with no errors in `~/.xsession-errors`; runtime state showed
+  `excludeSecrets = true`, watcher `_excludeSecrets = true`, one shared
+  history listener, limit 10 and the store not destroyed. The settings
+  window with the new checkbox was not opened visually.
 
 Live test results in Cinnamon 6.6.9 / X11 (2026-12-23, 0.2.1):
 
