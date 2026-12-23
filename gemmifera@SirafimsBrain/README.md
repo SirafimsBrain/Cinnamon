@@ -1,11 +1,12 @@
 # Gemmifera
 
 Clipboard history applet for the Cinnamon desktop (Linux Mint / LMDE).
-Gemmifera watches the clipboard, keeps a persistent history of copied text
-and images across Cinnamon sessions, and lets you put any entry back on the
+Gemmifera watches the clipboard, keeps a history of copied text
+and images (persistent across Cinnamon sessions by default, or in memory
+only if you enable that option), and lets you put any entry back on the
 clipboard with one click.
 
-> **Status: under development (0.3.1).** Developed and tested on
+> **Status: under development (0.4.1).** Developed and tested on
 > Cinnamon 6.6.9 / X11 (LMDE 7). Cinnamon 6.8 / Wayland compatibility is
 > designed in through Cinnamon's own selection API, but has not been tested
 > on a 6.8 system yet. See `__doc.md` in this directory for the technical
@@ -41,6 +42,13 @@ clipboard with one click.
 - Secrets marked by password managers (MIME hints such as
   `x-kde-passwordManagerHint` with value `secret`) are ignored by default
   and can be allowed with the "Exclude secrets from history" setting
+- Optional memory-only mode ("Keep history only in memory" setting, off by
+  default): entries are then kept in RAM only, nothing is written to disk,
+  and the history is lost when Cinnamon closes; turning it on deletes the
+  stored history files
+- Each entry can be pinned so rotation never removes it (the history can
+  then exceed the configured size), or deleted individually from the menu;
+  restoring an entry shows a short notification, as does a failed restore
 - History size is configurable in the applet settings (default 10 entries,
   maximum 100); the oldest entries are removed when the limit is reached.
   Because the history is limited by count, index loading never processes
@@ -78,6 +86,10 @@ clipboard with one click.
 - **Exclude secrets from history** - when enabled (default), clipboard
   content marked as secret by password managers is not saved. Turn it off
   if you want secret items in the history.
+- **Keep history only in memory** - when enabled, nothing is written to
+  disk: the history lives in RAM and is lost when Cinnamon closes, and the
+  previously stored history files are deleted. Off by default (history is
+  stored on disk).
 - **Clear history** - button that asks for confirmation and removes all
   history entries, image originals and thumbnails.
 - **Thumbnail height** - height of image thumbnails in the history, in

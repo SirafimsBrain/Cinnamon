@@ -32,6 +32,23 @@ const SECRET_MIMES = [
 const MAX_TEXT_BYTES = 4 * 1024 * 1024;
 const MAX_IMAGE_BYTES = 32 * 1024 * 1024;
 
+// The preferred text MIME is text/plain;charset=utf-8; decode explicitly
+// as UTF-8 (with replacement characters for invalid sequences) when
+// TextDecoder is available instead of relying on ByteArray defaults.
+function _decodeTextBytes(bytes) {
+    if (!bytes) {
+        return "";
+    }
+    if (typeof TextDecoder === "function") {
+        try {
+            return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+        } catch (e) {
+            // Fall through to the ByteArray decoder below.
+        }
+    }
+    return ByteArray.toString(bytes);
+}
+
 function _pickMime(mimes, preferred) {
     for (let i = 0; i < preferred.length; i++) {
         if (mimes.indexOf(preferred[i]) !== -1) {
@@ -180,7 +197,7 @@ var ClipboardWatcher = class ClipboardWatcher {
                 global.logError("Gemmifera: clipboard text exceeds the 4 MiB limit; item skipped");
                 return;
             }
-            const text = ByteArray.toString(bytes);
+            const text = _decodeTextBytes(bytes);
             if (text.length === 0) {
                 return;
             }
