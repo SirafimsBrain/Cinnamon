@@ -1,7 +1,13 @@
-// Persistent clipboard history and image storage for Gemmifera.
+// Persistent clipboard history and file storage for Gemmifera.
 // The index (history.json) lives in ~/.local/share/gemmifera@SirafimsBrain/.
-// Full-size image originals are stored in originals/ and their small 16:9
-// preview sources in thumbnails/, so originals and thumbnails are kept apart.
+// Full-size image originals are stored verbatim in originals/, small 16:9
+// preview sources in thumbnails/, and full text entries in texts/. The index
+// keeps only short text previews, so menu rebuilds and index saves never
+// touch large clipboard payloads. All file content reads, writes and deletes
+// are asynchronous through the GLib main loop, large payload checksums are
+// computed in small idle chunks, and clipboard items are processed one at a
+// time from a queue. The Cinnamon main thread is not blocked on storage I/O,
+// image decoding or multi-megabyte hashing.
 
 const Gio = imports.gi.Gio;
 const GLib = imports.gi.GLib;
@@ -10,12 +16,16 @@ const ByteArray = imports.byteArray;
 
 const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 100;
-// Cached preview source used for both thumbnails and the hover preview. It
-// is fitted into a 16:9 box high enough for the largest configured
-// thumbnail (160 px) and the 100 px preview, so St.TextureCache can scale it
-// down on demand.
+const INDEX_VERSION = 2;
+// Preview source shared by the menu thumbnail and the hover preview. The
+// image is decoded at this size directly (never at full resolution), enough
+// for the largest configured thumbnail (160 px) and the 100 px preview.
 const PREVIEW_SOURCE_HEIGHT = 160;
 const PREVIEW_SOURCE_WIDTH = Math.round(PREVIEW_SOURCE_HEIGHT * 16 / 9);
+const TEXT_PREVIEW_SCAN = 1024;
+const TEXT_PREVIEW_LENGTH = 160;
+const CHECKSUM_CHUNK_BYTES = 256 * 1024;
+const SAVE_DELAY_MS = 400;
 const SAFE_NAME = /^[A-Za-z0-9._-]+$/;
 
 function _extensionForMime(mime) {
@@ -37,9 +47,172 @@ function _clampLimit(value) {
     return Math.min(MAX_LIMIT, limit);
 }
 
-function _fileExists(path) {
-    return GLib.file_test(path, GLib.FileTest.EXISTS) &&
-        GLib.file_test(path, GLib.FileTest.IS_REGULAR);
+function _isNotFound(error) {
+    return error instanceof GLib.Error && error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND);
+}
+
+function _formatTextPreview(text) {
+    // Only the beginning of the text is inspected. Replacing whitespace in a
+    // multi-megabyte string for every menu rebuild blocked the main thread.
+    const sample = text.length > TEXT_PREVIEW_SCAN ? text.slice(0, TEXT_PREVIEW_SCAN) : text;
+    let preview = sample.replace(/\s+/g, " ").trim();
+    if (!preview) {
+        preview = sample.replace(/[\r\n\t]+/g, " ").trim();
+    }
+    if (preview.length > TEXT_PREVIEW_LENGTH) {
+        preview = preview.slice(0, TEXT_PREVIEW_LENGTH - 3) + "...";
+    }
+    return preview;
+}
+
+// Computes a SHA-256 checksum. Small payloads are hashed at once; large ones
+// in CHECKSUM_CHUNK_BYTES slices scheduled from idle callbacks so the main
+// loop stays responsive (hashing 14 MB at once took about 105 ms).
+function _checksumBytesAsync(bytes, callback) {
+    const total = bytes.length;
+    if (total <= CHECKSUM_CHUNK_BYTES) {
+        try {
+            callback(null, GLib.compute_checksum_for_bytes(GLib.ChecksumType.SHA256, GLib.Bytes.new(bytes)));
+        } catch (e) {
+            callback(e);
+        }
+        return;
+    }
+    let checksum = null;
+    try {
+        checksum = new GLib.Checksum(GLib.ChecksumType.SHA256);
+    } catch (e) {
+        callback(e);
+        return;
+    }
+    let offset = 0;
+    const step = () => {
+        try {
+            const end = Math.min(total, offset + CHECKSUM_CHUNK_BYTES);
+            checksum.update(bytes.subarray(offset, end));
+            offset = end;
+        } catch (e) {
+            callback(e);
+            return;
+        }
+        if (offset < total) {
+            GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+                step();
+                return GLib.SOURCE_REMOVE;
+            });
+            return;
+        }
+        try {
+            callback(null, checksum.get_string());
+        } catch (e) {
+            callback(e);
+        }
+    };
+    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+        step();
+        return GLib.SOURCE_REMOVE;
+    });
+}
+
+function _writeBytesAsync(path, bytes, callback) {
+    const done = callback || function() {};
+    try {
+        Gio.File.new_for_path(path).replace_contents_bytes_async(
+            bytes, null, false, Gio.FileCreateFlags.REPLACE_DESTINATION, null,
+            (file, result) => {
+                try {
+                    file.replace_contents_finish(result);
+                    done(null);
+                } catch (e) {
+                    done(e);
+                }
+            });
+    } catch (e) {
+        done(e);
+    }
+}
+
+function _deleteAsync(path, callback) {
+    const done = callback || function() {};
+    try {
+        Gio.File.new_for_path(path).delete_async(GLib.PRIORITY_DEFAULT_IDLE, null, (file, result) => {
+            try {
+                file.delete_finish(result);
+            } catch (e) {
+                if (!_isNotFound(e)) {
+                    global.logError("Gemmifera: could not delete " + path + ": " + e.message);
+                }
+            }
+            done();
+        });
+    } catch (e) {
+        done();
+    }
+}
+
+function _readContentsAsync(path, callback) {
+    try {
+        Gio.File.new_for_path(path).load_contents_async(null, (file, result) => {
+            try {
+                const [ok, contents] = file.load_contents_finish(result);
+                if (!ok) {
+                    callback(new Error("read failed"));
+                    return;
+                }
+                callback(null, contents);
+            } catch (e) {
+                callback(e);
+            }
+        });
+    } catch (e) {
+        callback(e);
+    }
+}
+
+function _listNamesAsync(dirPath, callback) {
+    try {
+        Gio.File.new_for_path(dirPath).enumerate_children_async(
+            "standard::name", Gio.FileQueryInfoFlags.NONE, GLib.PRIORITY_DEFAULT_IDLE, null,
+            (file, result) => {
+                let enumerator = null;
+                try {
+                    enumerator = file.enumerate_children_finish(result);
+                } catch (e) {
+                    callback(e, []);
+                    return;
+                }
+                const names = [];
+                const nextBatch = () => {
+                    enumerator.next_files_async(64, GLib.PRIORITY_DEFAULT_IDLE, null, (source, res) => {
+                        let infos = null;
+                        let failure = null;
+                        try {
+                            infos = source.next_files_finish(res);
+                        } catch (e) {
+                            failure = e;
+                        }
+                        if (failure || !infos || infos.length === 0) {
+                            enumerator.close_async(GLib.PRIORITY_DEFAULT_IDLE, null, (source2, res2) => {
+                                try {
+                                    source2.close_finish(res2);
+                                } catch (e) {
+                                    // Ignore close errors after a completed listing.
+                                }
+                                callback(failure, names);
+                            });
+                            return;
+                        }
+                        for (const info of infos) {
+                            names.push(info.get_name());
+                        }
+                        nextBatch();
+                    });
+                };
+                nextBatch();
+            });
+    } catch (e) {
+        callback(e, []);
+    }
 }
 
 var History = class History {
@@ -47,111 +220,69 @@ var History = class History {
         this._limit = _clampLimit(limit);
         this._items = [];
         this._counter = 0;
+        this._order = 0;
+        this._generation = 0;
+        this._jobs = [];
+        this._jobRunning = false;
+        this._activeFiles = {};
+        this._loaded = false;
+        this._dirty = false;
+        this._saving = false;
+        this._saveAgain = false;
+        this._saveTimer = 0;
         this._onChanged = onChanged || function() {};
         this._dir = GLib.build_filenamev([GLib.get_user_data_dir(), "gemmifera@SirafimsBrain"]);
         this._originalsDir = GLib.build_filenamev([this._dir, "originals"]);
         this._thumbnailsDir = GLib.build_filenamev([this._dir, "thumbnails"]);
+        this._textsDir = GLib.build_filenamev([this._dir, "texts"]);
         this._indexPath = GLib.build_filenamev([this._dir, "history.json"]);
+        // Directory creation is one small metadata operation; all file
+        // content I/O below is asynchronous.
         GLib.mkdir_with_parents(this._originalsDir, 0o700);
         GLib.mkdir_with_parents(this._thumbnailsDir, 0o700);
-        this._removeLegacyCache();
-        this._load();
+        GLib.mkdir_with_parents(this._textsDir, 0o700);
+        this._loadAsync();
+        this._removeLegacyCacheAsync();
     }
 
     entries() {
         return this._items;
     }
 
-    addText(text) {
-        const existing = this._items.find((entry) => entry.kind === "text" && entry.text === text);
-        if (existing) {
-            this.promote(existing);
-            return existing;
+    // Adds a text entry. rawBytes, when given, are the original clipboard
+    // bytes stored verbatim in texts/; the index keeps only the preview.
+    // The heavy work runs asynchronously; the return value is null.
+    addText(text, rawBytes) {
+        if (typeof text !== "string" || text.length === 0) {
+            return null;
         }
-        const entry = { kind: "text", text: text };
-        this._items.unshift(entry);
-        this._trim();
-        this._save();
-        this._notifyChanged();
-        return entry;
+        const dataBytes = rawBytes && rawBytes.length > 0 ? rawBytes : ByteArray.fromString(text);
+        this._enqueue({
+            kind: "text",
+            text: text,
+            dataBytes: dataBytes,
+            generation: this._generation,
+            order: ++this._order,
+        });
+        return null;
     }
 
+    // Adds an image entry. The clipboard bytes are stored untouched in
+    // originals/; the preview source is decoded asynchronously at thumbnail
+    // size (never at full resolution) and the original dimensions are read
+    // from the file header only.
     addImage(mime, bytes) {
-        let checksum = "";
-        try {
-            checksum = GLib.compute_checksum_for_bytes(GLib.ChecksumType.SHA256, GLib.Bytes.new(bytes));
-        } catch (e) {
-            global.logError("Gemmifera: could not checksum clipboard image: " + e.message);
+        if (!bytes || bytes.length === 0) {
             return null;
         }
-        const existing = this._items.find((entry) => entry.kind === "image" && entry.checksum === checksum);
-        if (existing) {
-            this.promote(existing);
-            return existing;
-        }
-
-        let pixbuf = null;
-        try {
-            const stream = Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(bytes));
-            pixbuf = GdkPixbuf.Pixbuf.new_from_stream(stream, null);
-        } catch (e) {
-            global.logError("Gemmifera: cannot decode clipboard image: " + e.message);
-            return null;
-        }
-
-        const id = Date.now() + "-" + (++this._counter);
-        const fileName = "img-" + id + "." + _extensionForMime(mime);
-        const previewName = "thumb-" + id + ".png";
-        const path = GLib.build_filenamev([this._originalsDir, fileName]);
-        const previewPath = GLib.build_filenamev([this._thumbnailsDir, previewName]);
-
-        if (!GLib.file_set_contents(path, bytes)) {
-            global.logError("Gemmifera: could not store the clipboard image");
-            return null;
-        }
-
-        let thumb = pixbuf;
-        const width = pixbuf.get_width();
-        const height = pixbuf.get_height();
-        const scale = Math.min(1, PREVIEW_SOURCE_WIDTH / width, PREVIEW_SOURCE_HEIGHT / height);
-        if (scale < 1) {
-            thumb = pixbuf.scale_simple(
-                Math.max(1, Math.round(width * scale)),
-                Math.max(1, Math.round(height * scale)),
-                GdkPixbuf.InterpType.BILINEAR);
-        }
-        let ok = false;
-        let thumbBytes = null;
-        try {
-            [ok, thumbBytes] = thumb.save_to_bufferv("png", [], []);
-        } catch (e) {
-            global.logError("Gemmifera: could not encode the image preview: " + e.message);
-        }
-        if (!ok || !thumbBytes || !GLib.file_set_contents(previewPath, thumbBytes)) {
-            global.logError("Gemmifera: could not store the image preview");
-            GLib.unlink(path);
-            if (_fileExists(previewPath)) {
-                GLib.unlink(previewPath);
-            }
-            return null;
-        }
-
-        const entry = {
+        this._enqueue({
             kind: "image",
             mime: mime,
-            fileName: fileName,
-            previewName: previewName,
-            path: path,
-            previewPath: previewPath,
-            width: width,
-            height: height,
-            checksum: checksum,
-        };
-        this._items.unshift(entry);
-        this._trim();
-        this._save();
-        this._notifyChanged();
-        return entry;
+            bytes: bytes,
+            generation: this._generation,
+            order: ++this._order,
+        });
+        return null;
     }
 
     promote(entry) {
@@ -161,7 +292,7 @@ var History = class History {
         }
         this._items.splice(index, 1);
         this._items.unshift(entry);
-        this._save();
+        this._scheduleSave();
         this._notifyChanged();
     }
 
@@ -174,70 +305,524 @@ var History = class History {
         if (!this._trim()) {
             return false;
         }
-        this._save();
+        this._scheduleSave();
         this._notifyChanged();
         return true;
     }
 
     clear() {
+        this._generation++;
+        this._jobs = [];
         for (const entry of this._items) {
             this._unlink(entry);
         }
         this._items = [];
-        this._cleanDirectory(this._originalsDir, null);
-        this._cleanDirectory(this._thumbnailsDir, null);
-        this._save();
+        this._cleanDirectoryAsync(this._originalsDir, null);
+        this._cleanDirectoryAsync(this._thumbnailsDir, null);
+        this._cleanDirectoryAsync(this._textsDir, null);
+        this._scheduleSave();
         this._notifyChanged();
     }
 
-    _load() {
-        if (_fileExists(this._indexPath)) {
-            let raw = null;
-            try {
-                const [ok, contents] = Gio.File.new_for_path(this._indexPath).load_contents(null);
-                if (ok) {
-                    raw = ByteArray.toString(contents);
+    // Reads the full stored text of an entry asynchronously for restoring it.
+    readText(entry, callback) {
+        const path = GLib.build_filenamev([this._textsDir, entry.textName]);
+        _readContentsAsync(path, (error, contents) => {
+            if (error) {
+                if (!_isNotFound(error)) {
+                    global.logError("Gemmifera: could not read the stored text: " + error.message);
                 }
-            } catch (e) {
-                global.logError("Gemmifera: could not read the history index: " + e.message);
+                callback(null);
+                return;
             }
-            if (raw !== null) {
+            callback(ByteArray.toString(contents));
+        });
+    }
+
+    // Writes a pending index now instead of waiting for the debounce timer.
+    // Used when the applet is removed from the panel.
+    flush() {
+        if (this._saveTimer) {
+            GLib.source_remove(this._saveTimer);
+            this._saveTimer = 0;
+        }
+        if (this._loaded && this._dirty) {
+            this._saveNow();
+        }
+    }
+
+    _enqueue(job) {
+        this._jobs.push(job);
+        this._nextJob();
+    }
+
+    _nextJob() {
+        if (this._jobRunning || this._jobs.length === 0) {
+            return;
+        }
+        this._jobRunning = true;
+        const job = this._jobs.shift();
+        let released = false;
+        const release = () => {
+            if (released) {
+                return;
+            }
+            released = true;
+            this._jobRunning = false;
+            this._nextJob();
+        };
+        const payload = job.kind === "text" ? job.dataBytes : job.bytes;
+        _checksumBytesAsync(payload, (error, checksum) => {
+            if (error) {
+                global.logError("Gemmifera: could not checksum clipboard content: " + error.message);
+                release();
+                return;
+            }
+            if (job.kind === "text") {
+                this._startAddText(job, checksum, release);
+            } else {
+                this._startAddImage(job, checksum, release);
+            }
+        });
+    }
+
+    _startAddText(job, checksum, release) {
+        const text = job.text;
+        job.text = null;
+        if (job.generation !== this._generation) {
+            release();
+            return;
+        }
+        const existing = this._items.find((entry) => entry.kind === "text" && entry.checksum === checksum);
+        if (existing) {
+            this.promote(existing);
+            release();
+            return;
+        }
+        const id = Date.now() + "-" + (++this._counter);
+        const textName = "text-" + id + ".txt";
+        const path = GLib.build_filenamev([this._textsDir, textName]);
+        const preview = _formatTextPreview(text);
+        const length = text.length;
+        this._activeFiles[path] = true;
+        _writeBytesAsync(path, GLib.Bytes.new(job.dataBytes), (error) => {
+            delete this._activeFiles[path];
+            if (error) {
+                global.logError("Gemmifera: could not store clipboard text: " + error.message);
+                _deleteAsync(path);
+                release();
+                return;
+            }
+            if (job.generation !== this._generation) {
+                // The history was cleared while the write was in flight.
+                _deleteAsync(path);
+                release();
+                return;
+            }
+            const entry = {
+                kind: "text",
+                textName: textName,
+                preview: preview,
+                length: length,
+                checksum: checksum,
+            };
+            this._insertEntry(entry, job.order);
+            this._trim();
+            this._scheduleSave();
+            this._notifyChanged();
+            release();
+        });
+    }
+
+    _startAddImage(job, checksum, release) {
+        if (job.generation !== this._generation) {
+            release();
+            return;
+        }
+        const existing = this._items.find((entry) => entry.kind === "image" && entry.checksum === checksum);
+        if (existing) {
+            this.promote(existing);
+            release();
+            return;
+        }
+
+        const mime = job.mime;
+        const id = Date.now() + "-" + (++this._counter);
+        const fileName = "img-" + id + "." + _extensionForMime(mime);
+        const previewName = "thumb-" + id + ".png";
+        const path = GLib.build_filenamev([this._originalsDir, fileName]);
+        const previewPath = GLib.build_filenamev([this._thumbnailsDir, previewName]);
+        const gbytes = GLib.Bytes.new(job.bytes);
+        job.bytes = null;
+
+        let originalWritten = false;
+        let previewWritten = false;
+        let infoDone = false;
+        let width = 0;
+        let height = 0;
+        let failed = false;
+
+        this._activeFiles[path] = true;
+        this._activeFiles[previewPath] = true;
+
+        const cleanup = (message) => {
+            if (failed) {
+                return;
+            }
+            failed = true;
+            delete this._activeFiles[path];
+            delete this._activeFiles[previewPath];
+            global.logError("Gemmifera: " + message);
+            if (originalWritten) {
+                _deleteAsync(path);
+            }
+            if (previewWritten) {
+                _deleteAsync(previewPath);
+            }
+            release();
+        };
+
+        const finish = () => {
+            if (failed || !originalWritten || !previewWritten || !infoDone) {
+                return;
+            }
+            delete this._activeFiles[path];
+            delete this._activeFiles[previewPath];
+            if (job.generation !== this._generation) {
+                _deleteAsync(path);
+                _deleteAsync(previewPath);
+                release();
+                return;
+            }
+            const entry = {
+                kind: "image",
+                mime: mime,
+                fileName: fileName,
+                previewName: previewName,
+                path: path,
+                previewPath: previewPath,
+                width: width,
+                height: height,
+                checksum: checksum,
+            };
+            this._insertEntry(entry, job.order);
+            this._trim();
+            this._scheduleSave();
+            this._notifyChanged();
+            release();
+        };
+
+        // 1. Store the original bytes verbatim, then read only its header.
+        _writeBytesAsync(path, gbytes, (error) => {
+            if (error) {
+                if (failed) {
+                    _deleteAsync(path);
+                } else {
+                    cleanup("could not store the clipboard image: " + error.message);
+                }
+                return;
+            }
+            originalWritten = true;
+            if (failed) {
+                _deleteAsync(path);
+                return;
+            }
+            GdkPixbuf.Pixbuf.get_file_info_async(path, null, (source, result) => {
+                let info = null;
+                try {
+                    info = GdkPixbuf.Pixbuf.get_file_info_finish(result);
+                } catch (e) {
+                    cleanup("could not read clipboard image dimensions: " + e.message);
+                    return;
+                }
+                width = info && Number(info[1]) > 0 ? Number(info[1]) : 0;
+                height = info && Number(info[2]) > 0 ? Number(info[2]) : 0;
+                if (!width || !height) {
+                    cleanup("invalid clipboard image dimensions");
+                    return;
+                }
+                infoDone = true;
+                finish();
+            });
+        });
+
+        // 2. Decode a preview directly at thumbnail size, in a worker thread.
+        let stream = null;
+        try {
+            stream = Gio.MemoryInputStream.new_from_bytes(gbytes);
+            GdkPixbuf.Pixbuf.new_from_stream_at_scale_async(
+                stream, PREVIEW_SOURCE_WIDTH, PREVIEW_SOURCE_HEIGHT, true, null,
+                (source, result) => {
+                    let pixbuf = null;
+                    try {
+                        pixbuf = GdkPixbuf.Pixbuf.new_from_stream_finish(result);
+                    } catch (e) {
+                        cleanup("cannot decode clipboard image: " + e.message);
+                        return;
+                    }
+                    let ok = false;
+                    let thumbBytes = null;
+                    try {
+                        [ok, thumbBytes] = pixbuf.save_to_bufferv("png", [], []);
+                    } catch (e) {
+                        cleanup("could not encode the image preview: " + e.message);
+                        return;
+                    }
+                    if (!ok || !thumbBytes || thumbBytes.length === 0) {
+                        cleanup("could not encode the image preview");
+                        return;
+                    }
+                    _writeBytesAsync(previewPath, GLib.Bytes.new(thumbBytes), (writeError) => {
+                        if (writeError) {
+                            if (failed) {
+                                _deleteAsync(previewPath);
+                            } else {
+                                cleanup("could not store the image preview: " + writeError.message);
+                            }
+                            return;
+                        }
+                        previewWritten = true;
+                        if (failed) {
+                            delete this._activeFiles[previewPath];
+                            _deleteAsync(previewPath);
+                            return;
+                        }
+                        finish();
+                    });
+                });
+        } catch (e) {
+            cleanup("could not start the clipboard image decode: " + e.message);
+        }
+    }
+
+    // Inserts a finished async add at the position that matches the order in
+    // which clipboard items arrived. Entries loaded from disk have no _order
+    // and stay below new ones.
+    _insertEntry(entry, order) {
+        entry._order = order;
+        let index = 0;
+        while (index < this._items.length) {
+            const other = this._items[index]._order;
+            if (other !== undefined && other > order) {
+                index++;
+                continue;
+            }
+            break;
+        }
+        this._items.splice(index, 0, entry);
+    }
+
+    _loadAsync() {
+        const loadGeneration = this._generation;
+        let indexDone = false;
+        let listingDone = 0;
+        const records = [];
+        let indexOutdated = false;
+        const listings = { originals: [], thumbnails: [], texts: [] };
+
+        const maybeApply = () => {
+            if (!indexDone || listingDone < 3) {
+                return;
+            }
+            this._applyLoad(records, indexOutdated, listings, loadGeneration);
+        };
+
+        _readContentsAsync(this._indexPath, (error, contents) => {
+            if (error) {
+                if (!_isNotFound(error)) {
+                    global.logError("Gemmifera: could not read the history index: " + error.message);
+                }
+            } else {
                 let data = null;
                 try {
-                    data = JSON.parse(raw);
+                    data = JSON.parse(ByteArray.toString(contents));
                 } catch (e) {
                     global.logError("Gemmifera: cannot parse the history index: " + e.message);
                 }
-                const records = data && Array.isArray(data.entries) ? data.entries : [];
-                for (const record of records) {
-                    if (!record || typeof record !== "object") {
-                        continue;
+                if (data && Array.isArray(data.entries)) {
+                    for (const record of data.entries) {
+                        records.push(record);
                     }
-                    if (record.kind === "text") {
-                        if (typeof record.text !== "string" || record.text.length === 0) {
-                            continue;
-                        }
-                        this._items.push({ kind: "text", text: record.text });
-                    } else if (record.kind === "image") {
-                        const entry = this._entryFromRecord(record);
-                        if (entry) {
-                            this._items.push(entry);
-                        }
+                    if (data.version !== INDEX_VERSION) {
+                        indexOutdated = true;
                     }
-                    if (this._items.length >= this._limit) {
-                        break;
-                    }
-                }
-                if (records.length !== this._items.length) {
-                    this._trim();
-                    this._save();
+                } else {
+                    indexOutdated = true;
                 }
             }
-        }
-        this._removeOrphans();
+            indexDone = true;
+            maybeApply();
+        });
+
+        const onListed = (key) => (error, names) => {
+            if (error && !_isNotFound(error)) {
+                global.logError("Gemmifera: could not read the history storage: " + error.message);
+            }
+            listings[key] = names || [];
+            listingDone++;
+            maybeApply();
+        };
+        _listNamesAsync(this._originalsDir, onListed("originals"));
+        _listNamesAsync(this._thumbnailsDir, onListed("thumbnails"));
+        _listNamesAsync(this._textsDir, onListed("texts"));
     }
 
-    _entryFromRecord(record) {
+    _applyLoad(records, outdated, listings, loadGeneration) {
+        const originals = {};
+        for (const name of listings.originals) {
+            originals[name] = true;
+        }
+        const thumbnails = {};
+        for (const name of listings.thumbnails) {
+            thumbnails[name] = true;
+        }
+        const texts = {};
+        for (const name of listings.texts) {
+            texts[name] = true;
+        }
+
+        const entries = [];
+        const legacyJobs = [];
+        let needsSave = outdated;
+
+        for (const record of records) {
+            if (!record || typeof record !== "object") {
+                needsSave = true;
+                continue;
+            }
+            if (record.kind === "text") {
+                if (typeof record.text === "string" && record.text.length > 0) {
+                    // Version 1 stored full text in history.json; move it to
+                    // texts/ and keep only the preview in the index. The
+                    // placeholder is filled asynchronously below.
+                    const placeholder = { kind: "text" };
+                    entries.push(placeholder);
+                    legacyJobs.push({ entry: placeholder, text: record.text });
+                    needsSave = true;
+                    continue;
+                }
+                if (typeof record.textName !== "string" || !SAFE_NAME.test(record.textName) ||
+                    typeof record.preview !== "string" || typeof record.checksum !== "string" ||
+                    !texts[record.textName]) {
+                    needsSave = true;
+                    continue;
+                }
+                entries.push({
+                    kind: "text",
+                    textName: record.textName,
+                    preview: record.preview,
+                    length: Number(record.length) > 0 ? Number(record.length) : 0,
+                    checksum: record.checksum,
+                });
+            } else if (record.kind === "image") {
+                const entry = this._entryFromRecord(record, originals, thumbnails);
+                if (entry) {
+                    entries.push(entry);
+                } else {
+                    needsSave = true;
+                }
+            } else {
+                needsSave = true;
+            }
+        }
+
+        const complete = () => {
+            let loaded = entries;
+            if (loadGeneration !== this._generation) {
+                // The history was cleared while the index was loading.
+                loaded = [];
+                needsSave = true;
+            }
+            // Keep entries added while the index was loading at the top.
+            this._items = this._items.slice();
+            for (const entry of loaded) {
+                const duplicate = this._items.some((item) =>
+                    item.kind === entry.kind && item.checksum && item.checksum === entry.checksum);
+                if (duplicate) {
+                    needsSave = true;
+                    continue;
+                }
+                this._items.push(entry);
+            }
+            if (this._items.length > this._limit) {
+                needsSave = true;
+            }
+            this._loaded = true;
+            this._trim();
+
+            const keepOriginals = {};
+            const keepThumbnails = {};
+            const keepTexts = {};
+            for (const entry of this._items) {
+                if (entry.kind === "text") {
+                    keepTexts[entry.textName] = true;
+                } else if (entry.kind === "image") {
+                    keepOriginals[entry.fileName] = true;
+                    keepThumbnails[entry.previewName] = true;
+                }
+            }
+            this._cleanDirectoryAsync(this._originalsDir, keepOriginals);
+            this._cleanDirectoryAsync(this._thumbnailsDir, keepThumbnails);
+            this._cleanDirectoryAsync(this._textsDir, keepTexts);
+
+            if (needsSave || this._dirty) {
+                this._scheduleSave();
+            }
+            this._notifyChanged();
+        };
+
+        if (legacyJobs.length === 0) {
+            complete();
+            return;
+        }
+
+        const processLegacy = (index) => {
+            if (index >= legacyJobs.length) {
+                complete();
+                return;
+            }
+            const item = legacyJobs[index];
+            const text = item.text;
+            item.text = null;
+            const dataBytes = ByteArray.fromString(text);
+            _checksumBytesAsync(dataBytes, (error, checksum) => {
+                if (error) {
+                    global.logError("Gemmifera: could not migrate a text entry: " + error.message);
+                    const at = entries.indexOf(item.entry);
+                    if (at !== -1) {
+                        entries.splice(at, 1);
+                    }
+                    needsSave = true;
+                    processLegacy(index + 1);
+                    return;
+                }
+                const id = Date.now() + "-" + (++this._counter);
+                const textName = "text-" + id + ".txt";
+                item.entry.textName = textName;
+                item.entry.preview = _formatTextPreview(text);
+                item.entry.length = text.length;
+                item.entry.checksum = checksum;
+                const path = GLib.build_filenamev([this._textsDir, textName]);
+                this._activeFiles[path] = true;
+                _writeBytesAsync(path, GLib.Bytes.new(dataBytes), (writeError) => {
+                    delete this._activeFiles[path];
+                    if (writeError) {
+                        global.logError("Gemmifera: could not migrate a text entry: " + writeError.message);
+                        const at = entries.indexOf(item.entry);
+                        if (at !== -1) {
+                            entries.splice(at, 1);
+                        }
+                        needsSave = true;
+                        _deleteAsync(path);
+                    }
+                    processLegacy(index + 1);
+                });
+            });
+        };
+        processLegacy(0);
+    }
+
+    _entryFromRecord(record, originals, thumbnails) {
         const mime = typeof record.mime === "string" && record.mime.indexOf("image/") === 0 ? record.mime : null;
         const fileName = typeof record.fileName === "string" ? record.fileName : null;
         const previewName = typeof record.previewName === "string" ? record.previewName : null;
@@ -252,15 +837,7 @@ var History = class History {
         if (!(width > 0) || !(height > 0)) {
             return null;
         }
-        const path = GLib.build_filenamev([this._originalsDir, fileName]);
-        const previewPath = GLib.build_filenamev([this._thumbnailsDir, previewName]);
-        if (!_fileExists(path) || !_fileExists(previewPath)) {
-            if (_fileExists(path)) {
-                GLib.unlink(path);
-            }
-            if (_fileExists(previewPath)) {
-                GLib.unlink(previewPath);
-            }
+        if (!originals[fileName] || !thumbnails[previewName]) {
             return null;
         }
         return {
@@ -268,18 +845,24 @@ var History = class History {
             mime: mime,
             fileName: fileName,
             previewName: previewName,
-            path: path,
-            previewPath: previewPath,
+            path: GLib.build_filenamev([this._originalsDir, fileName]),
+            previewPath: GLib.build_filenamev([this._thumbnailsDir, previewName]),
             width: width,
             height: height,
             checksum: typeof record.checksum === "string" ? record.checksum : "",
         };
     }
 
-    _save() {
+    _serialize() {
         const entries = this._items.map((entry) => {
             if (entry.kind === "text") {
-                return { kind: "text", text: entry.text };
+                return {
+                    kind: "text",
+                    textName: entry.textName,
+                    preview: entry.preview,
+                    length: entry.length,
+                    checksum: entry.checksum,
+                };
             }
             return {
                 kind: "image",
@@ -291,24 +874,43 @@ var History = class History {
                 checksum: entry.checksum,
             };
         });
-        const json = JSON.stringify({ version: 1, entries: entries });
-        const tmpPath = this._indexPath + ".tmp";
-        if (!GLib.file_set_contents(tmpPath, json)) {
-            global.logError("Gemmifera: could not write the history index");
+        return JSON.stringify({ version: INDEX_VERSION, entries: entries });
+    }
+
+    _scheduleSave() {
+        this._dirty = true;
+        if (!this._loaded || this._saveTimer) {
             return;
         }
-        try {
-            Gio.File.new_for_path(tmpPath).move(
-                Gio.File.new_for_path(this._indexPath),
-                Gio.FileCopyFlags.OVERWRITE, null, null);
-        } catch (e) {
-            global.logError("Gemmifera: could not replace the history index: " + e.message);
-            try {
-                GLib.unlink(tmpPath);
-            } catch (e2) {
-                // Ignore cleanup failure of the temporary index file.
-            }
+        this._saveTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, SAVE_DELAY_MS, () => {
+            this._saveTimer = 0;
+            this._saveNow();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _saveNow() {
+        if (!this._loaded || !this._dirty) {
+            return;
         }
+        if (this._saving) {
+            this._saveAgain = true;
+            return;
+        }
+        this._dirty = false;
+        this._saving = true;
+        const bytes = GLib.Bytes.new(ByteArray.fromString(this._serialize()));
+        _writeBytesAsync(this._indexPath, bytes, (error) => {
+            this._saving = false;
+            if (error) {
+                global.logError("Gemmifera: could not write the history index: " + error.message);
+                this._dirty = true;
+            }
+            if (this._saveAgain) {
+                this._saveAgain = false;
+                this._saveNow();
+            }
+        });
     }
 
     _trim() {
@@ -321,63 +923,78 @@ var History = class History {
     }
 
     _unlink(entry) {
-        if (!entry || entry.kind !== "image") {
+        if (!entry) {
+            return;
+        }
+        if (entry.kind === "text") {
+            if (entry.textName && SAFE_NAME.test(entry.textName)) {
+                const path = GLib.build_filenamev([this._textsDir, entry.textName]);
+                if (!this._activeFiles[path]) {
+                    _deleteAsync(path);
+                }
+            }
+            return;
+        }
+        if (entry.kind !== "image") {
             return;
         }
         for (const path of [entry.path, entry.previewPath]) {
-            if (path && _fileExists(path)) {
-                try {
-                    GLib.unlink(path);
-                } catch (e) {
-                    global.logError("Gemmifera: could not remove cached image " + path + ": " + e.message);
+            if (path && !this._activeFiles[path]) {
+                _deleteAsync(path);
+            }
+        }
+    }
+
+    _cleanDirectoryAsync(dirPath, keep) {
+        _listNamesAsync(dirPath, (error, names) => {
+            if (error) {
+                if (!_isNotFound(error)) {
+                    global.logError("Gemmifera: could not clean the history storage " + dirPath + ": " + error.message);
                 }
+                return;
             }
-        }
-    }
-
-    _removeOrphans() {
-        const keepOriginals = {};
-        const keepThumbnails = {};
-        for (const entry of this._items) {
-            if (entry.kind === "image") {
-                keepOriginals[entry.fileName] = true;
-                keepThumbnails[entry.previewName] = true;
-            }
-        }
-        this._cleanDirectory(this._originalsDir, keepOriginals);
-        this._cleanDirectory(this._thumbnailsDir, keepThumbnails);
-    }
-
-    _cleanDirectory(dirPath, keep) {
-        try {
-            const enumerator = Gio.File.new_for_path(dirPath).enumerate_children(
-                "standard::name", Gio.FileQueryInfoFlags.NONE, null);
-            let info = null;
-            while ((info = enumerator.next_file(null)) !== null) {
-                const name = info.get_name();
+            for (const name of names || []) {
                 if (keep && keep[name]) {
                     continue;
                 }
-                GLib.unlink(GLib.build_filenamev([dirPath, name]));
+                const path = GLib.build_filenamev([dirPath, name]);
+                if (this._activeFiles[path]) {
+                    continue;
+                }
+                _deleteAsync(path);
             }
-            enumerator.close(null);
-        } catch (e) {
-            global.logError("Gemmifera: could not clean the image storage " + dirPath + ": " + e.message);
-        }
+        });
     }
 
-    _removeLegacyCache() {
+    _removeLegacyCacheAsync() {
         // 0.1.0 used ~/.cache/gemmifera@SirafimsBrain for the session cache.
         const legacyDir = GLib.build_filenamev([GLib.get_user_cache_dir(), "gemmifera@SirafimsBrain"]);
-        if (!GLib.file_test(legacyDir, GLib.FileTest.IS_DIR)) {
-            return;
-        }
-        this._cleanDirectory(legacyDir, null);
-        try {
-            GLib.rmdir(legacyDir);
-        } catch (e) {
-            // The directory may still be in use; empty is enough.
-        }
+        _listNamesAsync(legacyDir, (error, names) => {
+            if (error || !names) {
+                return;
+            }
+            if (names.length === 0) {
+                try {
+                    GLib.rmdir(legacyDir);
+                } catch (e) {
+                    // The directory may still be in use; empty is enough.
+                }
+                return;
+            }
+            let remaining = names.length;
+            for (const name of names) {
+                _deleteAsync(GLib.build_filenamev([legacyDir, name]), () => {
+                    remaining--;
+                    if (remaining === 0) {
+                        try {
+                            GLib.rmdir(legacyDir);
+                        } catch (e) {
+                            // The directory may still be in use; empty is enough.
+                        }
+                    }
+                });
+            }
+        });
     }
 
     _notifyChanged() {

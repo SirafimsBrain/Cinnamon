@@ -5,7 +5,7 @@ Gemmifera watches the clipboard, keeps a persistent history of copied text
 and images across Cinnamon sessions, and lets you put any entry back on the
 clipboard with one click.
 
-> **Status: under development (0.2.0).** Developed and tested on
+> **Status: under development (0.2.1).** Developed and tested on
 > Cinnamon 6.6.9 / X11 (LMDE 7). Cinnamon 6.8 / Wayland compatibility is
 > designed in through Cinnamon's own selection API, but has not been tested
 > on a 6.8 system yet. See `__doc.md` in this directory for the technical
@@ -19,12 +19,20 @@ clipboard with one click.
   in the history immediately
 - Text entries and image entries are both kept; duplicates move to the top
   instead of repeating
-- Persistent history: text entries and image metadata are saved to
-  `~/.local/share/gemmifera@SirafimsBrain/history.json` and restored when
-  Cinnamon starts again
-- Full-size image originals are stored in `originals/` and their small 16:9
-  preview files in `thumbnails/`, in the same data directory; rotating the
-  history or clearing it removes the matching files
+- Persistent history: the index (`history.json`, with short text previews
+  and image metadata only) is kept in
+  `~/.local/share/gemmifera@SirafimsBrain/` and restored when Cinnamon
+  starts again
+- Full-size text originals are stored in `texts/`, full-size image originals
+  in `originals/` and their small 16:9 preview files in `thumbnails/`, in the
+  same data directory; rotating the history or clearing it removes the
+  matching files. History files from 0.2.0 are converted automatically on
+  first start
+- Storage work is asynchronous: file reads and writes, deletions, image
+  decoding and checksums of large clipboard payloads do not block the
+  Cinnamon main loop, so copying or restoring large images and texts does
+  not freeze the desktop. Original image bytes are stored untouched and
+  images are decoded directly at thumbnail size
 - History size is configurable in the applet settings (default 10 entries,
   maximum 100); the oldest entries are removed when the limit is reached
 - "Clear history" button in the settings with a confirmation dialog ("Are
@@ -42,7 +50,9 @@ clipboard with one click.
 - The panel icon shows the number of text entries at the top left and the
   number of image entries at the top right; these counts are drawn with
   standard Cinnamon widgets, and the digit colour for each count is chosen
-  on the Display tab of the settings
+  on the Display tab of the settings. The digit font size targets half the
+  icon height and shrinks only when both counts would overlap on a small
+  icon
 - Tabbed settings window: Settings (history, thumbnails, shortcuts),
   Display (count colours) and About (application icon, description and
   version)
@@ -67,22 +77,22 @@ clipboard with one click.
 ## Requirements
 
 - Cinnamon 6.6 or newer (developed against Cinnamon 6.6.9 on LMDE 7)
-- No external tools or additional libraries are required. Clipboard
-  monitoring and reading use Cinnamon/Muffin's `Meta.Selection`, writing
-  uses `St.Clipboard`, image decoding uses `GdkPixbuf`, and the Clear
-  history button and About icon use `python3` + PyGObject Gtk 3.0, which
-  Cinnamon already depends on for the settings tool; all of them are part
-  of a standard Cinnamon installation.
+- No external tools or third-party libraries are required. Everything
+  used is part of a standard Cinnamon installation: Cinnamon/Muffin's
+  `Meta.Selection`, `St.Clipboard`, `GdkPixbuf`, GIO/GLib, and `python3` +
+  PyGObject Gtk 3.0 for the Clear history button and About icon settings
+  widgets.
 - X11 is tested; Wayland (Cinnamon 6.8+) is the forward target and is
   implemented through the same compositor-backed selection API.
 
 ## Limitations
 
 - History persists between Cinnamon sessions in
-  `~/.local/share/gemmifera@SirafimsBrain/`; image originals and thumbnails
-  are stored in separate subdirectories and are deleted when their entry is
-  rotated out or the history is cleared. Clipboard content is therefore
-  stored on disk (in a private user directory) until it is cleared.
+  `~/.local/share/gemmifera@SirafimsBrain/`; text originals, image
+  originals and thumbnails are stored in separate subdirectories and are
+  deleted when their entry is rotated out or the history is cleared.
+  Clipboard content is therefore stored on disk (in a private user
+  directory) until it is cleared.
 - The history keeps the configured number of entries (default 10, maximum
   100). Clipboard items that offer only unsupported formats are ignored.
 
