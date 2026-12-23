@@ -40,6 +40,7 @@ var ClipboardWatcher = class ClipboardWatcher {
         this._selection = null;
         this._signalId = 0;
         this._generation = 0;
+        this._ownChange = false;
     }
 
     // Starts listening to clipboard owner changes. Returns false when the
@@ -62,6 +63,9 @@ var ClipboardWatcher = class ClipboardWatcher {
             return false;
         }
         this._signalId = this._selection.connect("owner-changed", (selection, selectionType, source) => {
+            if (this._ownChange) {
+                return;
+            }
             if (selectionType !== Meta.SelectionType.SELECTION_CLIPBOARD || !source) {
                 return;
             }
@@ -72,11 +76,26 @@ var ClipboardWatcher = class ClipboardWatcher {
     }
 
     stop() {
+        // Invalidate reads that are still in flight.
+        this._generation++;
+        this._ownChange = false;
         if (this._selection && this._signalId > 0) {
             this._selection.disconnect(this._signalId);
         }
         this._signalId = 0;
         this._selection = null;
+    }
+
+    // Runs a clipboard write made by the applet itself. St.Clipboard emits
+    // owner-changed synchronously; the flag skips that self-generated event
+    // so restoring an entry does not re-read and re-checksum the payload.
+    runOwnChange(fn) {
+        this._ownChange = true;
+        try {
+            fn();
+        } finally {
+            this._ownChange = false;
+        }
     }
 
     captureCurrent() {
@@ -124,7 +143,8 @@ var ClipboardWatcher = class ClipboardWatcher {
             if (text.length === 0) {
                 return;
             }
-            this._onContent({ kind: "text", text: text });
+            // Keep the original bytes so the stored text matches the clipboard.
+            this._onContent({ kind: "text", text: text, bytes: bytes });
         });
     }
 
@@ -165,17 +185,47 @@ var ClipboardWatcher = class ClipboardWatcher {
     }
 };
 
-// Writes a restored history entry back to the clipboard.
-function writeEntry(entry) {
-    const clipboard = St.Clipboard.get_default();
-    if (entry.kind === "text") {
-        clipboard.set_text(St.ClipboardType.CLIPBOARD, entry.text);
-        return;
+function _writeClipboard(watcher, writer, callback) {
+    const done = callback || function() {};
+    try {
+        if (watcher) {
+            watcher.runOwnChange(writer);
+        } else {
+            writer();
+        }
+        done(null);
+    } catch (e) {
+        done(e);
     }
-    const file = Gio.File.new_for_path(entry.path);
-    const [ok, contents] = file.load_contents(null);
-    if (!ok) {
-        throw new Error("Could not read " + entry.path);
+}
+
+// Writes restored text back to the clipboard.
+function writeText(text, watcher, callback) {
+    _writeClipboard(watcher, () => {
+        St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text);
+    }, callback);
+}
+
+// Writes restored image bytes back to the clipboard.
+function writeImageBytes(mime, bytes, watcher, callback) {
+    _writeClipboard(watcher, () => {
+        St.Clipboard.get_default().set_content(St.ClipboardType.CLIPBOARD, mime, bytes);
+    }, callback);
+}
+
+// Reads a stored file asynchronously. The callback receives error or the
+// file contents as GLib.Bytes.
+function readFileAsync(path, callback) {
+    try {
+        Gio.File.new_for_path(path).load_bytes_async(null, (file, result) => {
+            try {
+                const [contents] = file.load_bytes_finish(result);
+                callback(null, contents || null);
+            } catch (e) {
+                callback(e);
+            }
+        });
+    } catch (e) {
+        callback(e);
     }
-    clipboard.set_content(St.ClipboardType.CLIPBOARD, entry.mime, GLib.Bytes.new(contents));
 }

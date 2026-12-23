@@ -30,17 +30,7 @@ const DEFAULT_HISTORY_SIZE = 10;
 const MAX_HISTORY_SIZE = 100;
 const DEFAULT_COUNT_COLOR = "#ffffff";
 const DEFAULT_ICON_SIZE = 24;
-
-function _formatTextPreview(text) {
-    let preview = text.replace(/\s+/g, " ").trim();
-    if (!preview) {
-        preview = text.replace(/[\r\n\t]+/g, " ");
-    }
-    if (preview.length > 160) {
-        preview = preview.slice(0, 159) + "...";
-    }
-    return preview;
-}
+const MIN_BADGE_FONT_SIZE = 8;
 
 function _clampHistorySize(value) {
     const size = parseInt(value, 10);
@@ -75,6 +65,8 @@ class GemmiferaApplet extends Applet.IconApplet {
         this._previewOwner = null;
         this._previewToken = 0;
         this._history = null;
+        this._watcher = null;
+        this._destroyed = false;
 
         this._createBadges();
 
@@ -97,6 +89,8 @@ class GemmiferaApplet extends Applet.IconApplet {
         this._settings.connect("changed::clear-history", (settings, key, oldValue, newValue) => this._onClearHistoryRequested(newValue));
         this._bindHotkey();
 
+        // The index is loaded asynchronously; _onHistoryChanged refreshes the
+        // badges and an open menu when loading finishes.
         this._history = new History(this._historySize(), () => this._onHistoryChanged());
         this._updateBadges();
 
@@ -210,6 +204,9 @@ class GemmiferaApplet extends Applet.IconApplet {
     }
 
     _onHistoryChanged() {
+        if (this._destroyed) {
+            return;
+        }
         this._hidePreview();
         this._updateBadges();
         if (this.menu && this.menu.isOpen) {
@@ -217,8 +214,19 @@ class GemmiferaApplet extends Applet.IconApplet {
         }
     }
 
+    _badgeStyle(colorValue, fontSize) {
+        const color = _cssColor(colorValue, DEFAULT_COUNT_COLOR);
+        return "color: " + color + ";" +
+            " font-size: " + fontSize + "px;" +
+            " font-weight: bold;" +
+            " padding: 0px 1px;" +
+            " margin: 0px;" +
+            " border-radius: 3px;" +
+            " background-color: rgba(0, 0, 0, 0.55);";
+    }
+
     _updateBadges() {
-        if (!this._textCountLabel || !this._imageCountLabel) {
+        if (this._destroyed || !this._textCountLabel || !this._imageCountLabel) {
             return;
         }
         let textCount = 0;
@@ -232,31 +240,42 @@ class GemmiferaApplet extends Applet.IconApplet {
                 }
             }
         }
-        this._updateBadge(this._textCountLabel, textCount, this.countTextColor, false);
-        this._updateBadge(this._imageCountLabel, imageCount, this.countImageColor, true);
-    }
-
-    _updateBadge(label, count, colorValue, alignRight) {
-        if (count <= 0) {
-            label.hide();
+        const showText = textCount > 0;
+        const showImage = imageCount > 0;
+        if (showText) {
+            this._textCountLabel.set_text(String(textCount));
+            this._textCountLabel.show();
+        } else {
+            this._textCountLabel.hide();
+        }
+        if (showImage) {
+            this._imageCountLabel.set_text(String(imageCount));
+            this._imageCountLabel.show();
+        } else {
+            this._imageCountLabel.hide();
+        }
+        if (!showText && !showImage) {
             return;
         }
+
+        // Target half the icon height. When both counts side by side would
+        // overlap on the current icon size, shrink until they fit.
         const iconSize = this._iconSizeForBadges();
-        const color = _cssColor(colorValue, DEFAULT_COUNT_COLOR);
-        const fontSize = Math.max(8, Math.round(iconSize * 0.38));
-        label.set_style(
-            "color: " + color + ";" +
-            " font-size: " + fontSize + "px;" +
-            " font-weight: bold;" +
-            " padding: 0px 1px;" +
-            " margin: 0px;" +
-            " border-radius: 3px;" +
-            " background-color: rgba(0, 0, 0, 0.55);");
-        label.set_text(String(count));
-        label.show();
-        const [, naturalWidth] = label.get_preferred_width(-1);
-        const x = alignRight ? Math.max(0, iconSize - naturalWidth) : 0;
-        label.set_position(x, 0);
+        let fontSize = Math.max(MIN_BADGE_FONT_SIZE, Math.round(iconSize * 0.5));
+        let textWidth = 0;
+        let imageWidth = 0;
+        for (;;) {
+            this._textCountLabel.set_style(this._badgeStyle(this.countTextColor, fontSize));
+            this._imageCountLabel.set_style(this._badgeStyle(this.countImageColor, fontSize));
+            textWidth = showText ? this._textCountLabel.get_preferred_width(-1)[1] : 0;
+            imageWidth = showImage ? this._imageCountLabel.get_preferred_width(-1)[1] : 0;
+            if (textWidth + imageWidth <= iconSize || fontSize <= MIN_BADGE_FONT_SIZE) {
+                break;
+            }
+            fontSize--;
+        }
+        this._textCountLabel.set_position(0, 0);
+        this._imageCountLabel.set_position(Math.max(0, iconSize - imageWidth), 0);
     }
 
     _bindHotkey() {
@@ -284,8 +303,11 @@ class GemmiferaApplet extends Applet.IconApplet {
     }
 
     _onClipboardContent(content) {
+        if (this._destroyed || !this._history) {
+            return;
+        }
         if (content.kind === "text") {
-            this._history.addText(content.text);
+            this._history.addText(content.text, content.bytes);
         } else if (content.kind === "image") {
             this._history.addImage(content.mime, content.bytes);
         }
@@ -329,7 +351,7 @@ class GemmiferaApplet extends Applet.IconApplet {
 
         if (entry.kind === "text") {
             const label = new St.Label({
-                text: _formatTextPreview(entry.text),
+                text: entry.preview || "",
                 style_class: "gemmifera-text",
                 x_expand: true,
                 y_expand: true,
@@ -449,12 +471,34 @@ class GemmiferaApplet extends Applet.IconApplet {
 
     _restoreEntry(entry) {
         this.menu.close(true);
-        this._history.promote(entry);
-        try {
-            Clipboard.writeEntry(entry);
-        } catch (e) {
-            global.logError("Gemmifera: could not restore the clipboard entry: " + e.message);
+        if (entry.kind === "text") {
+            this._history.readText(entry, (text) => {
+                if (this._destroyed || text === null || !this._history) {
+                    return;
+                }
+                this._history.promote(entry);
+                Clipboard.writeText(text, this._watcher, (error) => {
+                    if (error) {
+                        global.logError("Gemmifera: could not restore the clipboard entry: " + error.message);
+                    }
+                });
+            });
+            return;
         }
+        Clipboard.readFileAsync(entry.path, (error, bytes) => {
+            if (this._destroyed || error || !bytes || !this._history) {
+                if (error) {
+                    global.logError("Gemmifera: could not read the stored image: " + error.message);
+                }
+                return;
+            }
+            this._history.promote(entry);
+            Clipboard.writeImageBytes(entry.mime, bytes, this._watcher, (writeError) => {
+                if (writeError) {
+                    global.logError("Gemmifera: could not restore the clipboard entry: " + writeError.message);
+                }
+            });
+        });
     }
 
     on_panel_height_changed() {
@@ -473,6 +517,7 @@ class GemmiferaApplet extends Applet.IconApplet {
     }
 
     on_applet_removed_from_panel() {
+        this._destroyed = true;
         if (this._watcher) {
             this._watcher.stop();
             this._watcher = null;
@@ -500,7 +545,10 @@ class GemmiferaApplet extends Applet.IconApplet {
             this._items = [];
         }
         // The history stays on disk between Cinnamon sessions.
-        this._history = null;
+        if (this._history) {
+            this._history.flush();
+            this._history = null;
+        }
         this._settings.finalize();
     }
 }
