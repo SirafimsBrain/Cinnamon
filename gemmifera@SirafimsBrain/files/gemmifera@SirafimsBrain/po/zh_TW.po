@@ -1,0 +1,139 @@
+# Chinese (Traditional) translation for gemmifera@SirafimsBrain.
+# This file is put in the public domain.
+# SirafimsBrain, 2026
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: gemmifera@SirafimsBrain 0.5.1\n"
+"Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
+"POT-Creation-Date: 2026-12-23 18:55+0000\n"
+"PO-Revision-Date: 2026-12-23 18:55+0000\n"
+"Last-Translator: SirafimsBrain\n"
+"Language-Team: Chinese (Traditional)\n"
+"Language: zh_TW\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Clipboard history"
+msgstr "剪貼簿歷史"
+
+msgid "Clipboard history is empty"
+msgstr "剪貼簿歷史是空的"
+
+#, javascript-format
+msgid "Image %d x %d"
+msgstr "影像 %d x %d"
+
+msgid "Pin"
+msgstr "釘選"
+
+msgid "Unpin"
+msgstr "取消釘選"
+
+msgid "Delete"
+msgstr "刪除"
+
+msgid "Clipboard entry restored"
+msgstr "已還原剪貼簿項目"
+
+msgid "Could not restore clipboard entry"
+msgstr "無法還原剪貼簿項目"
+
+msgid "Secrets marked by password managers are skipped"
+msgstr "密碼管理員標記為機密的內容將被略過"
+
+msgid "Are you sure you want to clear the history?"
+msgstr "您確定要清除歷史嗎？"
+
+msgid "Gemmifera"
+msgstr "Gemmifera"
+
+msgid "Clipboard history manager with text and image previews."
+msgstr "具有文字與影像預覽的剪貼簿歷史管理員。"
+
+msgid "Settings"
+msgstr "設定"
+
+msgid "Display"
+msgstr "顯示"
+
+msgid "About"
+msgstr "關於"
+
+msgid "History"
+msgstr "歷史"
+
+msgid "Thumbnails"
+msgstr "縮圖"
+
+msgid "Shortcuts"
+msgstr "快速鍵"
+
+msgid "Counts on the panel icon"
+msgstr "面板圖示上的計數"
+
+msgid "items"
+msgstr "項目"
+
+msgid "History size"
+msgstr "歷史大小"
+
+msgid "Maximum number of entries kept in the clipboard history."
+msgstr "剪貼簿歷史中保留項目的最大數量。"
+
+msgid "Exclude secrets from history"
+msgstr "將機密內容排除在歷史之外"
+
+msgid "Ignore clipboard content that password managers mark as secret, for example copied passwords."
+msgstr "略過密碼管理員標記為機密的剪貼簿內容，例如複製的密碼。"
+
+msgid "Keep history only in memory"
+msgstr "僅將歷史保留在記憶體中"
+
+msgid "Do not write the clipboard history to disk. Entries are kept in RAM only and are lost when Cinnamon closes. Turning this on deletes the stored history files."
+msgstr "不要將剪貼簿歷史寫入磁碟。項目僅保留在 RAM 中，Cinnamon 關閉時將遺失。啟用此選項將刪除已儲存的歷史檔案。"
+
+msgid "Clear history"
+msgstr "清除歷史"
+
+msgid "Remove all text and image entries from the clipboard history, including stored originals and thumbnails."
+msgstr "從剪貼簿歷史中移除所有文字與影像項目，包括已儲存的原圖與縮圖。"
+
+msgid "pixels"
+msgstr "像素"
+
+msgid "Thumbnail height"
+msgstr "縮圖高度"
+
+msgid "Height of image thumbnails in the clipboard history, in pixels. Width follows the 16:9 aspect ratio and the image is fitted inside."
+msgstr "剪貼簿歷史中影像縮圖的高度（以像素為單位）。寬度依 16:9 比例，影像將置於其中。"
+
+msgid "Open clipboard history"
+msgstr "開啟剪貼簿歷史"
+
+msgid "Key combination that opens or closes the clipboard history menu."
+msgstr "用於開啟或關閉剪貼簿歷史選單的按鍵組合。"
+
+msgid "Text count color"
+msgstr "文字計數顏色"
+
+msgid "Color of the number of text entries shown at the top left of the panel icon."
+msgstr "顯示在面板圖示左上角的文字項目數量顏色。"
+
+msgid "Image count color"
+msgstr "影像計數顏色"
+
+msgid "Color of the number of image entries shown at the top right of the panel icon."
+msgstr "顯示在面板圖示右上角的影像項目數量顏色。"
+
+msgid "Gemmifera icon"
+msgstr "Gemmifera 圖示"
+
+msgid "Gemmifera is a clipboard history applet for the Cinnamon desktop. It keeps copied text and images in a history (persistent on disk by default, or in memory only when that option is enabled), shows image thumbnails and hover previews, restores a chosen entry to the clipboard and displays the number of text and image entries on the panel icon."
+msgstr "Gemmifera 是 Cinnamon 桌面環境的剪貼簿歷史小程式。它將複製的文字與影像保存在歷史中（預設持續儲存在磁碟上，或在啟用該選項時僅存於記憶體），顯示縮圖與懸停預覽，將所選項目還原至剪貼簿，並在面板圖示上顯示文字與影像項目的數量。"
+
+msgid "Version 0.5.1"
+msgstr "版本 0.5.1"
+

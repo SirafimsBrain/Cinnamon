@@ -1,0 +1,139 @@
+# Portuguese (Brazil) translation for gemmifera@SirafimsBrain.
+# This file is put in the public domain.
+# SirafimsBrain, 2026
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: gemmifera@SirafimsBrain 0.5.1\n"
+"Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
+"POT-Creation-Date: 2026-12-23 18:55+0000\n"
+"PO-Revision-Date: 2026-12-23 18:55+0000\n"
+"Last-Translator: SirafimsBrain\n"
+"Language-Team: Portuguese (Brazil)\n"
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Clipboard history"
+msgstr "Histórico da área de transferência"
+
+msgid "Clipboard history is empty"
+msgstr "O histórico da área de transferência está vazio"
+
+#, javascript-format
+msgid "Image %d x %d"
+msgstr "Imagem %d x %d"
+
+msgid "Pin"
+msgstr "Fixar"
+
+msgid "Unpin"
+msgstr "Desafixar"
+
+msgid "Delete"
+msgstr "Excluir"
+
+msgid "Clipboard entry restored"
+msgstr "Entrada da área de transferência restaurada"
+
+msgid "Could not restore clipboard entry"
+msgstr "Não foi possível restaurar a entrada da área de transferência"
+
+msgid "Secrets marked by password managers are skipped"
+msgstr "O conteúdo marcado como secreto pelos gerenciadores de senhas é ignorado"
+
+msgid "Are you sure you want to clear the history?"
+msgstr "Tem certeza de que deseja limpar o histórico?"
+
+msgid "Gemmifera"
+msgstr "Gemmifera"
+
+msgid "Clipboard history manager with text and image previews."
+msgstr "Gerenciador do histórico da área de transferência com visualizações de texto e imagens."
+
+msgid "Settings"
+msgstr "Configurações"
+
+msgid "Display"
+msgstr "Visualização"
+
+msgid "About"
+msgstr "Sobre"
+
+msgid "History"
+msgstr "Histórico"
+
+msgid "Thumbnails"
+msgstr "Miniaturas"
+
+msgid "Shortcuts"
+msgstr "Atalhos"
+
+msgid "Counts on the panel icon"
+msgstr "Contadores no ícone do painel"
+
+msgid "items"
+msgstr "itens"
+
+msgid "History size"
+msgstr "Tamanho do histórico"
+
+msgid "Maximum number of entries kept in the clipboard history."
+msgstr "Número máximo de entradas mantidas no histórico da área de transferência."
+
+msgid "Exclude secrets from history"
+msgstr "Excluir segredos do histórico"
+
+msgid "Ignore clipboard content that password managers mark as secret, for example copied passwords."
+msgstr "Ignora o conteúdo da área de transferência que os gerenciadores de senhas marcam como secreto, por exemplo senhas copiadas."
+
+msgid "Keep history only in memory"
+msgstr "Manter o histórico apenas na memória"
+
+msgid "Do not write the clipboard history to disk. Entries are kept in RAM only and are lost when Cinnamon closes. Turning this on deletes the stored history files."
+msgstr "Não escreva o histórico da área de transferência no disco. As entradas são mantidas apenas na RAM e são perdidas quando o Cinnamon é fechado. Ativar esta opção exclui os arquivos de histórico armazenados."
+
+msgid "Clear history"
+msgstr "Limpar histórico"
+
+msgid "Remove all text and image entries from the clipboard history, including stored originals and thumbnails."
+msgstr "Remove todas as entradas de texto e imagem do histórico da área de transferência, incluindo os originais salvos e as miniaturas."
+
+msgid "pixels"
+msgstr "pixels"
+
+msgid "Thumbnail height"
+msgstr "Altura das miniaturas"
+
+msgid "Height of image thumbnails in the clipboard history, in pixels. Width follows the 16:9 aspect ratio and the image is fitted inside."
+msgstr "Altura das miniaturas de imagem no histórico da área de transferência, em pixels. A largura segue a proporção 16:9 e a imagem é encaixada."
+
+msgid "Open clipboard history"
+msgstr "Abrir o histórico da área de transferência"
+
+msgid "Key combination that opens or closes the clipboard history menu."
+msgstr "Combinação de teclas para abrir ou fechar o menu do histórico da área de transferência."
+
+msgid "Text count color"
+msgstr "Cor da contagem de textos"
+
+msgid "Color of the number of text entries shown at the top left of the panel icon."
+msgstr "Cor do número de entradas de texto mostrado no canto superior esquerdo do ícone do painel."
+
+msgid "Image count color"
+msgstr "Cor da contagem de imagens"
+
+msgid "Color of the number of image entries shown at the top right of the panel icon."
+msgstr "Cor do número de entradas de imagem mostrado no canto superior direito do ícone do painel."
+
+msgid "Gemmifera icon"
+msgstr "Ícone do Gemmifera"
+
+msgid "Gemmifera is a clipboard history applet for the Cinnamon desktop. It keeps copied text and images in a history (persistent on disk by default, or in memory only when that option is enabled), shows image thumbnails and hover previews, restores a chosen entry to the clipboard and displays the number of text and image entries on the panel icon."
+msgstr "O Gemmifera é um applet de histórico da área de transferência para a área de trabalho Cinnamon. Ele mantém o texto e as imagens copiados em um histórico (persistente no disco por padrão, ou apenas na memória quando essa opção está ativada), mostra miniaturas e visualizações ao passar o mouse, restaura a entrada escolhida para a área de transferência e exibe o número de entradas de texto e de imagem no ícone do painel."
+
+msgid "Version 0.5.1"
+msgstr "Versão 0.5.1"
+

@@ -1,0 +1,139 @@
+# Hungarian translation for gemmifera@SirafimsBrain.
+# This file is put in the public domain.
+# SirafimsBrain, 2026
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: gemmifera@SirafimsBrain 0.5.1\n"
+"Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
+"POT-Creation-Date: 2026-12-23 18:55+0000\n"
+"PO-Revision-Date: 2026-12-23 18:55+0000\n"
+"Last-Translator: SirafimsBrain\n"
+"Language-Team: Hungarian\n"
+"Language: hu\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Clipboard history"
+msgstr "Vágólapelőzmények"
+
+msgid "Clipboard history is empty"
+msgstr "A vágólapelőzmények üresek"
+
+#, javascript-format
+msgid "Image %d x %d"
+msgstr "Kép %d x %d"
+
+msgid "Pin"
+msgstr "Rögzítés"
+
+msgid "Unpin"
+msgstr "Feloldás"
+
+msgid "Delete"
+msgstr "Törlés"
+
+msgid "Clipboard entry restored"
+msgstr "Vágólapbejegyzés visszaállítva"
+
+msgid "Could not restore clipboard entry"
+msgstr "Nem sikerült visszaállítani a vágólapbejegyzést"
+
+msgid "Secrets marked by password managers are skipped"
+msgstr "A jelszókezelők által titkosként megjelölt tartalom kimarad"
+
+msgid "Are you sure you want to clear the history?"
+msgstr "Biztosan törli az előzményeket?"
+
+msgid "Gemmifera"
+msgstr "Gemmifera"
+
+msgid "Clipboard history manager with text and image previews."
+msgstr "Vágólapelőzmény-kezelő szöveg- és képelőnézetekkel."
+
+msgid "Settings"
+msgstr "Beállítások"
+
+msgid "Display"
+msgstr "Megjelenítés"
+
+msgid "About"
+msgstr "Névjegy"
+
+msgid "History"
+msgstr "Előzmények"
+
+msgid "Thumbnails"
+msgstr "Bélyegképek"
+
+msgid "Shortcuts"
+msgstr "Gyorsbillentyűk"
+
+msgid "Counts on the panel icon"
+msgstr "Darabszámok a panelikonon"
+
+msgid "items"
+msgstr "elem"
+
+msgid "History size"
+msgstr "Előzmények mérete"
+
+msgid "Maximum number of entries kept in the clipboard history."
+msgstr "A vágólapelőzményekben megőrzött bejegyzések maximális száma."
+
+msgid "Exclude secrets from history"
+msgstr "Titkok kizárása az előzményekből"
+
+msgid "Ignore clipboard content that password managers mark as secret, for example copied passwords."
+msgstr "Figyelmen kívül hagyja a jelszókezelők által titkosként megjelölt vágólaptartalmat, például a másolt jelszavakat."
+
+msgid "Keep history only in memory"
+msgstr "Előzmények csak memóriában tartása"
+
+msgid "Do not write the clipboard history to disk. Entries are kept in RAM only and are lost when Cinnamon closes. Turning this on deletes the stored history files."
+msgstr "Ne írja a vágólapelőzményeket lemezre. A bejegyzések csak a RAM-ban maradnak meg, és a Cinnamon bezárásakor elvesznek. Ennek bekapcsolása törli a tárolt előzményfájlokat."
+
+msgid "Clear history"
+msgstr "Előzmények törlése"
+
+msgid "Remove all text and image entries from the clipboard history, including stored originals and thumbnails."
+msgstr "Eltávolít minden szöveg- és képbejegyzést a vágólapelőzményekből, beleértve a tárolt eredetiket és bélyegképeket."
+
+msgid "pixels"
+msgstr "képpont"
+
+msgid "Thumbnail height"
+msgstr "Bélyegképek magassága"
+
+msgid "Height of image thumbnails in the clipboard history, in pixels. Width follows the 16:9 aspect ratio and the image is fitted inside."
+msgstr "A képek bélyegképeinek magassága a vágólapelőzményekben, képpontban. A szélesség a 16:9 képarányt követi, a kép beleilleszkedik."
+
+msgid "Open clipboard history"
+msgstr "Vágólapelőzmények megnyitása"
+
+msgid "Key combination that opens or closes the clipboard history menu."
+msgstr "Billentyűkombináció a vágólapelőzmények menüjének megnyitásához vagy bezáráshoz."
+
+msgid "Text count color"
+msgstr "Szövegek darabszámának színe"
+
+msgid "Color of the number of text entries shown at the top left of the panel icon."
+msgstr "A panelikon bal felső sarkában látható szövegbejegyzések számának színe."
+
+msgid "Image count color"
+msgstr "Képek darabszámának színe"
+
+msgid "Color of the number of image entries shown at the top right of the panel icon."
+msgstr "A panelikon jobb felső sarkában látható képbejegyzések számának színe."
+
+msgid "Gemmifera icon"
+msgstr "Gemmifera ikon"
+
+msgid "Gemmifera is a clipboard history applet for the Cinnamon desktop. It keeps copied text and images in a history (persistent on disk by default, or in memory only when that option is enabled), shows image thumbnails and hover previews, restores a chosen entry to the clipboard and displays the number of text and image entries on the panel icon."
+msgstr "A Gemmifera egy vágólapelőzményeket kezelő panelkisalkalmazás a Cinnamon asztalhoz. A másolt szövegeket és képeket előzményekben tartja (alapértelmezés szerint tartósan lemezen, vagy csak memóriában, ha ez a lehetőség be van kapcsolva), bélyegképeket és lebegtetési előnézeteket jelenít meg, visszaállít egy kiválasztott bejegyzést a vágólapra, és megjeleníti a szöveg- és képbejegyzések számát a panelikonon."
+
+msgid "Version 0.5.1"
+msgstr "0.5.1 verzió"
+
