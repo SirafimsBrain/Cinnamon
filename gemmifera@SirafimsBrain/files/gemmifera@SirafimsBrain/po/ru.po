@@ -4,7 +4,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: gemmifera@SirafimsBrain 0.3.1\n"
+"Project-Id-Version: gemmifera@SirafimsBrain 0.4.1\n"
 "Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
 "POT-Creation-Date: 2026-12-23 18:55+0000\n"
 "PO-Revision-Date: 2026-12-23 18:55+0000\n"
@@ -25,6 +25,24 @@ msgstr "История буфера обмена пуста"
 #, javascript-format
 msgid "Image %d x %d"
 msgstr "Изображение %d x %d"
+
+msgid "Pin"
+msgstr "Закрепить"
+
+msgid "Unpin"
+msgstr "Открепить"
+
+msgid "Delete"
+msgstr "Удалить"
+
+msgid "Clipboard entry restored"
+msgstr "Запись буфера обмена восстановлена"
+
+msgid "Could not restore clipboard entry"
+msgstr "Не удалось восстановить запись буфера обмена"
+
+msgid "Secrets marked by password managers are skipped"
+msgstr "Секреты, помеченные менеджерами паролей, пропускаются"
 
 msgid "Are you sure you want to clear the history?"
 msgstr "Вы уверены, что хотите очистить историю?"
@@ -71,6 +89,12 @@ msgstr "Исключить секреты из истории"
 msgid "Ignore clipboard content that password managers mark as secret, for example copied passwords."
 msgstr "Не сохранять содержимое буфера обмена, которое менеджеры паролей помечают как секретное, например скопированные пароли."
 
+msgid "Keep history only in memory"
+msgstr "Хранить историю только в памяти"
+
+msgid "Do not write the clipboard history to disk. Entries are kept in RAM only and are lost when Cinnamon closes. Turning this on deletes the stored history files."
+msgstr "Не записывать историю буфера обмена на диск. Записи хранятся только в оперативной памяти и теряются при закрытии Cinnamon. Включение этого параметра удаляет сохранённые файлы истории."
+
 msgid "Clear history"
 msgstr "Очистить историю"
 
@@ -107,8 +131,8 @@ msgstr "Цвет числа изображений, отображаемого �
 msgid "Gemmifera icon"
 msgstr "Иконка Gemmifera"
 
-msgid "Gemmifera is a clipboard history applet for the Cinnamon desktop. It keeps copied text and images in a persistent history, shows image thumbnails and hover previews, restores a chosen entry to the clipboard and displays the number of text and image entries on the panel icon."
-msgstr "Gemmifera — аплет истории буфера обмена для рабочего стола Cinnamon. Он хранит скопированный текст и изображения в постоянной истории, показывает миниатюры и предпросмотр изображений при наведении, восстанавливает выбранную запись в буфер обмена и отображает количество текстовых записей и изображений на иконке панели."
+msgid "Gemmifera is a clipboard history applet for the Cinnamon desktop. It keeps copied text and images in a history (persistent on disk by default, or in memory only when that option is enabled), shows image thumbnails and hover previews, restores a chosen entry to the clipboard and displays the number of text and image entries on the panel icon."
+msgstr "Gemmifera — аплет истории буфера обмена для рабочего стола Cinnamon. Он хранит скопированный текст и изображения в истории (по умолчанию — постоянно на диске, либо только в памяти, если включён соответствующий параметр), показывает миниатюры и предпросмотр изображений при наведении, восстанавливает выбранную запись в буфер обмена и отображает количество текстовых записей и изображений на иконке панели."
 
-msgid "Version 0.3.1"
-msgstr "Версия 0.3.1"
+msgid "Version 0.4.1"
+msgstr "Версия 0.4.1"

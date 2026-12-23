@@ -69,6 +69,8 @@ class GemmiferaApplet extends Applet.IconApplet {
         this._watcher = null;
         this._destroyed = false;
         this._menuDirty = false;
+        this._toggleBusy = false;
+        this._lastToggleAt = 0;
 
         this._createBadges();
 
@@ -90,6 +92,7 @@ class GemmiferaApplet extends Applet.IconApplet {
         this._settings.bind("thumbnail-height", "thumbnailHeight", () => this._onThumbnailHeightChanged());
         this._settings.bind("history-size", "historySize", () => this._onHistorySizeChanged());
         this._settings.bind("exclude-secrets", "excludeSecrets", () => this._onExcludeSecretsChanged());
+        this._settings.bind("memory-only", "memoryOnly", () => this._onMemoryOnlyChanged());
         this._settings.bind("key-toggle", "keyToggle", () => this._bindHotkey());
         this._settings.bind("count-text-color", "countTextColor", () => this._updateBadges());
         this._settings.bind("count-image-color", "countImageColor", () => this._updateBadges());
@@ -100,7 +103,8 @@ class GemmiferaApplet extends Applet.IconApplet {
         // badges and marks an open menu dirty when loading finishes. The
         // History store is shared between applet objects in this process.
         this._historyChangedBound = () => this._onHistoryChanged();
-        this._history = HistoryStore.acquireHistory(this._historySize(), this._historyChangedBound);
+        this._history = HistoryStore.acquireHistory(
+            this._historySize(), this._historyChangedBound, this.memoryOnly === true);
         this._updateBadges();
 
         this._watcher = new Clipboard.ClipboardWatcher(
@@ -210,6 +214,16 @@ class GemmiferaApplet extends Applet.IconApplet {
         }
     }
 
+    _onMemoryOnlyChanged() {
+        if (this._history) {
+            const memoryOnly = this.memoryOnly === true;
+            if (this._history.setMemoryOnly(memoryOnly)) {
+                global.log("Gemmifera: clipboard history is now " +
+                    (memoryOnly ? "kept only in memory" : "stored on disk again"));
+            }
+        }
+    }
+
     _onClearHistoryRequested(value) {
         // The custom settings button writes a positive timestamp. Zero is the
         // schema default and is ignored so "Reset to defaults" keeps history.
@@ -313,13 +327,46 @@ class GemmiferaApplet extends Applet.IconApplet {
     }
 
     _toggleMenu() {
-        if (this.menu.isOpen) {
-            this.menu.close(true);
-        } else {
-            this._menuDirty = false;
-            this._rebuildMenu();
-            this.menu.open(true);
+        // Serialize toggles. A left click and a right click landing within
+        // a few hundred milliseconds toggle two different Cinnamon menus
+        // (this history popup and the applet context menu) in the same
+        // event dispatch; both menus compete for the pointer grab held by
+        // PopupMenuManager, which can leave Cinnamon hung. The base class
+        // closes the context menu before a left click reaches us, but the
+        // hotkey path and a right click during our own open/close still
+        // race. Ignore re-entrant and too-fast repeat toggles instead.
+        const now = GLib.get_monotonic_time() / 1000;
+        if (this._toggleBusy || now - this._lastToggleAt < 250) {
+            return;
         }
+        this._toggleBusy = true;
+        this._lastToggleAt = now;
+        try {
+            if (this._applet_context_menu && this._applet_context_menu.isOpen) {
+                this._applet_context_menu.close(true);
+            }
+            if (this.menu.isOpen) {
+                this.menu.close(true);
+            } else {
+                this._menuDirty = false;
+                this._rebuildMenu();
+                this.menu.open(true);
+            }
+        } finally {
+            this._toggleBusy = false;
+        }
+    }
+
+    // Right-clicks arriving while our menu is still opening/closing are
+    // swallowed for a short window instead of opening the applet context
+    // menu on top of the history popup grab (see _toggleMenu). Every
+    // other button event goes through the base class unchanged.
+    _onButtonPressEvent(actor, event) {
+        if (event.get_button() === 3 &&
+            GLib.get_monotonic_time() / 1000 - this._lastToggleAt < 300) {
+            return true;
+        }
+        return super._onButtonPressEvent(actor, event);
     }
 
     _onClipboardContent(content) {
@@ -347,6 +394,13 @@ class GemmiferaApplet extends Applet.IconApplet {
             empty.actor.add_style_class_name("popup-inactive-menu-item");
             this._itemsBox.add_child(empty.actor);
             this._items.push(empty);
+            if (this.excludeSecrets !== false) {
+                const hint = new PopupMenu.PopupMenuItem(
+                    _("Secrets marked by password managers are skipped"), { reactive: false });
+                hint.actor.add_style_class_name("popup-inactive-menu-item");
+                this._itemsBox.add_child(hint.actor);
+                this._items.push(hint);
+            }
             return;
         }
 
@@ -406,19 +460,28 @@ class GemmiferaApplet extends Applet.IconApplet {
             });
             item.addActor(label, { span: -1, expand: true });
 
-            item._thumbHandle = St.TextureCache.get_default().load_image_from_file_async(
-                entry.previewPath, boxWidth, boxHeight,
-                (cache, handle, actor) => {
-                    if (item._destroyed || handle !== item._thumbHandle) {
-                        if (actor) {
-                            actor.destroy();
-                        }
-                        return;
-                    }
-                    actor.x_align = Clutter.ActorAlign.CENTER;
-                    actor.y_align = Clutter.ActorAlign.CENTER;
+            if (entry.previewPixbuf) {
+                // Memory-only entry: no preview file exists, draw the
+                // decoded preview pixbuf kept on the entry.
+                const actor = this._actorFromPixbuf(entry.previewPixbuf, boxWidth, boxHeight);
+                if (actor) {
                     thumbBin.set_child(actor);
-                });
+                }
+            } else if (entry.previewPath) {
+                item._thumbHandle = St.TextureCache.get_default().load_image_from_file_async(
+                    entry.previewPath, boxWidth, boxHeight,
+                    (cache, handle, actor) => {
+                        if (item._destroyed || handle !== item._thumbHandle) {
+                            if (actor) {
+                                actor.destroy();
+                            }
+                            return;
+                        }
+                        actor.x_align = Clutter.ActorAlign.CENTER;
+                        actor.y_align = Clutter.ActorAlign.CENTER;
+                        thumbBin.set_child(actor);
+                    });
+            }
 
             item.connect("active-changed", (menuItem, active) => {
                 menuItem.setShowDot(active);
@@ -430,9 +493,59 @@ class GemmiferaApplet extends Applet.IconApplet {
             });
         }
 
+        // Per-entry actions. The buttons handle their own press events, so
+        // clicking one does not activate (restore) the item underneath.
+        const pinButton = new St.Button({
+            label: entry.pinned ? _("Unpin") : _("Pin"),
+            style_class: "button",
+        });
+        pinButton.connect("clicked", () => {
+            if (this._history && this._history.togglePinned(entry)) {
+                this._rebuildMenu();
+            }
+        });
+        item.addActor(pinButton, { span: 0 });
+
+        const deleteButton = new St.Button({
+            label: _("Delete"),
+            style_class: "button",
+        });
+        deleteButton.connect("clicked", () => {
+            if (this._history && this._history.removeEntry(entry)) {
+                global.log("Gemmifera: clipboard entry deleted from the history menu");
+            }
+            this.menu.close(true);
+        });
+        item.addActor(deleteButton, { span: 0 });
+
         item.connect("activate", () => this._restoreEntry(entry));
         this._itemsBox.add_child(item.actor);
         this._items.push(item);
+    }
+
+    // Builds a fitted Clutter actor from a decoded preview pixbuf for
+    // memory-only entries, which have no preview file for TextureCache.
+    // The actor is sized to the fitted rectangle, so the image content
+    // never stretches.
+    _actorFromPixbuf(pixbuf, boxWidth, boxHeight) {
+        if (!pixbuf) {
+            return null;
+        }
+        const width = pixbuf.get_width();
+        const height = pixbuf.get_height();
+        if (!(width > 0) || !(height > 0)) {
+            return null;
+        }
+        const scale = Math.min(boxWidth / width, boxHeight / height);
+        const content = new Clutter.Image();
+        content.set_bytes(pixbuf);
+        return new Clutter.Actor({
+            content: content,
+            width: Math.max(1, Math.round(width * scale)),
+            height: Math.max(1, Math.round(height * scale)),
+            x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
     }
 
     _showPreview(entry, item) {
@@ -441,6 +554,19 @@ class GemmiferaApplet extends Applet.IconApplet {
         }
         this._hidePreview();
         this._previewOwner = item;
+        if (entry.previewPixbuf) {
+            const actor = this._actorFromPixbuf(entry.previewPixbuf, PREVIEW_WIDTH, PREVIEW_HEIGHT);
+            if (actor) {
+                this._previewImage.set_child(actor);
+                this._positionPreview(item);
+                this._preview.show();
+                this._preview.raise_top();
+            }
+            return;
+        }
+        if (!entry.previewPath) {
+            return;
+        }
         const token = ++this._previewToken;
         St.TextureCache.get_default().load_image_from_file_async(
             entry.previewPath, PREVIEW_WIDTH, PREVIEW_HEIGHT,
@@ -490,36 +616,63 @@ class GemmiferaApplet extends Applet.IconApplet {
         this._preview.hide();
     }
 
+    _restoreFailed(error) {
+        if (error) {
+            global.logError("Gemmifera: could not restore the clipboard entry: " + error.message);
+        } else {
+            global.logError("Gemmifera: clipboard entry is no longer available to restore");
+        }
+        Main.notify(_("Could not restore clipboard entry"));
+    }
+
     _restoreEntry(entry) {
         this.menu.close(true);
-        if (!this._history) {
+        if (!this._history || !entry) {
+            return;
+        }
+        // The entry may have been removed by rotation or a clear while
+        // the menu was open (the menu is only marked dirty then). Check
+        // again after every async read, before promoting or writing, so
+        // a stale menu item cannot resurrect a deleted entry or write
+        // bytes of a file that is already gone.
+        if (!this._history.contains(entry)) {
+            this._restoreFailed(null);
             return;
         }
         if (entry.kind === "text") {
             this._history.readText(entry, (text) => {
-                if (this._destroyed || text === null || !this._history) {
+                if (this._destroyed || !this._history) {
+                    return;
+                }
+                if (text === null || !this._history.contains(entry)) {
+                    this._restoreFailed(null);
                     return;
                 }
                 this._history.promote(entry);
                 Clipboard.writeText(text, this._watcher, (error) => {
                     if (error) {
-                        global.logError("Gemmifera: could not restore the clipboard entry: " + error.message);
+                        this._restoreFailed(error);
+                    } else {
+                        Main.notify(_("Clipboard entry restored"));
                     }
                 });
             });
             return;
         }
-        Clipboard.readFileAsync(entry.path, (error, bytes) => {
-            if (this._destroyed || error || !bytes || !this._history) {
-                if (error) {
-                    global.logError("Gemmifera: could not read the stored image: " + error.message);
-                }
+        this._history.readImageBytes(entry, (error, bytes) => {
+            if (this._destroyed || !this._history) {
+                return;
+            }
+            if (error || !bytes || !this._history.contains(entry)) {
+                this._restoreFailed(error || null);
                 return;
             }
             this._history.promote(entry);
             Clipboard.writeImageBytes(entry.mime, bytes, this._watcher, (writeError) => {
                 if (writeError) {
-                    global.logError("Gemmifera: could not restore the clipboard entry: " + writeError.message);
+                    this._restoreFailed(writeError);
+                } else {
+                    Main.notify(_("Clipboard entry restored"));
                 }
             });
         });

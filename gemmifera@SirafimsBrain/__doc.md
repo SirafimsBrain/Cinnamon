@@ -1,20 +1,24 @@
 # Gemmifera - technical documentation
 
-> Status: **persistent history, responsive storage, secret filtering (0.3.1).** A native
-> Cinnamon clipboard history applet. It monitors clipboard owner changes and
-> reads clipboard data through Cinnamon/Muffin's `Meta.Selection`, keeps text
-> and image entries in a persistent history across Cinnamon sessions, writes
-> a chosen entry back through `St.Clipboard`, renders 16:9 fitted thumbnails
-> and a hover preview panel, marks the active menu entry with a Cinnamon
-> menu dot, and shows the number of text and image entries over the panel
-> icon. Settings are grouped into Settings, Display and About tabs,
-> including a configurable history size, a confirmed "Clear history" button
-> and count colours. Full text originals, full-size image originals and
-> thumbnails are stored in separate files; the index keeps short text
-> previews only, and all file I/O, image decoding and hashing of large
-> payloads are asynchronous so the Cinnamon main loop stays responsive.
-> Password-manager secrets are skipped by default with a user setting to
-> keep them. No external tools or third-party libraries are used.
+> Status: **persistent or memory-only history, pin/delete per entry,
+> hardened storage (0.4.1).** A native Cinnamon clipboard history applet. It
+> monitors clipboard owner changes and reads clipboard data through
+> Cinnamon/Muffin's `Meta.Selection`, keeps text and image entries in a
+> history (persistent on disk by default, or in RAM only when the
+> "Keep history only in memory" setting is enabled), writes a chosen entry
+> back through `St.Clipboard`, renders 16:9 fitted thumbnails and a hover
+> preview panel, marks the active menu entry with a Cinnamon menu dot, and
+> shows the number of text and image entries over the panel icon. Settings
+> are grouped into Settings, Display and About tabs, including a
+> configurable history size, a confirmed "Clear history" button and count
+> colours. Entries can be pinned (never rotated out) or deleted one by one
+> from the menu. In disk mode full text originals, full-size image
+> originals and thumbnails are stored in separate files with random UUID
+> names; the index keeps short text previews only, and all file I/O, image
+> decoding and hashing of large payloads are asynchronous so the Cinnamon
+> main loop stays responsive. Password-manager secrets are skipped by
+> default with a user setting to keep them. No external tools or
+> third-party libraries are used.
 
 Project documentation (not shipped to users): this file lives in the spice
 root (`gemmifera@SirafimsBrain/__doc.md`), outside `files/`, like
@@ -39,7 +43,7 @@ written for forward migration to Cinnamon 6.8 on both X11 and Wayland.
 | UUID (directory names everywhere) | `gemmifera@SirafimsBrain` |
 | Display name (`metadata.json:name`) | `Gemmifera` |
 | Author (`info.json:author`, GitHub user) | `SirafimsBrain` |
-| Version (`metadata.json:version`) | `0.3.1` (bump rules: see repo `AGENTS.md`) |
+| Version (`metadata.json:version`) | `0.4.1` (bump rules: see repo `AGENTS.md`) |
 | License | GPLv3 (repo root `LICENSE`) |
 | Repository | https://github.com/SirafimsBrain/Cinnamon |
 
@@ -84,7 +88,11 @@ third-party dependencies and no runtime downloads or external commands.
   (`meta-clipboard-manager.c`). Gemmifera listens to the same
   `Meta.Selection` signals, so it remains independent and can coexist with
   it. This must be verified on a real Cinnamon 6.8 Wayland session before
-  claiming Wayland support.
+  claiming Wayland support. Explicitly recorded 2026-12-23: all 0.4.1 work
+  was developed and tested on Cinnamon 6.6.9/X11 only; 6.8/Wayland MIME and
+  transfer behaviour remains an untested forward target, and a "clipboard
+  monitor unavailable" fallback UI should be added if that session shows
+  `Meta.Selection` differences.
 
 ### 3.3 Research notes (2026-12-22)
 
@@ -208,13 +216,24 @@ gemmifera@SirafimsBrain/
      image entries store MIME, file names, original dimensions and checksum.
      It contains no full text and no image data, so an index for 100 entries
      stays within a few kilobytes;
-   - `texts/` - full text originals (`text-<id>.txt`), stored verbatim as
+   - `texts/` - full text originals (`text-<uuid>.txt`), stored verbatim as
      the clipboard UTF-8 bytes;
    - `originals/` - full-size clipboard image originals
-     (`img-<id>.<ext>`), stored verbatim without re-encoding;
-   - `thumbnails/` - small 16:9 fitted preview sources (`thumb-<id>.png`,
+     (`img-<uuid>.<ext>`), stored verbatim without re-encoding;
+   - `thumbnails/` - small 16:9 fitted preview sources (`thumb-<uuid>.png`,
      fitted into 284x160, enough for the largest thumbnail and the 100 px
      preview).
+   File ids are `GLib.uuid_string_random()` values (0.4.1), not timestamps:
+   a `Date.now()` + per-session counter id could collide with a file left
+   behind by a killed Cinnamon session that restarted quickly and silently
+   overwrite it. Older files with timestamp ids keep working unchanged -
+   only the safe-name validation applies to them. Every path built from a
+   stored name is additionally verified with `_isUnderDir()` to stay inside
+   its storage directory before it is read or deleted, and image paths are
+   always rebuilt from the validated `fileName`/`previewName` -
+   `entry.path` is never trusted for deletion. In memory-only mode
+   (section 4.7) none of these files is created: entries keep `text`,
+   `bytes`, `previewBytes` and `previewPixbuf` in RAM instead.
    On start the index size is queried first: an index larger than 2 MiB is
    ignored and logged instead of being read and parsed on the main loop. The
    index and the three directory listings are read asynchronously. Entries
@@ -387,8 +406,8 @@ image is no longer decoded synchronously on the main loop.
 `settings-schema.json` uses a `layout` with three pages:
 
 - **Settings** (page-general): History (`history-size`, `exclude-secrets`,
-  `clear-history`), Thumbnails (`thumbnail-height`) and Shortcuts
-  (`key-toggle`).
+  `memory-only`, `clear-history`), Thumbnails (`thumbnail-height`) and
+  Shortcuts (`key-toggle`).
 - **Display** (page-display): "Counts on the panel icon"
   (`count-text-color`, `count-image-color`).
 - **About** (page-about): `about-icon` (`AboutIcon.py` + `about.png`),
@@ -401,13 +420,14 @@ Keys:
 |---|---|---|---|
 | `history-size` | spinbutton | `10` | maximum number of history entries, range 1-100; lowering it trims and deletes the oldest entries and their image files immediately |
 | `exclude-secrets` | checkbox | `true` | when enabled, clipboard content whose MIME list contains a secret hint (`x-kde-passwordManagerHint`, `application/x-kde-passwordManagerHint`, `org.nspasteboard.ConcealedType`, `org.nspasteboard.TransientType`, or `ExcludeClipboardContentFromMonitorProcessing`) is neither read nor stored; the running watcher is updated immediately when the setting changes. Disable it to keep secrets in the history |
+| `memory-only` | checkbox | `false` | when enabled, the history is kept only in RAM: no index, texts, originals or thumbnails are written to disk and all entries are lost when the Cinnamon process ends. Turning it on converts the current entries to memory and deletes their files plus `history.json`; turning it off writes the in-memory payloads back to disk (see section 4.7). The default keeps the persistent on-disk history |
 | `clear-history` | custom | `0` | `ClearHistory.py`: button "Clear history" opens a warning `Gtk.MessageDialog` "Are you sure you want to clear the history?"; on Yes it writes a positive timestamp to the key through `JSONSettingsHandler.set_value()`, which updates the running applet via `org.Cinnamon.updateSetting`; zero/empty values (schema reset) are ignored by the applet |
 | `thumbnail-height` | spinbutton | `64` | thumbnail height in pixels, 24-160, step 8; changing it while the menu is open rebuilds the history |
 | `key-toggle` | keybinding | `<Super><Alt>v` | registered with `Main.keybindingManager.addXletHotKey(this, "gemmifera-toggle", ...)`; re-registered on setting changes and removed together with the applet |
 | `count-text-color` | colorchooser | `#ffffff` | colour of the text-entry count at the top left of the panel icon |
 | `count-image-color` | colorchooser | `#ffffff` | colour of the image-entry count at the top right of the panel icon |
 | `about-icon` | custom | `""` | `AboutIcon.py` shows `about.png` |
-| `about-description`, `about-version` | label | - | About tab text (Version 0.3.1) |
+| `about-description`, `about-version` | label | - | About tab text (Version 0.4.1) |
 
 The custom widget receives the already translated `description` and
 `tooltip` from `xlet-settings`; the confirmation dialog text is translated
@@ -459,6 +479,65 @@ inside `ClearHistory.py` with the spice gettext domain.
   stop chunked hashing and migration after `destroy()`, and the shared
   store cancels a pending index write before the synchronous final flush.
 
+### 4.7 Memory-only mode, pin and per-entry delete (0.4.1)
+
+- `memory-only` setting (checkbox, default `false` = persistent disk mode).
+  `History.setMemoryOnly()` switches at runtime and converts the current
+  entries one at a time in the background, guarded by a storage generation
+  counter so a flip during conversion aborts the remaining steps instead of
+  mixing the two sides:
+  - disk -> memory: each entry's payload is loaded into RAM (`text` for
+    text entries; original `bytes`, `previewBytes` and the decoded
+    `previewPixbuf` for images), then its file names are dropped. When all
+    entries are converted the three storage directories are cleaned and
+    `history.json` is deleted. No index save is ever scheduled in this
+    mode (`_scheduleSave()`/`flush()` are no-ops).
+  - memory -> disk: `_persistEntryAsync()` writes each payload with a fresh
+    UUID name and attaches `textName`/`fileName`/`previewName`/`path`/
+    `previewPath`; on failure the payload stays in memory so the entry keeps
+    working. Index saves resume afterwards.
+  Entries added while a mode flip is in flight are normalised at finish
+  time (a disk add finishing in memory mode deletes its just-written files
+  and keeps the payloads; a memory add finishing in disk mode persists
+  itself in the background). Per entry, reads branch on the payload that is
+  actually present (`readText()`, `readImageBytes()`), so mixed entries
+  during conversion stay readable throughout.
+- Memory-only images never touch a file: the header is probed with a
+  `GdkPixbuf.PixbufLoader` fed in 256 KiB idle chunks (`get_pixbuf()`
+  returns null until `close()` on the installed gdk-pixbuf, so dimensions
+  are taken after the last chunk; the SVG and 40-megapixel checks run
+  before the preview decode exactly like the disk path). Menu thumbnails
+  and the hover preview for such entries are drawn from `previewPixbuf`
+  with `Clutter.Image.set_bytes()` in `_actorFromPixbuf()` - this St build
+  has no `TextureCache.load_image_from_bytes` API, only the file variant.
+- Pin: `History.setPinned()`/`togglePinned()` set `entry.pinned`. `_trim()`
+  always removes the oldest non-pinned entry, so pinned entries survive
+  rotation and lowering the history size; if every entry is pinned the
+  history stays above the limit until the user unpins or deletes entries.
+  The flag is an optional `pinned: true` field in index version 2 records
+  (written only when set, ignored by older builds).
+- Delete one entry: `History.removeEntry()` splices the entry out, unlinks
+  its files (rebuilt from safe names) or drops its in-memory payloads, and
+  notifies listeners. Both actions are `St.Button`s ("Pin"/"Unpin",
+  "Delete") inside each menu item; the buttons handle their own press
+  events, so they do not restore the entry underneath. Pin rebuilds the
+  open menu to refresh the label; Delete closes the menu.
+- Restore race hardening: `_restoreEntry()` checks `History.contains()`
+  before starting and again after every async read, before `promote()`;
+  `readText()` returns null and `readImageBytes()` reports an error for an
+  entry that rotation, a clear or a delete already removed (the open menu
+  is only marked dirty in that case, so stale items can still be clicked).
+  Success and failure are reported with `Main.notify()` ("Clipboard entry
+  restored" / "Could not restore clipboard entry") in addition to logging.
+- Orphan cleanup: after a failed text/image write, `_cleanOrphanFilesAsync()`
+  removes files no current entry references (files still being written by
+  queued jobs stay protected through `_activeFiles`).
+- Text bytes from the clipboard are decoded with `TextDecoder("utf-8")`
+  when available (both `gemmiferaClipboard.js` and `gemmiferaHistory.js`)
+  instead of bare `ByteArray.toString`, so non-UTF-8 legacy payloads
+  degrade to replacement characters rather than runtime-dependent garbage.
+  The stored bytes/restore path are unchanged.
+
 ## 5. Limitations and design decisions
 
 - History persists between Cinnamon sessions under
@@ -466,7 +545,12 @@ inside `ClearHistory.py` with the spice gettext domain.
   `originals/`, `thumbnails/`). Text clipboard content and image files
   therefore remain on disk in a private (mode `0700`) user directory with
   files created as mode `0600` until rotated out or cleared. Applet removal
-  no longer deletes history.
+  no longer deletes history. The `memory-only` setting (default off) keeps
+  the same history in RAM only instead: nothing is written to disk, turning
+  it on deletes the stored files and index, and all entries are lost when
+  Cinnamon exits. There is no at-rest encryption in disk mode; the private
+  directory permissions plus the memory-only option are the whole
+  protection, so treat the data directory like unsynced shell history.
 - `history.json` (version 2) stores text previews and image metadata only;
   full texts, image originals and thumbnails are separate files in separate
   directories. Text bytes and image originals are copied from the clipboard
@@ -487,6 +571,14 @@ inside `ClearHistory.py` with the spice gettext domain.
   is enabled (the default). The filter relies on MIME hints set by the
   source application; browser extensions usually do not set them, so the
   option does not see secrets copied from browsers.
+  **Recorded follow-up (not implemented in 0.4.1, separate task):**
+  stronger secret handling was recommended by a 2026-12-23 code review -
+  an optional rule such as "never store text shorter than N characters" or
+  matching a user regex, an explicit UI warning that browser passwords
+  usually carry no secret MIME hint, and optionally `libsecret`-backed
+  encryption at rest. Deliberately out of scope here; the available
+  mitigations today are `exclude-secrets` (MIME hints only) and
+  `memory-only` (nothing on disk).
 - The restore path writes one MIME type only because
   `St.Clipboard.set_content` creates a memory selection source with one
   MIME type; multi-format clipboard entries (for example text + HTML) are
@@ -503,7 +595,25 @@ inside `ClearHistory.py` with the spice gettext domain.
   per-image width would add too much code.
 - History size is configurable (default 10, maximum 100 entries total, not
   per type). When the limit is reached the oldest entries are removed and
-  their image originals and previews are deleted.
+  their image originals and previews are deleted. Pinned entries are exempt
+  from rotation and can push the history above the configured limit; one
+  entry can also be removed at any time with the Delete button in its menu
+  row.
+- Left-click/right-click race on the panel icon (owner observation,
+  2026-12-23; not reproduced during the 0.4.1 work): Cinnamon's base
+  `Applet._onButtonPressEvent` handles button 1 by calling
+  `on_applet_clicked()` and button 3 by toggling the applet context menu,
+  in the same event dispatch, while both menus share the `PopupMenuManager`
+  pointer grab. Rapid or overlapping left+right clicks can therefore race
+  two menu toggles and were reported to hang Cinnamon. Gemmifera now
+  serializes its own toggles (busy flag, 250 ms debounce, the context menu
+  is closed with `close(true)` before the history menu opens, and
+  right-clicks within 300 ms of a Gemmifera toggle are swallowed), but the
+  base-class dispatch itself is outside the applet: if a hang still
+  reproduces on Cinnamon 6.6/X11, the next step is a live reproduction with
+  slow-motion clicking and a `journalctl`/glass.log capture, not more
+  guessing in the applet. The hotkey path shares `_toggleMenu()` and the
+  same protection.
 - Panel badge counts are hidden when zero (no "0" is shown). They are drawn
   with standard `St.Label` actors over the original icon; no badge image is
   generated.
@@ -533,6 +643,29 @@ Checks on the final sources:
 | Cinnamon restart and applet load | no Gemmifera/TypeError errors in `~/.xsession-errors` |
 | standalone `cjs` tests of `History` with an isolated `XDG_DATA_HOME` (0.2.1) | 21/21 checks passed: v1 migration, index v2 previews only, chunked SHA-256 equals full SHA-256, duplicate dedup, queue order, verbatim text/image bytes, 284x160 preview, limit trim, reload, clear |
 | standalone `cjs` tests of `History` and `ClipboardWatcher` (0.3.1) | 13/13 History checks and 7/7 ClipboardWatcher checks passed: shared store and ref count, synchronous flush on destroy, file mode `0600`, SVG rejection, bad index names, >2 MiB index ignored, secret hint skipped, option off keeps secret, no `image/*` fallback, oversized text skipped |
+| standalone `cjs` tests of `History` (0.4.1) | 28/28 checks passed: UUID names, pin/trim, removeEntry, disk<->memory-only conversions, memory-only image add through `PixbufLoader` (details in the live results below) |
+
+Live test results in Cinnamon 6.6.9 / X11 (2026-12-23, 0.4.1):
+
+- Restart load: dev symlink installed, `ru.po` recompiled, Cinnamon
+  restarted via `org.Cinnamon.RestartCinnamon`; the applet loaded and
+  logged `clipboard monitoring started through Meta.Selection` with no
+  Gemmifera errors in `~/.xsession-errors`. The user settings file gained
+  `memory-only` with the schema default `false` (existing user values,
+  including `exclude-secrets`, untouched).
+- Standalone `cjs` tests of `History` with an isolated `XDG_DATA_HOME`
+  (0.4.1): 28/28 checks passed - UUID file names for texts/images/thumbnails,
+  verbatim image bytes, pin surviving trim while the oldest unpinned entry
+  is removed, `removeEntry()`/`contains()` and null reads for removed
+  entries, disk -> memory conversion (payloads in RAM, `history.json`
+  deleted, no new index on add), memory -> disk conversion (UUID names
+  assigned, index rewritten, text round-trip), and a memory-only image add
+  (dimensions probed through `PixbufLoader`, preview pixbuf and bytes kept,
+  no file names).
+- Not yet verified live: memory-only/pin/delete button behaviour in the
+  open menu, the left/right-click race (see section 5), and Cinnamon
+  6.8/Wayland. The user's own `exclude-secrets` value is currently `false`,
+  so the empty-menu secret hint was not visible in this load.
 
 Live test results in Cinnamon 6.6.9 / X11 (2026-12-23, 0.3.1):
 
