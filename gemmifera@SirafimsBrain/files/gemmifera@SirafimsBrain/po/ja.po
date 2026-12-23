@@ -1,0 +1,139 @@
+# Japanese translation for gemmifera@SirafimsBrain.
+# This file is put in the public domain.
+# SirafimsBrain, 2026
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: gemmifera@SirafimsBrain 0.5.1\n"
+"Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
+"POT-Creation-Date: 2026-12-23 18:55+0000\n"
+"PO-Revision-Date: 2026-12-23 18:55+0000\n"
+"Last-Translator: SirafimsBrain\n"
+"Language-Team: Japanese\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Clipboard history"
+msgstr "クリップボード履歴"
+
+msgid "Clipboard history is empty"
+msgstr "クリップボード履歴は空です"
+
+#, javascript-format
+msgid "Image %d x %d"
+msgstr "画像 %d x %d"
+
+msgid "Pin"
+msgstr "ピン留め"
+
+msgid "Unpin"
+msgstr "ピン留め解除"
+
+msgid "Delete"
+msgstr "削除"
+
+msgid "Clipboard entry restored"
+msgstr "クリップボードの項目を復元しました"
+
+msgid "Could not restore clipboard entry"
+msgstr "クリップボードの項目を復元できませんでした"
+
+msgid "Secrets marked by password managers are skipped"
+msgstr "パスワードマネージャーによって機密とマークされたコンテンツはスキップされます"
+
+msgid "Are you sure you want to clear the history?"
+msgstr "本当に履歴をクリアしますか？"
+
+msgid "Gemmifera"
+msgstr "Gemmifera"
+
+msgid "Clipboard history manager with text and image previews."
+msgstr "テキストと画像のプレビュー付きクリップボード履歴マネージャー。"
+
+msgid "Settings"
+msgstr "設定"
+
+msgid "Display"
+msgstr "表示"
+
+msgid "About"
+msgstr "情報"
+
+msgid "History"
+msgstr "履歴"
+
+msgid "Thumbnails"
+msgstr "サムネイル"
+
+msgid "Shortcuts"
+msgstr "ショートカット"
+
+msgid "Counts on the panel icon"
+msgstr "パネルアイコンの件数"
+
+msgid "items"
+msgstr "件"
+
+msgid "History size"
+msgstr "履歴のサイズ"
+
+msgid "Maximum number of entries kept in the clipboard history."
+msgstr "クリップボード履歴に保持する項目の最大数。"
+
+msgid "Exclude secrets from history"
+msgstr "履歴から機密情報を除外"
+
+msgid "Ignore clipboard content that password managers mark as secret, for example copied passwords."
+msgstr "パスワードマネージャーが機密とマークしたクリップボードの内容（コピーしたパスワードなど）を無視します。"
+
+msgid "Keep history only in memory"
+msgstr "履歴をメモリのみに保持"
+
+msgid "Do not write the clipboard history to disk. Entries are kept in RAM only and are lost when Cinnamon closes. Turning this on deletes the stored history files."
+msgstr "クリップボード履歴をディスクに書き込まないでください。項目は RAM にのみ保持され、Cinnamon を閉じると失われます。これを有効にすると、保存済みの履歴ファイルが削除されます。"
+
+msgid "Clear history"
+msgstr "履歴をクリア"
+
+msgid "Remove all text and image entries from the clipboard history, including stored originals and thumbnails."
+msgstr "保存されたオリジナルとサムネイルを含む、すべてのテキスト項目と画像項目をクリップボード履歴から削除します。"
+
+msgid "pixels"
+msgstr "ピクセル"
+
+msgid "Thumbnail height"
+msgstr "サムネイルの高さ"
+
+msgid "Height of image thumbnails in the clipboard history, in pixels. Width follows the 16:9 aspect ratio and the image is fitted inside."
+msgstr "クリップボード履歴内の画像サムネイルの高さ（ピクセル単位）。幅は 16:9 のアスペクト比に従い、画像はその中に収まります。"
+
+msgid "Open clipboard history"
+msgstr "クリップボード履歴を開く"
+
+msgid "Key combination that opens or closes the clipboard history menu."
+msgstr "クリップボード履歴メニューを開閉するキー組み合わせ。"
+
+msgid "Text count color"
+msgstr "テキスト件数の色"
+
+msgid "Color of the number of text entries shown at the top left of the panel icon."
+msgstr "パネルアイコンの左上に表示されるテキスト項目数の色。"
+
+msgid "Image count color"
+msgstr "画像件数の色"
+
+msgid "Color of the number of image entries shown at the top right of the panel icon."
+msgstr "パネルアイコンの右上に表示される画像項目数の色。"
+
+msgid "Gemmifera icon"
+msgstr "Gemmifera アイコン"
+
+msgid "Gemmifera is a clipboard history applet for the Cinnamon desktop. It keeps copied text and images in a history (persistent on disk by default, or in memory only when that option is enabled), shows image thumbnails and hover previews, restores a chosen entry to the clipboard and displays the number of text and image entries on the panel icon."
+msgstr "Gemmifera は Cinnamon デスクトップ用のクリップボード履歴アプレットです。コピーしたテキストと画像を履歴に保持し（デフォルトではディスクに永続化され、そのオプションを有効にした場合はメモリのみ）、サムネイルとホバープレビューを表示し、選択した項目をクリップボードに復元し、パネルアイコンにテキスト項目と画像項目の件数を表示します。"
+
+msgid "Version 0.5.1"
+msgstr "バージョン 0.5.1"
+

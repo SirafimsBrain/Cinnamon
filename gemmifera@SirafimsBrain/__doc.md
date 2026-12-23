@@ -1,7 +1,7 @@
 # Gemmifera - technical documentation
 
 > Status: **persistent or memory-only history, pin/delete per entry,
-> hardened storage (0.4.1).** A native Cinnamon clipboard history applet. It
+> hardened storage, 16-language localization (0.5.1).** A native Cinnamon clipboard history applet. It
 > monitors clipboard owner changes and reads clipboard data through
 > Cinnamon/Muffin's `Meta.Selection`, keeps text and image entries in a
 > history (persistent on disk by default, or in RAM only when the
@@ -43,7 +43,7 @@ written for forward migration to Cinnamon 6.8 on both X11 and Wayland.
 | UUID (directory names everywhere) | `gemmifera@SirafimsBrain` |
 | Display name (`metadata.json:name`) | `Gemmifera` |
 | Author (`info.json:author`, GitHub user) | `SirafimsBrain` |
-| Version (`metadata.json:version`) | `0.4.1` (bump rules: see repo `AGENTS.md`) |
+| Version (`metadata.json:version`) | `0.5.1` (bump rules: see repo `AGENTS.md`) |
 | License | GPLv3 (repo root `LICENSE`) |
 | Repository | https://github.com/SirafimsBrain/Cinnamon |
 
@@ -170,7 +170,7 @@ gemmifera@SirafimsBrain/
         │   └── gemmiferaHistory.js    # persistent history, rotation, image storage
         └── po/
             ├── gemmifera@SirafimsBrain.pot
-            └── ru.po
+            └── de, es, fr, ru, uk, pt, pt_BR, nl, it, zh_TW, hu, ja, ko, pl, cs (.po)
 ```
 
 ### 4.1 Modules and data flow
@@ -427,7 +427,7 @@ Keys:
 | `count-text-color` | colorchooser | `#ffffff` | colour of the text-entry count at the top left of the panel icon |
 | `count-image-color` | colorchooser | `#ffffff` | colour of the image-entry count at the top right of the panel icon |
 | `about-icon` | custom | `""` | `AboutIcon.py` shows `about.png` |
-| `about-description`, `about-version` | label | - | About tab text (Version 0.4.1) |
+| `about-description`, `about-version` | label | - | About tab text (Version 0.5.1) |
 
 The custom widget receives the already translated `description` and
 `tooltip` from `xlet-settings`; the confirmation dialog text is translated
@@ -439,7 +439,20 @@ inside `ClearHistory.py` with the spice gettext domain.
   translates UI strings with `_()`; settings strings are extracted from
   `settings-schema.json`. `ClearHistory.py` loads the same UUID catalog for
   its confirmation dialog. Translations live only in
-  `files/gemmifera@SirafimsBrain/po/`: the `.pot` template and `ru.po`.
+  `files/gemmifera@SirafimsBrain/po/`: the `.pot` template and one `.po`
+  per shipped locale.
+- Shipped locales (0.5.1), chosen from the most common localization
+  languages across the `cinnamon-spices-applets` repository: English
+  (source strings, the fallback when no catalog matches - there is no
+  `en.po`), German (`de`), Spanish (`es`), French (`fr`), Russian (`ru`),
+  Ukrainian (`uk`), Portuguese (`pt`) **and** Brazilian Portuguese
+  (`pt_BR`, regional vocabulary differs: remover/excluir, guardado/salvo,
+  rato/mouse), Dutch (`nl`), Italian (`it`), Traditional Chinese
+  (`zh_TW`), Hungarian (`hu`), Japanese (`ja`), Korean (`ko`), Polish
+  (`pl`) and Czech (`cs`). Every locale carries a translation of every
+  msgid in the `.pot` (no fuzzy or empty entries); all files pass
+  `msgfmt -c`. Plural-Forms headers are set per language even though the
+  applet currently has no plural msgids.
 - Module files use unique `gemmifera*` names because all applets share one
   `imports.searchPath` in the Cinnamon process: generic names such as
   `imports.lib.clipboard` can resolve to another applet's cached module
@@ -626,10 +639,10 @@ inside `ClearHistory.py` with the spice gettext domain.
 Development install (LMDE 7, Cinnamon 6.6.9, X11, session `x11`):
 `~/.local/share/cinnamon/applets/gemmifera@SirafimsBrain` is a symlink to
 `files/gemmifera@SirafimsBrain`; the applet is enabled on panel 1 (right
-side, instance 16), and `po/ru.po` is compiled into
-`~/.local/share/locale/ru/LC_MESSAGES/gemmifera@SirafimsBrain.mo`. Cinnamon
-is restarted with `org.Cinnamon.RestartCinnamon true` after changes to JS,
-settings or translations.
+side, instance 16), and every `po/*.po` is compiled into
+`~/.local/share/locale/<lang>/LC_MESSAGES/gemmifera@SirafimsBrain.mo`.
+Cinnamon is restarted with `org.Cinnamon.RestartCinnamon true` after
+changes to JS, settings or translations.
 
 Checks on the final sources:
 
@@ -638,12 +651,23 @@ Checks on the final sources:
 | upstream `validate-spice gemmifera@SirafimsBrain` | `No errors found. Everything looks good.` (exit 0) |
 | `node --check` on `applet.js`, `lib/gemmiferaClipboard.js`, `lib/gemmiferaHistory.js` | passed |
 | `python3 -m py_compile` on `AboutIcon.py`, `ClearHistory.py` | passed |
-| `msgfmt -c po/ru.po`; `python3 -m json.tool` on metadata and schema | valid |
+| `msgfmt -c` on every `po/*.po` (0.5.1: de, es, fr, ru, uk, pt, pt_BR, nl, it, zh_TW, hu, ja, ko, pl, cs); `python3 -m json.tool` on metadata and schema | valid, no fuzzy/empty entries |
+| compiled-catalog spot checks (0.5.1) | `gettext` lookup in the compiled `de`/`ja`/`pt_BR` catalogs returned the translated "Clipboard history" strings |
 | `xlet-settings applet gemmifera@SirafimsBrain` (tabs Settings, Display, About) | opens with all tabs and widgets, no stderr errors |
 | Cinnamon restart and applet load | no Gemmifera/TypeError errors in `~/.xsession-errors` |
 | standalone `cjs` tests of `History` with an isolated `XDG_DATA_HOME` (0.2.1) | 21/21 checks passed: v1 migration, index v2 previews only, chunked SHA-256 equals full SHA-256, duplicate dedup, queue order, verbatim text/image bytes, 284x160 preview, limit trim, reload, clear |
 | standalone `cjs` tests of `History` and `ClipboardWatcher` (0.3.1) | 13/13 History checks and 7/7 ClipboardWatcher checks passed: shared store and ref count, synchronous flush on destroy, file mode `0600`, SVG rejection, bad index names, >2 MiB index ignored, secret hint skipped, option off keeps secret, no `image/*` fallback, oversized text skipped |
 | standalone `cjs` tests of `History` (0.4.1) | 28/28 checks passed: UUID names, pin/trim, removeEntry, disk<->memory-only conversions, memory-only image add through `PixbufLoader` (details in the live results below) |
+
+Live test results in Cinnamon 6.6.9 / X11 (2026-12-23, 0.5.1):
+
+- Localization (0.5.1): all 15 shipped catalogs (de, es, fr, ru, uk, pt,
+  pt_BR, nl, it, zh_TW, hu, ja, ko, pl, cs) compiled into
+  `~/.local/share/locale/<lang>/LC_MESSAGES/`; Cinnamon restarted and the
+  applet loaded with no Gemmifera errors. Catalog spot checks returned the
+  translated strings for de/ja/pt_BR/zh_TW/ru and the English fallback for
+  `en`. Native-speaker review of the new translations is still advisable;
+  they were produced from the English source strings for this release.
 
 Live test results in Cinnamon 6.6.9 / X11 (2026-12-23, 0.4.1):
 

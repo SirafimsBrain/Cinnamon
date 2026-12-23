@@ -1,0 +1,139 @@
+# Polish translation for gemmifera@SirafimsBrain.
+# This file is put in the public domain.
+# SirafimsBrain, 2026
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: gemmifera@SirafimsBrain 0.5.1\n"
+"Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
+"POT-Creation-Date: 2026-12-23 18:55+0000\n"
+"PO-Revision-Date: 2026-12-23 18:55+0000\n"
+"Last-Translator: SirafimsBrain\n"
+"Language-Team: Polish\n"
+"Language: pl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
+
+msgid "Clipboard history"
+msgstr "Historia schowka"
+
+msgid "Clipboard history is empty"
+msgstr "Historia schowka jest pusta"
+
+#, javascript-format
+msgid "Image %d x %d"
+msgstr "Obraz %d x %d"
+
+msgid "Pin"
+msgstr "Przypnij"
+
+msgid "Unpin"
+msgstr "Odepnij"
+
+msgid "Delete"
+msgstr "Usuń"
+
+msgid "Clipboard entry restored"
+msgstr "Przywrócono wpis schowka"
+
+msgid "Could not restore clipboard entry"
+msgstr "Nie udało się przywrócić wpisu schowka"
+
+msgid "Secrets marked by password managers are skipped"
+msgstr "Treść oznaczona przez menedżery haseł jako tajna jest pomijana"
+
+msgid "Are you sure you want to clear the history?"
+msgstr "Czy na pewno chcesz wyczyścić historię?"
+
+msgid "Gemmifera"
+msgstr "Gemmifera"
+
+msgid "Clipboard history manager with text and image previews."
+msgstr "Menedżer historii schowka z podglądem tekstu i obrazów."
+
+msgid "Settings"
+msgstr "Ustawienia"
+
+msgid "Display"
+msgstr "Wyświetlanie"
+
+msgid "About"
+msgstr "Informacje"
+
+msgid "History"
+msgstr "Historia"
+
+msgid "Thumbnails"
+msgstr "Miniatury"
+
+msgid "Shortcuts"
+msgstr "Skróty"
+
+msgid "Counts on the panel icon"
+msgstr "Liczniki na ikonie panelu"
+
+msgid "items"
+msgstr "elementy"
+
+msgid "History size"
+msgstr "Rozmiar historii"
+
+msgid "Maximum number of entries kept in the clipboard history."
+msgstr "Maksymalna liczba wpisów przechowywanych w historii schowka."
+
+msgid "Exclude secrets from history"
+msgstr "Wyklucz tajne elementy z historii"
+
+msgid "Ignore clipboard content that password managers mark as secret, for example copied passwords."
+msgstr "Ignoruje zawartość schowka oznaczoną przez menedżery haseł jako tajną, na przykład skopiowane hasła."
+
+msgid "Keep history only in memory"
+msgstr "Przechowuj historię tylko w pamięci"
+
+msgid "Do not write the clipboard history to disk. Entries are kept in RAM only and are lost when Cinnamon closes. Turning this on deletes the stored history files."
+msgstr "Nie zapisuj historii schowka na dysku. Wpisy są przechowywane tylko w pamięci RAM i znikają po zamknięciu Cinnamon. Włączenie tej opcji usuwa zapisane pliki historii."
+
+msgid "Clear history"
+msgstr "Wyczyść historię"
+
+msgid "Remove all text and image entries from the clipboard history, including stored originals and thumbnails."
+msgstr "Usuwa wszystkie wpisy tekstowe i graficzne z historii schowka, w tym zapisane oryginały i miniatury."
+
+msgid "pixels"
+msgstr "piksele"
+
+msgid "Thumbnail height"
+msgstr "Wysokość miniatur"
+
+msgid "Height of image thumbnails in the clipboard history, in pixels. Width follows the 16:9 aspect ratio and the image is fitted inside."
+msgstr "Wysokość miniatur obrazów w historii schowka w pikselach. Szerokość wynika z proporcji 16:9, a obraz jest dopasowywany."
+
+msgid "Open clipboard history"
+msgstr "Otwórz historię schowka"
+
+msgid "Key combination that opens or closes the clipboard history menu."
+msgstr "Kombinacja klawiszy otwierająca lub zamykająca menu historii schowka."
+
+msgid "Text count color"
+msgstr "Kolor liczby tekstów"
+
+msgid "Color of the number of text entries shown at the top left of the panel icon."
+msgstr "Kolor liczby wpisów tekstowych wyświetlanej w lewym górnym rogu ikony panelu."
+
+msgid "Image count color"
+msgstr "Kolor liczby obrazów"
+
+msgid "Color of the number of image entries shown at the top right of the panel icon."
+msgstr "Kolor liczby wpisów graficznych wyświetlanej w prawym górnym rogu ikony panelu."
+
+msgid "Gemmifera icon"
+msgstr "Ikona Gemmifera"
+
+msgid "Gemmifera is a clipboard history applet for the Cinnamon desktop. It keeps copied text and images in a history (persistent on disk by default, or in memory only when that option is enabled), shows image thumbnails and hover previews, restores a chosen entry to the clipboard and displays the number of text and image entries on the panel icon."
+msgstr "Gemmifera to aplet historii schowka dla pulpitu Cinnamon. Przechowuje skopiowany tekst i obrazy w historii (trwale na dysku domyślnie lub tylko w pamięci po włączeniu tej opcji), pokazuje miniatury i podgląd po najechaniu, przywraca wybrany wpis do schowka i wyświetla liczbę wpisów tekstowych i graficznych na ikonie panelu."
+
+msgid "Version 0.5.1"
+msgstr "Wersja 0.5.1"
+

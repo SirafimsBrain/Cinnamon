@@ -6,7 +6,7 @@ and images (persistent across Cinnamon sessions by default, or in memory
 only if you enable that option), and lets you put any entry back on the
 clipboard with one click.
 
-> **Status: under development (0.4.1).** Developed and tested on
+> **Status: under development (0.5.1).** Developed and tested on
 > Cinnamon 6.6.9 / X11 (LMDE 7). Cinnamon 6.8 / Wayland compatibility is
 > designed in through Cinnamon's own selection API, but has not been tested
 > on a 6.8 system yet. See `__doc.md` in this directory for the technical
@@ -77,7 +77,10 @@ clipboard with one click.
   version)
 - Configurable keyboard shortcut to open or close the history
 - Uses the active Cinnamon theme for the menu, entries and preview panel
-- Localized interface: English (source and fallback) and Russian
+- Localized interface: English (source and fallback), German, Spanish,
+  French, Russian, Ukrainian, Portuguese (including Brazilian), Dutch,
+  Italian, Traditional Chinese, Hungarian, Japanese, Korean, Polish and
+  Czech
 
 ## Settings
 
