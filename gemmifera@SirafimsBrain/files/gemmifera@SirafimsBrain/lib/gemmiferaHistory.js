@@ -27,6 +27,13 @@ const TEXT_PREVIEW_LENGTH = 160;
 const CHECKSUM_CHUNK_BYTES = 256 * 1024;
 const SAVE_DELAY_MS = 400;
 const SAFE_NAME = /^[A-Za-z0-9._-]+$/;
+const MAX_PENDING_JOBS = 20;
+const MAX_INDEX_BYTES = 2 * 1024 * 1024;
+const MAX_IMAGE_PIXELS = 40 * 1000000;
+
+function _isSafeName(name) {
+    return typeof name === "string" && name !== "." && name !== ".." && SAFE_NAME.test(name);
+}
 
 function _extensionForMime(mime) {
     switch (mime) {
@@ -48,7 +55,8 @@ function _clampLimit(value) {
 }
 
 function _isNotFound(error) {
-    return error instanceof GLib.Error && error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND);
+    return error instanceof GLib.Error && typeof error.matches === "function" &&
+        error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND);
 }
 
 function _formatTextPreview(text) {
@@ -67,10 +75,20 @@ function _formatTextPreview(text) {
 
 // Computes a SHA-256 checksum. Small payloads are hashed at once; large ones
 // in CHECKSUM_CHUNK_BYTES slices scheduled from idle callbacks so the main
-// loop stays responsive (hashing 14 MB at once took about 105 ms).
-function _checksumBytesAsync(bytes, callback) {
+// loop stays responsive (hashing 14 MB at once took about 105 ms). The
+// optional cancelled callback stops a chunked run early (for example when
+// the history is destroyed while hashing). A cancelled run calls back with
+// (null, null).
+function _checksumBytesAsync(bytes, callback, cancelled) {
+    const isCancelled = cancelled || function() {
+        return false;
+    };
     const total = bytes.length;
     if (total <= CHECKSUM_CHUNK_BYTES) {
+        if (isCancelled()) {
+            callback(null, null);
+            return;
+        }
         try {
             callback(null, GLib.compute_checksum_for_bytes(GLib.ChecksumType.SHA256, GLib.Bytes.new(bytes)));
         } catch (e) {
@@ -85,13 +103,29 @@ function _checksumBytesAsync(bytes, callback) {
         callback(e);
         return;
     }
+    const freeChecksum = () => {
+        if (checksum) {
+            try {
+                checksum.free();
+            } catch (e) {
+                // Ignore a second free.
+            }
+            checksum = null;
+        }
+    };
     let offset = 0;
     const step = () => {
+        if (isCancelled()) {
+            freeChecksum();
+            callback(null, null);
+            return;
+        }
         try {
             const end = Math.min(total, offset + CHECKSUM_CHUNK_BYTES);
             checksum.update(bytes.subarray(offset, end));
             offset = end;
         } catch (e) {
+            freeChecksum();
             callback(e);
             return;
         }
@@ -103,8 +137,11 @@ function _checksumBytesAsync(bytes, callback) {
             return;
         }
         try {
-            callback(null, checksum.get_string());
+            const value = checksum.get_string();
+            freeChecksum();
+            callback(null, value);
         } catch (e) {
+            freeChecksum();
             callback(e);
         }
     };
@@ -114,11 +151,14 @@ function _checksumBytesAsync(bytes, callback) {
     });
 }
 
-function _writeBytesAsync(path, bytes, callback) {
+// Files are created readable only by the current user (mode 0600).
+function _writeBytesAsync(path, bytes, callback, cancellable) {
     const done = callback || function() {};
     try {
         Gio.File.new_for_path(path).replace_contents_bytes_async(
-            bytes, null, false, Gio.FileCreateFlags.REPLACE_DESTINATION, null,
+            bytes, null, false,
+            Gio.FileCreateFlags.REPLACE_DESTINATION | Gio.FileCreateFlags.PRIVATE,
+            cancellable || null,
             (file, result) => {
                 try {
                     file.replace_contents_finish(result);
@@ -147,6 +187,34 @@ function _deleteAsync(path, callback) {
         });
     } catch (e) {
         done();
+    }
+}
+
+// Reads the small index only after checking its size, so a corrupted or
+// bloated history.json cannot force a huge read and JSON.parse on the main
+// loop.
+function _readIndexAsync(path, maxBytes, callback) {
+    let file = null;
+    try {
+        file = Gio.File.new_for_path(path);
+        file.query_info_async(
+            "standard::size", Gio.FileQueryInfoFlags.NONE, GLib.PRIORITY_DEFAULT_IDLE, null,
+            (source, result) => {
+                let size = 0;
+                try {
+                    size = source.query_info_finish(result).get_size();
+                } catch (e) {
+                    callback(e);
+                    return;
+                }
+                if (size > maxBytes) {
+                    callback(new Error("history index is too large (" + size + " bytes)"));
+                    return;
+                }
+                _readContentsAsync(path, callback);
+            });
+    } catch (e) {
+        callback(e);
     }
 }
 
@@ -224,13 +292,18 @@ var History = class History {
         this._generation = 0;
         this._jobs = [];
         this._jobRunning = false;
-        this._activeFiles = {};
+        this._activeFiles = Object.create(null);
         this._loaded = false;
         this._dirty = false;
         this._saving = false;
         this._saveAgain = false;
         this._saveTimer = 0;
-        this._onChanged = onChanged || function() {};
+        this._saveCancellable = null;
+        this._destroyed = false;
+        this._listeners = [];
+        if (onChanged) {
+            this._listeners.push(onChanged);
+        }
         this._dir = GLib.build_filenamev([GLib.get_user_data_dir(), "gemmifera@SirafimsBrain"]);
         this._originalsDir = GLib.build_filenamev([this._dir, "originals"]);
         this._thumbnailsDir = GLib.build_filenamev([this._dir, "thumbnails"]);
@@ -249,17 +322,34 @@ var History = class History {
         return this._items;
     }
 
+    subscribe(callback) {
+        if (callback && this._listeners.indexOf(callback) === -1) {
+            this._listeners.push(callback);
+        }
+    }
+
+    unsubscribe(callback) {
+        const index = this._listeners.indexOf(callback);
+        if (index !== -1) {
+            this._listeners.splice(index, 1);
+        }
+    }
+
     // Adds a text entry. rawBytes, when given, are the original clipboard
     // bytes stored verbatim in texts/; the index keeps only the preview.
-    // The heavy work runs asynchronously; the return value is null.
+    // The preview and length are computed here so the queue keeps only the
+    // byte payload and not a second copy of a large string.
     addText(text, rawBytes) {
-        if (typeof text !== "string" || text.length === 0) {
+        if (this._destroyed || typeof text !== "string" || text.length === 0) {
             return null;
         }
+        const preview = _formatTextPreview(text);
+        const length = text.length;
         const dataBytes = rawBytes && rawBytes.length > 0 ? rawBytes : ByteArray.fromString(text);
         this._enqueue({
             kind: "text",
-            text: text,
+            preview: preview,
+            length: length,
             dataBytes: dataBytes,
             generation: this._generation,
             order: ++this._order,
@@ -272,7 +362,7 @@ var History = class History {
     // size (never at full resolution) and the original dimensions are read
     // from the file header only.
     addImage(mime, bytes) {
-        if (!bytes || bytes.length === 0) {
+        if (this._destroyed || !bytes || bytes.length === 0) {
             return null;
         }
         this._enqueue({
@@ -286,6 +376,9 @@ var History = class History {
     }
 
     promote(entry) {
+        if (this._destroyed) {
+            return;
+        }
         const index = this._items.indexOf(entry);
         if (index <= 0) {
             return;
@@ -297,6 +390,9 @@ var History = class History {
     }
 
     setLimit(limit) {
+        if (this._destroyed) {
+            return false;
+        }
         limit = _clampLimit(limit);
         if (limit === this._limit) {
             return false;
@@ -311,6 +407,9 @@ var History = class History {
     }
 
     clear() {
+        if (this._destroyed) {
+            return;
+        }
         this._generation++;
         this._jobs = [];
         for (const entry of this._items) {
@@ -326,8 +425,16 @@ var History = class History {
 
     // Reads the full stored text of an entry asynchronously for restoring it.
     readText(entry, callback) {
+        if (this._destroyed || !entry || !_isSafeName(entry.textName)) {
+            callback(null);
+            return;
+        }
         const path = GLib.build_filenamev([this._textsDir, entry.textName]);
         _readContentsAsync(path, (error, contents) => {
+            if (this._destroyed) {
+                callback(null);
+                return;
+            }
             if (error) {
                 if (!_isNotFound(error)) {
                     global.logError("Gemmifera: could not read the stored text: " + error.message);
@@ -340,56 +447,101 @@ var History = class History {
     }
 
     // Writes a pending index now instead of waiting for the debounce timer.
-    // Used when the applet is removed from the panel.
+    // The index is small (at most the configured number of previews), so
+    // this one synchronous write is safe and guarantees the flush completes
+    // before the applet object goes away.
     flush() {
         if (this._saveTimer) {
             GLib.source_remove(this._saveTimer);
             this._saveTimer = 0;
         }
+        if (this._saveCancellable) {
+            this._saveCancellable.cancel();
+            this._saveCancellable = null;
+        }
+        this._saving = false;
+        this._saveAgain = false;
         if (this._loaded && this._dirty) {
-            this._saveNow();
+            this._saveSync();
+        }
+    }
+
+    // Stops all pending work. Pending timers, queued jobs and in-flight
+    // index writes are cancelled; the pending index is flushed first.
+    destroy() {
+        if (this._destroyed) {
+            return;
+        }
+        this.flush();
+        this._destroyed = true;
+        this._generation++;
+        this._jobs = [];
+        this._listeners = [];
+        if (this._saveTimer) {
+            GLib.source_remove(this._saveTimer);
+            this._saveTimer = 0;
         }
     }
 
     _enqueue(job) {
+        if (this._destroyed) {
+            return false;
+        }
+        if (this._jobs.length >= MAX_PENDING_JOBS) {
+            global.logError("Gemmifera: clipboard history queue is full; item skipped");
+            return false;
+        }
         this._jobs.push(job);
         this._nextJob();
+        return true;
     }
 
     _nextJob() {
-        if (this._jobRunning || this._jobs.length === 0) {
+        if (this._destroyed || this._jobRunning) {
             return;
         }
-        this._jobRunning = true;
-        const job = this._jobs.shift();
-        let released = false;
-        const release = () => {
-            if (released) {
-                return;
+        while (this._jobs.length > 0) {
+            const job = this._jobs.shift();
+            if (job.generation !== this._generation) {
+                continue;
             }
-            released = true;
-            this._jobRunning = false;
-            this._nextJob();
-        };
-        const payload = job.kind === "text" ? job.dataBytes : job.bytes;
-        _checksumBytesAsync(payload, (error, checksum) => {
-            if (error) {
-                global.logError("Gemmifera: could not checksum clipboard content: " + error.message);
-                release();
-                return;
-            }
-            if (job.kind === "text") {
-                this._startAddText(job, checksum, release);
-            } else {
-                this._startAddImage(job, checksum, release);
-            }
-        });
+            this._jobRunning = true;
+            let released = false;
+            const release = () => {
+                if (released) {
+                    return;
+                }
+                released = true;
+                this._jobRunning = false;
+                this._nextJob();
+            };
+            const payload = job.kind === "text" ? job.dataBytes : job.bytes;
+            _checksumBytesAsync(payload, (error, checksum) => {
+                if (this._destroyed) {
+                    release();
+                    return;
+                }
+                if (error) {
+                    global.logError("Gemmifera: could not checksum clipboard content: " + error.message);
+                    release();
+                    return;
+                }
+                if (!checksum) {
+                    release();
+                    return;
+                }
+                if (job.kind === "text") {
+                    this._startAddText(job, checksum, release);
+                } else {
+                    this._startAddImage(job, checksum, release);
+                }
+            }, () => this._destroyed || job.generation !== this._generation);
+            return;
+        }
     }
 
     _startAddText(job, checksum, release) {
-        const text = job.text;
-        job.text = null;
-        if (job.generation !== this._generation) {
+        if (this._destroyed || job.generation !== this._generation) {
             release();
             return;
         }
@@ -402,11 +554,16 @@ var History = class History {
         const id = Date.now() + "-" + (++this._counter);
         const textName = "text-" + id + ".txt";
         const path = GLib.build_filenamev([this._textsDir, textName]);
-        const preview = _formatTextPreview(text);
-        const length = text.length;
+        const preview = job.preview;
+        const length = job.length;
         this._activeFiles[path] = true;
         _writeBytesAsync(path, GLib.Bytes.new(job.dataBytes), (error) => {
             delete this._activeFiles[path];
+            if (this._destroyed) {
+                _deleteAsync(path);
+                release();
+                return;
+            }
             if (error) {
                 global.logError("Gemmifera: could not store clipboard text: " + error.message);
                 _deleteAsync(path);
@@ -435,7 +592,7 @@ var History = class History {
     }
 
     _startAddImage(job, checksum, release) {
-        if (job.generation !== this._generation) {
+        if (this._destroyed || job.generation !== this._generation) {
             release();
             return;
         }
@@ -483,7 +640,7 @@ var History = class History {
         };
 
         const finish = () => {
-            if (failed || !originalWritten || !previewWritten || !infoDone) {
+            if (failed || this._destroyed || !originalWritten || !previewWritten || !infoDone) {
                 return;
             }
             delete this._activeFiles[path];
@@ -512,8 +669,77 @@ var History = class History {
             release();
         };
 
+        // Decodes the preview only after the header checks pass. GdkPixbuf
+        // streams the image in small steps from the main loop, so the decode
+        // no longer blocks the compositor for the whole image.
+        const startDecode = () => {
+            if (failed || this._destroyed) {
+                return;
+            }
+            let stream = null;
+            try {
+                stream = Gio.MemoryInputStream.new_from_bytes(gbytes);
+                GdkPixbuf.Pixbuf.new_from_stream_at_scale_async(
+                    stream, PREVIEW_SOURCE_WIDTH, PREVIEW_SOURCE_HEIGHT, true, null,
+                    (source, result) => {
+                        if (this._destroyed) {
+                            return;
+                        }
+                        let pixbuf = null;
+                        try {
+                            pixbuf = GdkPixbuf.Pixbuf.new_from_stream_finish(result);
+                        } catch (e) {
+                            cleanup("cannot decode clipboard image: " + e.message);
+                            return;
+                        }
+                        let ok = false;
+                        let thumbBytes = null;
+                        try {
+                            [ok, thumbBytes] = pixbuf.save_to_bufferv("png", [], []);
+                        } catch (e) {
+                            cleanup("could not encode the image preview: " + e.message);
+                            return;
+                        }
+                        if (!ok || !thumbBytes || thumbBytes.length === 0) {
+                            cleanup("could not encode the image preview");
+                            return;
+                        }
+                        _writeBytesAsync(previewPath, GLib.Bytes.new(thumbBytes), (writeError) => {
+                            if (this._destroyed) {
+                                _deleteAsync(previewPath);
+                                return;
+                            }
+                            if (writeError) {
+                                if (failed) {
+                                    _deleteAsync(previewPath);
+                                } else {
+                                    cleanup("could not store the image preview: " + writeError.message);
+                                }
+                                return;
+                            }
+                            previewWritten = true;
+                            if (failed) {
+                                delete this._activeFiles[previewPath];
+                                _deleteAsync(previewPath);
+                                return;
+                            }
+                            finish();
+                        });
+                    });
+            } catch (e) {
+                cleanup("could not start the clipboard image decode: " + e.message);
+            }
+        };
+
         // 1. Store the original bytes verbatim, then read only its header.
+        // Dimensions, pixel count and image format are checked before any
+        // pixel data is decoded, so a compressed image bomb or an SVG payload
+        // never reaches the loader.
         _writeBytesAsync(path, gbytes, (error) => {
+            if (this._destroyed) {
+                _deleteAsync(path);
+                return;
+            }
             if (error) {
                 if (failed) {
                     _deleteAsync(path);
@@ -528,11 +754,21 @@ var History = class History {
                 return;
             }
             GdkPixbuf.Pixbuf.get_file_info_async(path, null, (source, result) => {
+                if (this._destroyed) {
+                    return;
+                }
                 let info = null;
                 try {
                     info = GdkPixbuf.Pixbuf.get_file_info_finish(result);
                 } catch (e) {
                     cleanup("could not read clipboard image dimensions: " + e.message);
+                    return;
+                }
+                const format = info && info[0] ? info[0] : null;
+                const formatName = format && typeof format.get_name === "function" ?
+                    String(format.get_name()).toLowerCase() : "";
+                if (formatName.indexOf("svg") !== -1) {
+                    cleanup("unsupported clipboard image format: " + formatName);
                     return;
                 }
                 width = info && Number(info[1]) > 0 ? Number(info[1]) : 0;
@@ -541,58 +777,14 @@ var History = class History {
                     cleanup("invalid clipboard image dimensions");
                     return;
                 }
+                if (width * height > MAX_IMAGE_PIXELS) {
+                    cleanup("clipboard image is too large: " + width + "x" + height);
+                    return;
+                }
                 infoDone = true;
-                finish();
+                startDecode();
             });
         });
-
-        // 2. Decode a preview directly at thumbnail size, in a worker thread.
-        let stream = null;
-        try {
-            stream = Gio.MemoryInputStream.new_from_bytes(gbytes);
-            GdkPixbuf.Pixbuf.new_from_stream_at_scale_async(
-                stream, PREVIEW_SOURCE_WIDTH, PREVIEW_SOURCE_HEIGHT, true, null,
-                (source, result) => {
-                    let pixbuf = null;
-                    try {
-                        pixbuf = GdkPixbuf.Pixbuf.new_from_stream_finish(result);
-                    } catch (e) {
-                        cleanup("cannot decode clipboard image: " + e.message);
-                        return;
-                    }
-                    let ok = false;
-                    let thumbBytes = null;
-                    try {
-                        [ok, thumbBytes] = pixbuf.save_to_bufferv("png", [], []);
-                    } catch (e) {
-                        cleanup("could not encode the image preview: " + e.message);
-                        return;
-                    }
-                    if (!ok || !thumbBytes || thumbBytes.length === 0) {
-                        cleanup("could not encode the image preview");
-                        return;
-                    }
-                    _writeBytesAsync(previewPath, GLib.Bytes.new(thumbBytes), (writeError) => {
-                        if (writeError) {
-                            if (failed) {
-                                _deleteAsync(previewPath);
-                            } else {
-                                cleanup("could not store the image preview: " + writeError.message);
-                            }
-                            return;
-                        }
-                        previewWritten = true;
-                        if (failed) {
-                            delete this._activeFiles[previewPath];
-                            _deleteAsync(previewPath);
-                            return;
-                        }
-                        finish();
-                    });
-                });
-        } catch (e) {
-            cleanup("could not start the clipboard image decode: " + e.message);
-        }
     }
 
     // Inserts a finished async add at the position that matches the order in
@@ -627,10 +819,13 @@ var History = class History {
             this._applyLoad(records, indexOutdated, listings, loadGeneration);
         };
 
-        _readContentsAsync(this._indexPath, (error, contents) => {
+        _readIndexAsync(this._indexPath, MAX_INDEX_BYTES, (error, contents) => {
             if (error) {
                 if (!_isNotFound(error)) {
                     global.logError("Gemmifera: could not read the history index: " + error.message);
+                    // An unreadable or oversized index is rewritten from the
+                    // entries that could be kept.
+                    indexOutdated = true;
                 }
             } else {
                 let data = null;
@@ -668,15 +863,15 @@ var History = class History {
     }
 
     _applyLoad(records, outdated, listings, loadGeneration) {
-        const originals = {};
+        const originals = Object.create(null);
         for (const name of listings.originals) {
             originals[name] = true;
         }
-        const thumbnails = {};
+        const thumbnails = Object.create(null);
         for (const name of listings.thumbnails) {
             thumbnails[name] = true;
         }
-        const texts = {};
+        const texts = Object.create(null);
         for (const name of listings.texts) {
             texts[name] = true;
         }
@@ -686,6 +881,12 @@ var History = class History {
         let needsSave = outdated;
 
         for (const record of records) {
+            // The history is limited by count (at most MAX_LIMIT entries), so
+            // only the newest records up to the configured limit are kept.
+            if (entries.length >= this._limit) {
+                needsSave = true;
+                break;
+            }
             if (!record || typeof record !== "object") {
                 needsSave = true;
                 continue;
@@ -701,7 +902,7 @@ var History = class History {
                     needsSave = true;
                     continue;
                 }
-                if (typeof record.textName !== "string" || !SAFE_NAME.test(record.textName) ||
+                if (!_isSafeName(record.textName) ||
                     typeof record.preview !== "string" || typeof record.checksum !== "string" ||
                     !texts[record.textName]) {
                     needsSave = true;
@@ -727,6 +928,9 @@ var History = class History {
         }
 
         const complete = () => {
+            if (this._destroyed) {
+                return;
+            }
             let loaded = entries;
             if (loadGeneration !== this._generation) {
                 // The history was cleared while the index was loading.
@@ -750,9 +954,9 @@ var History = class History {
             this._loaded = true;
             this._trim();
 
-            const keepOriginals = {};
-            const keepThumbnails = {};
-            const keepTexts = {};
+            const keepOriginals = Object.create(null);
+            const keepThumbnails = Object.create(null);
+            const keepTexts = Object.create(null);
             for (const entry of this._items) {
                 if (entry.kind === "text") {
                     keepTexts[entry.textName] = true;
@@ -777,6 +981,13 @@ var History = class History {
         }
 
         const processLegacy = (index) => {
+            if (this._destroyed) {
+                return;
+            }
+            if (loadGeneration !== this._generation) {
+                complete();
+                return;
+            }
             if (index >= legacyJobs.length) {
                 complete();
                 return;
@@ -784,10 +995,28 @@ var History = class History {
             const item = legacyJobs[index];
             const text = item.text;
             item.text = null;
+            if (typeof text !== "string" || text.length === 0) {
+                const at = entries.indexOf(item.entry);
+                if (at !== -1) {
+                    entries.splice(at, 1);
+                }
+                needsSave = true;
+                processLegacy(index + 1);
+                return;
+            }
             const dataBytes = ByteArray.fromString(text);
             _checksumBytesAsync(dataBytes, (error, checksum) => {
-                if (error) {
-                    global.logError("Gemmifera: could not migrate a text entry: " + error.message);
+                if (this._destroyed) {
+                    return;
+                }
+                if (loadGeneration !== this._generation) {
+                    complete();
+                    return;
+                }
+                if (error || !checksum) {
+                    if (error) {
+                        global.logError("Gemmifera: could not migrate a text entry: " + error.message);
+                    }
                     const at = entries.indexOf(item.entry);
                     if (at !== -1) {
                         entries.splice(at, 1);
@@ -806,6 +1035,10 @@ var History = class History {
                 this._activeFiles[path] = true;
                 _writeBytesAsync(path, GLib.Bytes.new(dataBytes), (writeError) => {
                     delete this._activeFiles[path];
+                    if (this._destroyed) {
+                        _deleteAsync(path);
+                        return;
+                    }
                     if (writeError) {
                         global.logError("Gemmifera: could not migrate a text entry: " + writeError.message);
                         const at = entries.indexOf(item.entry);
@@ -817,7 +1050,7 @@ var History = class History {
                     }
                     processLegacy(index + 1);
                 });
-            });
+            }, () => this._destroyed || loadGeneration !== this._generation);
         };
         processLegacy(0);
     }
@@ -831,7 +1064,7 @@ var History = class History {
         if (!mime || !fileName || !previewName) {
             return null;
         }
-        if (!SAFE_NAME.test(fileName) || !SAFE_NAME.test(previewName)) {
+        if (!_isSafeName(fileName) || !_isSafeName(previewName)) {
             return null;
         }
         if (!(width > 0) || !(height > 0)) {
@@ -878,6 +1111,9 @@ var History = class History {
     }
 
     _scheduleSave() {
+        if (this._destroyed) {
+            return;
+        }
         this._dirty = true;
         if (!this._loaded || this._saveTimer) {
             return;
@@ -890,7 +1126,7 @@ var History = class History {
     }
 
     _saveNow() {
-        if (!this._loaded || !this._dirty) {
+        if (this._destroyed || !this._loaded || !this._dirty) {
             return;
         }
         if (this._saving) {
@@ -900,8 +1136,16 @@ var History = class History {
         this._dirty = false;
         this._saving = true;
         const bytes = GLib.Bytes.new(ByteArray.fromString(this._serialize()));
+        const cancellable = new Gio.Cancellable();
+        this._saveCancellable = cancellable;
         _writeBytesAsync(this._indexPath, bytes, (error) => {
+            if (this._saveCancellable === cancellable) {
+                this._saveCancellable = null;
+            }
             this._saving = false;
+            if (this._destroyed) {
+                return;
+            }
             if (error) {
                 global.logError("Gemmifera: could not write the history index: " + error.message);
                 this._dirty = true;
@@ -910,7 +1154,28 @@ var History = class History {
                 this._saveAgain = false;
                 this._saveNow();
             }
-        });
+        }, cancellable);
+    }
+
+    // Synchronous index write used only by flush() on applet removal. The
+    // index holds only short previews and metadata for at most MAX_LIMIT
+    // entries, so it is small enough to write before the process state goes
+    // away.
+    _saveSync() {
+        if (!this._loaded || !this._dirty) {
+            return;
+        }
+        this._dirty = false;
+        this._saving = false;
+        this._saveAgain = false;
+        try {
+            Gio.File.new_for_path(this._indexPath).replace_contents(
+                ByteArray.fromString(this._serialize()), null, false,
+                Gio.FileCreateFlags.REPLACE_DESTINATION | Gio.FileCreateFlags.PRIVATE, null);
+        } catch (e) {
+            this._dirty = true;
+            global.logError("Gemmifera: could not write the history index: " + e.message);
+        }
     }
 
     _trim() {
@@ -927,7 +1192,7 @@ var History = class History {
             return;
         }
         if (entry.kind === "text") {
-            if (entry.textName && SAFE_NAME.test(entry.textName)) {
+            if (_isSafeName(entry.textName)) {
                 const path = GLib.build_filenamev([this._textsDir, entry.textName]);
                 if (!this._activeFiles[path]) {
                     _deleteAsync(path);
@@ -954,7 +1219,7 @@ var History = class History {
                 return;
             }
             for (const name of names || []) {
-                if (keep && keep[name]) {
+                if (!_isSafeName(name) || (keep && keep[name])) {
                     continue;
                 }
                 const path = GLib.build_filenamev([dirPath, name]);
@@ -998,6 +1263,45 @@ var History = class History {
     }
 
     _notifyChanged() {
-        this._onChanged();
+        if (this._destroyed) {
+            return;
+        }
+        for (const listener of this._listeners.slice()) {
+            listener();
+        }
     }
 };
+
+// One History instance is shared by all applet objects in the Cinnamon
+// process. The applet module system caches this file, and an applet reload
+// can briefly overlap two objects; a shared store with reference counting
+// prevents two writers from replacing or cleaning each other's files.
+let _sharedHistory = null;
+let _sharedRefs = 0;
+
+function acquireHistory(limit, onChanged) {
+    if (!_sharedHistory) {
+        _sharedHistory = new History(limit, null);
+    } else {
+        _sharedHistory.setLimit(limit);
+    }
+    _sharedRefs++;
+    if (onChanged) {
+        _sharedHistory.subscribe(onChanged);
+    }
+    return _sharedHistory;
+}
+
+function releaseHistory(history, onChanged) {
+    if (!_sharedHistory || history !== _sharedHistory) {
+        return;
+    }
+    if (onChanged) {
+        _sharedHistory.unsubscribe(onChanged);
+    }
+    _sharedRefs = Math.max(0, _sharedRefs - 1);
+    if (_sharedRefs === 0) {
+        _sharedHistory.destroy();
+        _sharedHistory = null;
+    }
+}

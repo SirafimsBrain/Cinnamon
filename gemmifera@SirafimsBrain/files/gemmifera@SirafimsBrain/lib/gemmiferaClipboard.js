@@ -22,6 +22,13 @@ const IMAGE_MIMES = [
     "image/tiff",
     "image/gif",
 ];
+// MIME hints that password managers and clipboard tools add to secrets.
+const SECRET_MIMES = [
+    "x-kde-passwordManagerHint",
+    "application/x-kde-passwordManagerHint",
+    "org.nspasteboard.ConcealedType",
+    "org.nspasteboard.TransientType",
+];
 const MAX_TEXT_BYTES = 4 * 1024 * 1024;
 const MAX_IMAGE_BYTES = 32 * 1024 * 1024;
 
@@ -34,13 +41,37 @@ function _pickMime(mimes, preferred) {
     return null;
 }
 
+function _isSecretContent(mimes) {
+    for (const mime of mimes) {
+        if (typeof mime !== "string") {
+            continue;
+        }
+        const lower = mime.toLowerCase();
+        for (const secret of SECRET_MIMES) {
+            if (lower === secret.toLowerCase()) {
+                return true;
+            }
+        }
+        if (lower.indexOf("excludeclipboardcontentfrommonitorprocessing") !== -1) {
+            return true;
+        }
+    }
+    return false;
+}
+
 var ClipboardWatcher = class ClipboardWatcher {
-    constructor(onContent) {
+    constructor(onContent, options) {
         this._onContent = onContent;
         this._selection = null;
         this._signalId = 0;
         this._generation = 0;
         this._ownChange = false;
+        this._excludeSecrets = !options || options.excludeSecrets !== false;
+    }
+
+    // Enables or disables skipping clipboard content marked as secret.
+    setExcludeSecrets(value) {
+        this._excludeSecrets = value !== false;
     }
 
     // Starts listening to clipboard owner changes. Returns false when the
@@ -116,14 +147,20 @@ var ClipboardWatcher = class ClipboardWatcher {
         if (mimes.length === 0) {
             return;
         }
-
-        let imageMime = _pickMime(mimes, IMAGE_MIMES);
-        if (!imageMime) {
-            imageMime = mimes.find((mime) => mime.indexOf("image/") === 0) || null;
+        if (this._excludeSecrets && _isSecretContent(mimes)) {
+            return;
         }
+
+        // Only known raster image MIME types are decoded. Unknown image/*
+        // formats such as SVG must never reach the image loader.
+        const imageMime = _pickMime(mimes, IMAGE_MIMES);
         if (imageMime) {
             this._read(imageMime, MAX_IMAGE_BYTES, (bytes) => {
                 if (generation !== this._generation || !bytes || bytes.length === 0) {
+                    return;
+                }
+                if (bytes.length > MAX_IMAGE_BYTES) {
+                    global.logError("Gemmifera: clipboard image exceeds the 32 MiB limit; item skipped");
                     return;
                 }
                 this._onContent({ kind: "image", mime: imageMime, bytes: bytes });
@@ -139,6 +176,10 @@ var ClipboardWatcher = class ClipboardWatcher {
             if (generation !== this._generation || !bytes || bytes.length === 0) {
                 return;
             }
+            if (bytes.length > MAX_TEXT_BYTES) {
+                global.logError("Gemmifera: clipboard text exceeds the 4 MiB limit; item skipped");
+                return;
+            }
             const text = ByteArray.toString(bytes);
             if (text.length === 0) {
                 return;
@@ -148,6 +189,8 @@ var ClipboardWatcher = class ClipboardWatcher {
         });
     }
 
+    // Reads at most maxSize + 1 bytes, so the caller can detect data that
+    // was cut by the limit instead of silently storing a truncated payload.
     _read(mime, maxSize, callback) {
         const selection = this._selection;
         if (!selection) {
@@ -159,7 +202,7 @@ var ClipboardWatcher = class ClipboardWatcher {
             selection.transfer_async(
                 Meta.SelectionType.SELECTION_CLIPBOARD,
                 mime,
-                maxSize,
+                maxSize + 1,
                 stream,
                 null,
                 (source, result) => {

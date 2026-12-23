@@ -4,7 +4,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: gemmifera@SirafimsBrain 0.2.1\n"
+"Project-Id-Version: gemmifera@SirafimsBrain 0.3.1\n"
 "Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
 "POT-Creation-Date: 2026-12-23 18:55+0000\n"
 "PO-Revision-Date: 2026-12-23 18:55+0000\n"
@@ -65,6 +65,12 @@ msgstr "Размер истории"
 msgid "Maximum number of entries kept in the clipboard history."
 msgstr "Максимальное количество записей, хранимых в истории буфера обмена."
 
+msgid "Exclude secrets from history"
+msgstr "Исключить секреты из истории"
+
+msgid "Ignore clipboard content that password managers mark as secret, for example copied passwords."
+msgstr "Не сохранять содержимое буфера обмена, которое менеджеры паролей помечают как секретное, например скопированные пароли."
+
 msgid "Clear history"
 msgstr "Очистить историю"
 
@@ -104,5 +110,5 @@ msgstr "Иконка Gemmifera"
 msgid "Gemmifera is a clipboard history applet for the Cinnamon desktop. It keeps copied text and images in a persistent history, shows image thumbnails and hover previews, restores a chosen entry to the clipboard and displays the number of text and image entries on the panel icon."
 msgstr "Gemmifera — аплет истории буфера обмена для рабочего стола Cinnamon. Он хранит скопированный текст и изображения в постоянной истории, показывает миниатюры и предпросмотр изображений при наведении, восстанавливает выбранную запись в буфер обмена и отображает количество текстовых записей и изображений на иконке панели."
 
-msgid "Version 0.2.1"
-msgstr "Версия 0.2.1"
+msgid "Version 0.3.1"
+msgstr "Версия 0.3.1"

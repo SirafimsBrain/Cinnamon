@@ -20,7 +20,7 @@
         "section-history": {
             "type": "section",
             "title": "History",
-            "keys": ["history-size", "clear-history"]
+            "keys": ["history-size", "exclude-secrets", "clear-history"]
         },
         "section-display": {
             "type": "section",
@@ -52,6 +52,12 @@
         "units": "items",
         "description": "History size",
         "tooltip": "Maximum number of entries kept in the clipboard history."
+    },
+    "exclude-secrets": {
+        "type": "checkbox",
+        "default": true,
+        "description": "Exclude secrets from history",
+        "tooltip": "Ignore clipboard content that password managers mark as secret, for example copied passwords."
     },
     "clear-history": {
         "type": "custom",
@@ -102,6 +108,6 @@
     },
     "about-version": {
         "type": "label",
-        "description": "Version 0.2.1"
+        "description": "Version 0.3.1"
     }
 }
