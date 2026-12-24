@@ -16,10 +16,8 @@ clipboard with one click.
 
 - Tracks clipboard changes natively through Cinnamon/Muffin `Meta.Selection`
 - Left click on the panel icon opens the clipboard history
-- The history menu and the applet context menu never open at the same time:
-  left click, right click, the hotkey and pointer movement over the icon
-  switch cleanly between them and always keep exactly one modal grab, so two
-  menus cannot fight over the grab and hang Cinnamon
+- Left click opens the clipboard history menu; right click opens the
+  standard Cinnamon applet menu
 - Click an entry to put it back on the clipboard; it becomes the first entry
   in the history immediately
 - Text entries, image entries, copied files/links entries and (with the
@@ -58,19 +56,23 @@ clipboard with one click.
   and can be allowed with the "Exclude secrets from history" setting
 - Optional memory-only mode ("Keep history only in memory" setting, off by
   default): entries are then kept in RAM only, nothing is written to disk,
-  and the history is lost when Cinnamon closes; turning it on deletes the
-  stored history files
-- Each entry can be pinned so rotation never removes it (the history can
-  then exceed the configured size), or deleted individually from the menu;
-  restoring an entry shows a short notification, as does a failed restore
+  and the history is lost when Cinnamon closes. Switching this option
+  clears the clipboard history so one storage mode is active at a time.
+  Memory-only history has a 64 MiB payload budget and evicts the oldest
+  entries when it is reached
+- Each entry can be pinned so normal rotation never removes it, or deleted
+  individually from the menu. Pinned entries can exceed the configured
+  history size up to a hard ceiling of 100 entries and are also bounded by
+  the memory-only budget; above the ceiling the oldest pinned entry is
+  removed with a log message. A failed restore shows a notification; a
+  successful restore is silent
 - History size is configurable in the applet settings (default 10 entries,
-  maximum 100); the oldest entries are removed when the limit is reached.
-  Because the history is limited by count, index loading never processes
-  more entries than the configured limit and rejects an oversized index
-  file
+  maximum 100); the oldest unpinned entries are removed when the limit is
+  reached. The on-disk index never holds more than 100 entries and rejects
+  an oversized index file
 - "Clear history" button in the settings with a confirmation dialog ("Are
-  you sure you want to clear the history?"); it removes all text entries,
-  originals and thumbnails
+  you sure you want to clear the history?"); it removes all history
+  entries, stored originals and thumbnails
 - Image entries show 16:9 thumbnails with the image fitted inside; the
   thumbnail height is set in the applet settings (default 64 pixels,
   range 24-160 pixels)
@@ -88,14 +90,12 @@ clipboard with one click.
   icon height and shrinks only when both counts would overlap on a small
   icon
 - Tabbed settings window: Settings (history, thumbnails, shortcuts),
-  Display (count colours) and About (application icon, description and
-  version)
+  Display (count colours) and About (application icon and description)
 - Configurable keyboard shortcut to open or close the history
 - Uses the active Cinnamon theme for the menu, entries and preview panel
-- Localized interface: English (source and fallback), German, Spanish,
-  French, Russian, Ukrainian, Portuguese (including Brazilian), Dutch,
-  Italian, Traditional Chinese, Hungarian, Japanese, Korean, Polish and
-  Czech
+- Localized interface: English (source and fallback) and Russian; other
+  languages can be added by translators in the official Cinnamon Spices
+  repository
 
 ## Settings
 
@@ -109,9 +109,10 @@ clipboard with one click.
 - **Capture other formats (HTML, SVG, JSON, CSV)** - off by default; when
   enabled, those formats are stored verbatim and restored as-is.
 - **Keep history only in memory** - when enabled, nothing is written to
-  disk: the history lives in RAM and is lost when Cinnamon closes, and the
-  previously stored history files are deleted. Off by default (history is
-  stored on disk).
+  disk: the history lives in RAM (up to a 64 MiB payload budget) and is lost
+  when Cinnamon closes. Switching this option clears the clipboard history
+  and removes the previously stored history files. Off by default (history
+  is stored on disk).
 - **Clear history** - button that asks for confirmation and removes all
   history entries, image originals and thumbnails.
 - **Thumbnail height** - height of image thumbnails in the history, in
@@ -120,7 +121,7 @@ clipboard with one click.
   history menu (default `Alt+Super+V`).
 - **Text count color** / **Image count color** (Display tab) - colour of the
   numbers shown at the top left and top right of the panel icon.
-- **About** tab - icon, description and version.
+- **About** tab - icon and description.
 
 ## Requirements
 
@@ -141,7 +142,8 @@ clipboard with one click.
   originals and thumbnails are stored in separate subdirectories and are
   deleted when their entry is rotated out or the history is cleared.
   Clipboard content is therefore stored on disk (in a private user
-  directory, files mode 0600) until it is cleared.
+  directory, files mode 0600) until it is cleared, or never stored when
+  memory-only mode is enabled.
 - Accepted image formats are limited to raster formats with an installed
   gdk-pixbuf loader (PNG, JPEG, WebP, BMP, TIFF and GIF are the candidates).
   SVG and formats without a loader are ignored instead of being stored and
@@ -155,12 +157,14 @@ clipboard with one click.
   with a log message; they are never stored truncated. Images with more
   than 40 million pixels are rejected.
 - The history keeps the configured number of entries (default 10, maximum
-  100). Clipboard items that offer only unsupported formats (including
-  application-private formats) are ignored with a log line. Restored
-  entries are offered in a single format (text as
+  100), with a hard ceiling of 100 entries including pinned entries.
+  Clipboard items that offer only unsupported formats (including
+  application-private formats) are ignored and logged once per format set.
+  Restored entries are offered in a single format (text as
   `text/plain;charset=utf-8`, images as PNG, files as a copy file list);
   clients that only understand the legacy `STRING` text format cannot
-  paste restored text.
+  paste restored text. Copied images are preferred over `text/uri-list`
+  when a source offers both, because browsers offer both for copied images.
 
 ## License
 
