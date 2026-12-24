@@ -1,12 +1,13 @@
 # Gemmifera
 
 Clipboard history applet for the Cinnamon desktop (Linux Mint / LMDE).
-Gemmifera watches the clipboard, keeps a history of copied text
-and images (persistent across Cinnamon sessions by default, or in memory
+Gemmifera watches the clipboard, keeps a history of copied text,
+images, copied files/links and (opt-in) other formats (persistent across
+Cinnamon sessions by default, or in memory
 only if you enable that option), and lets you put any entry back on the
 clipboard with one click.
 
-> **Status: under development (0.5.1).** Developed and tested on
+> **Status: under development (0.6.1).** Developed and tested on
 > Cinnamon 6.6.9 / X11 (LMDE 7). Cinnamon 6.8 / Wayland compatibility is
 > designed in through Cinnamon's own selection API, but has not been tested
 > on a 6.8 system yet. See `__doc.md` in this directory for the technical
@@ -18,8 +19,18 @@ clipboard with one click.
 - Left click on the panel icon opens the clipboard history
 - Click an entry to put it back on the clipboard; it becomes the first entry
   in the history immediately
-- Text entries and image entries are both kept; duplicates move to the top
+- Text entries, image entries, copied files/links entries and (with the
+  opt-in setting) other-format entries are kept; duplicates move to the top
   instead of repeating
+- Copied files (from Nemo or other file managers) and link lists are
+  restored as files/links again, always as a copy - never as the remembered
+  cut - and missing files are reported and skipped instead of failing
+- Restored images are put back as PNG (the stored original stays untouched),
+  so targets that accept only PNG work with jpeg/webp/tiff copies too
+- Optional capture of other self-contained formats (HTML, SVG, JSON, CSV)
+  kept verbatim and restored under the same format; application-private
+  formats are ignored because they are meaningless after the source app
+  closes
 - Persistent history: the index (`history.json`, with short text previews
   and image metadata only) is kept in
   `~/.local/share/gemmifera@SirafimsBrain/` and restored when Cinnamon
@@ -89,6 +100,10 @@ clipboard with one click.
 - **Exclude secrets from history** - when enabled (default), clipboard
   content marked as secret by password managers is not saved. Turn it off
   if you want secret items in the history.
+- **Capture text / images / copied files and links** - per-type capture
+  toggles (on by default); turn one off to stop storing that type.
+- **Capture other formats (HTML, SVG, JSON, CSV)** - off by default; when
+  enabled, those formats are stored verbatim and restored as-is.
 - **Keep history only in memory** - when enabled, nothing is written to
   disk: the history lives in RAM and is lost when Cinnamon closes, and the
   previously stored history files are deleted. Off by default (history is
@@ -126,11 +141,17 @@ clipboard with one click.
   application. Password managers set them; browser extensions usually do
   not. Disable "Exclude secrets from history" to keep secrets in the
   history.
-- Clipboard items larger than 4 MiB (text) or 32 MiB (image) are skipped
+- Clipboard items larger than 4 MiB (text, file lists, other formats) or
+  32 MiB (image) are skipped
   with a log message; they are never stored truncated. Images with more
   than 40 million pixels are rejected.
 - The history keeps the configured number of entries (default 10, maximum
-  100). Clipboard items that offer only unsupported formats are ignored.
+  100). Clipboard items that offer only unsupported formats (including
+  application-private formats) are ignored with a log line. Restored
+  entries are offered in a single format (text as
+  `text/plain;charset=utf-8`, images as PNG, files as a copy file list);
+  clients that only understand the legacy `STRING` text format cannot
+  paste restored text.
 
 ## Development
 

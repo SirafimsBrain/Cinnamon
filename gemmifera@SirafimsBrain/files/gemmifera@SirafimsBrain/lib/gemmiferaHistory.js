@@ -2,8 +2,11 @@
 // By default the index (history.json) lives in
 // ~/.local/share/gemmifera@SirafimsBrain/. Full-size image originals are
 // stored verbatim in originals/, small 16:9 preview sources in thumbnails/,
-// and full text entries in texts/. The index keeps only short text previews,
-// so menu rebuilds and index saves never touch large clipboard payloads.
+// and full text entries in texts/. Since 0.6.1 the same texts/ directory
+// also holds copied-file lists (files-<uuid>.txt, normalized to "copy")
+// and opaque payloads (blob-<uuid>.bin) verbatim, without a new directory
+// or index version; the index keeps only short previews/metadata, so menu
+// rebuilds and index saves never touch large clipboard payloads.
 // When the "Keep history only in memory" setting is enabled, no payloads or
 // index are written to disk at all: entries keep their full text, image bytes
 // and preview pixbuf in RAM and are lost when the Cinnamon process ends.
@@ -59,15 +62,26 @@ function _isUnderDir(dir, path) {
 }
 
 // Clipboard text MIME types are requested as text/plain;charset=utf-8
-// first. Decode those bytes as UTF-8 explicitly when TextDecoder is
-// available instead of relying on ByteArray.toString defaults, so legacy
-// non-UTF-8 payloads degrade to replacement characters, not garbage that
-// differs between runtimes.
+// first. Decode strictly as UTF-8 when TextDecoder is available; legacy
+// single-byte (windows-1252) payloads from old X11 STRING sources are
+// transcoded with that encoding instead of degrading to replacement
+// characters, and lossy UTF-8 is only the last resort. This mirrors
+// _decodeTextBytesWithFallback() in gemmiferaClipboard.js.
 function _decodeTextBytes(bytes) {
     if (!bytes) {
         return "";
     }
     if (typeof TextDecoder === "function") {
+        try {
+            return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+        } catch (e) {
+            // Not valid UTF-8: try the legacy encoding below.
+        }
+        try {
+            return new TextDecoder("windows-1252").decode(bytes);
+        } catch (e) {
+            // Encoding unsupported in this runtime: lossy UTF-8 below.
+        }
         try {
             return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
         } catch (e) {
@@ -75,6 +89,54 @@ function _decodeTextBytes(bytes) {
         }
     }
     return ByteArray.toString(bytes);
+}
+
+const FILES_MIME = "x-special/gnome-copied-files";
+const URI_LIST_MIME = "text/uri-list";
+const OPAQUE_MIMES = [
+    "text/html",
+    "application/xhtml+xml",
+    "image/svg+xml",
+    "application/json",
+    "text/csv",
+    "text/calendar",
+];
+
+function _baseMimeOf(mime) {
+    return String(mime || "").split(";")[0].trim().toLowerCase();
+}
+
+// Normalized copied-files payload: restoring is always "copy", never the
+// remembered "cut" (see gemmiferaClipboard.js).
+function _filesPayload(mime, uris) {
+    if (mime === FILES_MIME) {
+        return "copy\n" + uris.join("\n") + "\n";
+    }
+    return uris.join("\n") + "\n";
+}
+
+// Display name of the first copied URI for the menu preview.
+function _firstDisplayName(uris, mime) {
+    if (!uris || uris.length === 0) {
+        return "";
+    }
+    const first = String(uris[0]);
+    if (mime === URI_LIST_MIME && first.indexOf("file:") !== 0) {
+        return first.length > TEXT_PREVIEW_LENGTH ?
+            first.slice(0, TEXT_PREVIEW_LENGTH - 3) + "..." : first;
+    }
+    let path = first;
+    if (path.indexOf("file://") === 0) {
+        path = path.slice("file://".length);
+    }
+    try {
+        path = decodeURIComponent(path);
+    } catch (e) {
+        // Keep the raw URI remainder when it is not valid percent-encoding.
+    }
+    const slash = path.lastIndexOf("/");
+    const name = slash !== -1 ? path.slice(slash + 1) : path;
+    return name || path;
 }
 
 function _extensionForMime(mime) {
@@ -104,8 +166,13 @@ function _isNotFound(error) {
 function _formatTextPreview(text) {
     // Only the beginning of the text is inspected. Replacing whitespace in a
     // multi-megabyte string for every menu rebuild blocked the main thread.
+    // Control characters (C0/C1 except the whitespace handled below) and
+    // bidi overrides (U+202A-U+202E, U+2066-U+2069, U+200E/U+200F, BOM) are
+    // stripped first, so a copied string cannot visually disguise the menu
+    // label it is shown in. The stored payload itself is never altered.
     const sample = text.length > TEXT_PREVIEW_SCAN ? text.slice(0, TEXT_PREVIEW_SCAN) : text;
-    let preview = sample.replace(/\s+/g, " ").trim();
+    let preview = sample.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, " ");
+    preview = preview.replace(/\s+/g, " ").trim();
     if (!preview) {
         preview = sample.replace(/[\r\n\t]+/g, " ").trim();
     }
@@ -416,7 +483,7 @@ var History = class History {
     // The preview and length are computed here so the queue keeps only the
     // byte payload and not a second copy of a large string.
     addText(text, rawBytes) {
-        if (this._destroyed || typeof text !== "string" || text.length === 0) {
+        if (this._destroyed || typeof text !== "string" || !text.trim()) {
             return null;
         }
         const preview = _formatTextPreview(text);
@@ -430,6 +497,62 @@ var History = class History {
             // Kept only in memory-only mode, where the full text lives on
             // the entry itself instead of in a texts/ file.
             text: this._memoryOnly ? text : null,
+            generation: this._generation,
+            order: ++this._order,
+        });
+        return null;
+    }
+
+    // Adds a copied-files entry (Nemo Ctrl+C/Ctrl+X, or a bare uri-list).
+    // The stored payload is normalized to "copy" at capture time, so a
+    // remembered cut can never move files when the entry is restored
+    // later. The index keeps only the first display name as the preview
+    // and the URI count as length; the full list lives in texts/.
+    addFiles(mime, uris, cut) {
+        if (this._destroyed || !Array.isArray(uris) || uris.length === 0) {
+            return null;
+        }
+        const clean = uris.filter((uri) => typeof uri === "string" && uri.length > 0);
+        if (clean.length === 0) {
+            return null;
+        }
+        const safeMime = mime === URI_LIST_MIME ? URI_LIST_MIME : FILES_MIME;
+        this._enqueue({
+            kind: "files",
+            mime: safeMime,
+            uris: clean,
+            cut: cut === true,
+            preview: _firstDisplayName(clean, safeMime),
+            length: clean.length,
+            dataBytes: ByteArray.fromString(_filesPayload(safeMime, clean)),
+            generation: this._generation,
+            order: ++this._order,
+        });
+        return null;
+    }
+
+    // Adds an opaque entry: self-contained bytes kept verbatim under a
+    // known MIME and restored under the same MIME, never decoded or
+    // rendered. The preview is a short sanitized text sample; the bytes
+    // live in texts/ as blob-<uuid>.bin (disk mode) or in RAM (memory mode).
+    addOpaque(mime, bytes) {
+        if (this._destroyed || !bytes || bytes.length === 0 ||
+            OPAQUE_MIMES.indexOf(_baseMimeOf(mime)) === -1) {
+            return null;
+        }
+        const sampleLength = Math.min(bytes.length, 4096);
+        let sample = "";
+        try {
+            sample = _decodeTextBytes(bytes.subarray(0, sampleLength));
+        } catch (e) {
+            sample = "";
+        }
+        this._enqueue({
+            kind: "opaque",
+            mime: mime,
+            bytes: bytes,
+            preview: _formatTextPreview(sample),
+            length: bytes.length,
             generation: this._generation,
             order: ++this._order,
         });
@@ -575,11 +698,11 @@ var History = class History {
             }
             const entry = snapshot[index++];
             if (!this.contains(entry) || typeof entry.text === "string" ||
-                entry.bytes) {
+                entry.bytes || (Array.isArray(entry.uris) && entry.uris.length > 0)) {
                 step();
                 return;
             }
-            if (entry.kind === "text") {
+            if (entry.kind === "text" || entry.kind === "files" || entry.kind === "opaque") {
                 if (!_isSafeName(entry.textName)) {
                     step();
                     return;
@@ -594,8 +717,24 @@ var History = class History {
                         return;
                     }
                     if (!error && this.contains(entry)) {
-                        entry.text = _decodeTextBytes(contents);
-                        entry.textName = null;
+                        if (entry.kind === "opaque") {
+                            entry.bytes = contents;
+                        } else if (entry.kind === "files") {
+                            const lines = _decodeTextBytes(contents).split(/\r?\n/)
+                                .map((line) => line.trim()).filter(Boolean);
+                            entry.uris = (entry.mime === FILES_MIME && lines.length > 0 &&
+                                (lines[0] === "copy" || lines[0] === "cut")) ?
+                                lines.slice(1) : lines;
+                            if (entry.uris.length === 0) {
+                                entry.uris = null;
+                            }
+                        } else {
+                            entry.text = _decodeTextBytes(contents);
+                        }
+                        if (entry.kind === "opaque" || entry.kind === "files" ?
+                            entry.bytes || entry.uris : typeof entry.text === "string") {
+                            entry.textName = null;
+                        }
                     }
                     step();
                 });
@@ -669,6 +808,8 @@ var History = class History {
             }
             // Entries that still reference files need nothing.
             if ((entry.kind === "text" && typeof entry.text === "string") ||
+                (entry.kind === "files" && Array.isArray(entry.uris)) ||
+                (entry.kind === "opaque" && entry.bytes) ||
                 (entry.kind === "image" && entry.bytes)) {
                 this._persistEntryAsync(entry, () => step());
                 return;
@@ -711,6 +852,62 @@ var History = class History {
                 if (this.contains(entry) && typeof entry.text === "string") {
                     entry.textName = textName;
                     entry.text = null;
+                }
+                done(null);
+            });
+            return;
+        }
+        if (entry.kind === "files") {
+            if (!Array.isArray(entry.uris)) {
+                done(null);
+                return;
+            }
+            const filesName = "files-" + _newEntryId() + ".txt";
+            const filesPath = GLib.build_filenamev([this._textsDir, filesName]);
+            if (!_isUnderDir(this._textsDir, filesPath)) {
+                done(new Error("stored file list path escapes the data directory"));
+                return;
+            }
+            this._activeFiles[filesPath] = true;
+            _writeBytesAsync(filesPath,
+                GLib.Bytes.new(ByteArray.fromString(_filesPayload(entry.mime, entry.uris))),
+                (error) => {
+                    delete this._activeFiles[filesPath];
+                    if (error) {
+                        _deleteAsync(filesPath);
+                        done(error);
+                        return;
+                    }
+                    if (this.contains(entry) && Array.isArray(entry.uris)) {
+                        entry.textName = filesName;
+                        entry.uris = null;
+                    }
+                    done(null);
+                });
+            return;
+        }
+        if (entry.kind === "opaque") {
+            if (!entry.bytes) {
+                done(null);
+                return;
+            }
+            const blobName = "blob-" + _newEntryId() + ".bin";
+            const blobPath = GLib.build_filenamev([this._textsDir, blobName]);
+            if (!_isUnderDir(this._textsDir, blobPath)) {
+                done(new Error("stored payload path escapes the data directory"));
+                return;
+            }
+            this._activeFiles[blobPath] = true;
+            _writeBytesAsync(blobPath, GLib.Bytes.new(entry.bytes), (error) => {
+                delete this._activeFiles[blobPath];
+                if (error) {
+                    _deleteAsync(blobPath);
+                    done(error);
+                    return;
+                }
+                if (this.contains(entry) && entry.bytes) {
+                    entry.textName = blobName;
+                    entry.bytes = null;
                 }
                 done(null);
             });
@@ -866,6 +1063,120 @@ var History = class History {
         });
     }
 
+    // Reads the stored text payload bytes verbatim for restoring through
+    // set_content (preserves embedded NUL bytes that set_text would cut).
+    // Memory-mode text entries re-encode their string as UTF-8.
+    readTextBytes(entry, callback) {
+        if (this._destroyed || !this.contains(entry)) {
+            callback(null);
+            return;
+        }
+        if (typeof entry.text === "string") {
+            callback(ByteArray.fromString(entry.text));
+            return;
+        }
+        if (!_isSafeName(entry.textName)) {
+            callback(null);
+            return;
+        }
+        const path = GLib.build_filenamev([this._textsDir, entry.textName]);
+        if (!_isUnderDir(this._textsDir, path)) {
+            callback(null);
+            return;
+        }
+        _readBytesAsync(path, (error, bytes) => {
+            if (this._destroyed || error || !bytes) {
+                if (error && !_isNotFound(error)) {
+                    global.logError("Gemmifera: could not read the stored text: " + error.message);
+                }
+                callback(null);
+                return;
+            }
+            callback(bytes.get_data());
+        });
+    }
+
+    // Reads the URI list of a files entry: from the in-memory list when
+    // present, otherwise parsed from its stored payload (the first
+    // "copy"/"cut" line is skipped for gnome-copied-files payloads).
+    // The callback receives null when the entry is gone or unreadable.
+    readFiles(entry, callback) {
+        if (this._destroyed || !this.contains(entry)) {
+            callback(null);
+            return;
+        }
+        if (Array.isArray(entry.uris) && entry.uris.length > 0) {
+            callback({ mime: entry.mime, uris: entry.uris.slice() });
+            return;
+        }
+        if (!_isSafeName(entry.textName)) {
+            callback(null);
+            return;
+        }
+        const path = GLib.build_filenamev([this._textsDir, entry.textName]);
+        if (!_isUnderDir(this._textsDir, path)) {
+            callback(null);
+            return;
+        }
+        _readBytesAsync(path, (error, bytes) => {
+            if (this._destroyed || error || !bytes) {
+                if (error && !_isNotFound(error)) {
+                    global.logError("Gemmifera: could not read the stored file list: " + error.message);
+                }
+                callback(null);
+                return;
+            }
+            const text = _decodeTextBytes(bytes.get_data());
+            const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+            let uris = lines;
+            if (entry.mime === FILES_MIME && lines.length > 0 &&
+                (lines[0] === "copy" || lines[0] === "cut")) {
+                uris = lines.slice(1);
+            }
+            if (uris.length === 0) {
+                callback(null);
+                return;
+            }
+            callback({ mime: entry.mime, uris: uris });
+        });
+    }
+
+    // Reads the verbatim bytes of an opaque entry for restoring it under
+    // its stored MIME. The callback receives (error, GLib.Bytes).
+    readOpaqueBytes(entry, callback) {
+        if (this._destroyed || !this.contains(entry)) {
+            callback(new Error("clipboard entry is no longer in the history"));
+            return;
+        }
+        if (entry.bytes && entry.bytes.length > 0) {
+            callback(null, GLib.Bytes.new(entry.bytes));
+            return;
+        }
+        if (!_isSafeName(entry.textName)) {
+            callback(new Error("clipboard entry has no stored payload"));
+            return;
+        }
+        const path = GLib.build_filenamev([this._textsDir, entry.textName]);
+        if (!_isUnderDir(this._textsDir, path)) {
+            callback(new Error("stored payload path escapes the data directory"));
+            return;
+        }
+        _readBytesAsync(path, (error, bytes) => {
+            if (this._destroyed) {
+                callback(new Error("history is destroyed"));
+                return;
+            }
+            if (error) {
+                if (!_isNotFound(error)) {
+                    global.logError("Gemmifera: could not read the stored payload: " + error.message);
+                }
+                callback(error);
+                return;
+            }
+            callback(null, bytes);
+        });
+    }
+
     // Reads the full image bytes of an entry for restoring it: from the
     // in-memory payload when present, otherwise from originals/ using the
     // validated file name (never a stored path). The callback receives
@@ -973,7 +1284,7 @@ var History = class History {
                 this._jobRunning = false;
                 this._nextJob();
             };
-            const payload = job.kind === "text" ? job.dataBytes : job.bytes;
+            const payload = (job.kind === "text" || job.kind === "files") ? job.dataBytes : job.bytes;
             _checksumBytesAsync(payload, (error, checksum) => {
                 if (this._destroyed) {
                     release();
@@ -990,6 +1301,10 @@ var History = class History {
                 }
                 if (job.kind === "text") {
                     this._startAddText(job, checksum, release);
+                } else if (job.kind === "files") {
+                    this._startAddFiles(job, checksum, release);
+                } else if (job.kind === "opaque") {
+                    this._startAddOpaque(job, checksum, release);
                 } else {
                     this._startAddImage(job, checksum, release);
                 }
@@ -1077,6 +1392,175 @@ var History = class History {
                 checksum: checksum,
             };
             this._insertEntry(entry, job.order);
+            this._trim();
+            this._scheduleSave();
+            this._notifyChanged();
+            release();
+        });
+    }
+
+    // Stores a copied-files entry following the text path: memory mode
+    // keeps the URI list on the entry, disk mode writes the normalized
+    // payload to texts/files-<uuid>.txt. A mode flip while the write is
+    // in flight keeps the payload in RAM and removes the file.
+    _startAddFiles(job, checksum, release) {
+        if (this._destroyed || job.generation !== this._generation) {
+            release();
+            return;
+        }
+        const existing = this._items.find((entry) => entry.kind === "files" && entry.checksum === checksum);
+        if (existing) {
+            this.promote(existing);
+            release();
+            return;
+        }
+        if (this._memoryOnly) {
+            this._insertEntry({
+                kind: "files",
+                mime: job.mime,
+                textName: null,
+                uris: job.uris.slice(),
+                preview: job.preview,
+                length: job.length,
+                checksum: checksum,
+            }, job.order);
+            this._trim();
+            this._scheduleSave();
+            this._notifyChanged();
+            release();
+            return;
+        }
+        const textName = "files-" + _newEntryId() + ".txt";
+        const path = GLib.build_filenamev([this._textsDir, textName]);
+        this._activeFiles[path] = true;
+        _writeBytesAsync(path, GLib.Bytes.new(job.dataBytes), (error) => {
+            delete this._activeFiles[path];
+            if (this._destroyed) {
+                _deleteAsync(path);
+                release();
+                return;
+            }
+            if (error) {
+                global.logError("Gemmifera: could not store the clipboard file list: " + error.message);
+                _deleteAsync(path);
+                this._cleanOrphanFilesAsync();
+                release();
+                return;
+            }
+            if (job.generation !== this._generation) {
+                _deleteAsync(path);
+                release();
+                return;
+            }
+            if (this._memoryOnly) {
+                _deleteAsync(path);
+                this._insertEntry({
+                    kind: "files",
+                    mime: job.mime,
+                    textName: null,
+                    uris: job.uris.slice(),
+                    preview: job.preview,
+                    length: job.length,
+                    checksum: checksum,
+                }, job.order);
+                this._trim();
+                this._scheduleSave();
+                this._notifyChanged();
+                release();
+                return;
+            }
+            this._insertEntry({
+                kind: "files",
+                mime: job.mime,
+                textName: textName,
+                preview: job.preview,
+                length: job.length,
+                checksum: checksum,
+            }, job.order);
+            this._trim();
+            this._scheduleSave();
+            this._notifyChanged();
+            release();
+        });
+    }
+
+    // Stores an opaque entry: memory mode keeps the bytes on the entry,
+    // disk mode writes them verbatim to texts/blob-<uuid>.bin. A mode
+    // flip while the write is in flight keeps the payload in RAM.
+    _startAddOpaque(job, checksum, release) {
+        if (this._destroyed || job.generation !== this._generation) {
+            release();
+            return;
+        }
+        const existing = this._items.find((entry) => entry.kind === "opaque" &&
+            entry.mime === job.mime && entry.checksum === checksum);
+        if (existing) {
+            this.promote(existing);
+            release();
+            return;
+        }
+        if (this._memoryOnly) {
+            this._insertEntry({
+                kind: "opaque",
+                mime: job.mime,
+                textName: null,
+                bytes: job.bytes,
+                preview: job.preview,
+                length: job.length,
+                checksum: checksum,
+            }, job.order);
+            this._trim();
+            this._scheduleSave();
+            this._notifyChanged();
+            release();
+            return;
+        }
+        const textName = "blob-" + _newEntryId() + ".bin";
+        const path = GLib.build_filenamev([this._textsDir, textName]);
+        this._activeFiles[path] = true;
+        _writeBytesAsync(path, GLib.Bytes.new(job.bytes), (error) => {
+            delete this._activeFiles[path];
+            if (this._destroyed) {
+                _deleteAsync(path);
+                release();
+                return;
+            }
+            if (error) {
+                global.logError("Gemmifera: could not store the clipboard payload: " + error.message);
+                _deleteAsync(path);
+                this._cleanOrphanFilesAsync();
+                release();
+                return;
+            }
+            if (job.generation !== this._generation || this._memoryOnly) {
+                if (job.generation === this._generation && this._memoryOnly) {
+                    _deleteAsync(path);
+                    this._insertEntry({
+                        kind: "opaque",
+                        mime: job.mime,
+                        textName: null,
+                        bytes: job.bytes,
+                        preview: job.preview,
+                        length: job.length,
+                        checksum: checksum,
+                    }, job.order);
+                    this._trim();
+                    this._scheduleSave();
+                    this._notifyChanged();
+                } else {
+                    _deleteAsync(path);
+                }
+                release();
+                return;
+            }
+            this._insertEntry({
+                kind: "opaque",
+                mime: job.mime,
+                textName: textName,
+                preview: job.preview,
+                length: job.length,
+                checksum: checksum,
+            }, job.order);
             this._trim();
             this._scheduleSave();
             this._notifyChanged();
@@ -1631,6 +2115,40 @@ var History = class History {
                     checksum: record.checksum,
                     pinned: record.pinned === true,
                 });
+            } else if (record.kind === "files") {
+                if (!_isSafeName(record.textName) ||
+                    typeof record.preview !== "string" || typeof record.checksum !== "string" ||
+                    !texts[record.textName] ||
+                    (record.mime !== FILES_MIME && record.mime !== URI_LIST_MIME)) {
+                    needsSave = true;
+                    continue;
+                }
+                entries.push({
+                    kind: "files",
+                    mime: record.mime,
+                    textName: record.textName,
+                    preview: record.preview,
+                    length: Number(record.length) > 0 ? Number(record.length) : 0,
+                    checksum: record.checksum,
+                    pinned: record.pinned === true,
+                });
+            } else if (record.kind === "opaque") {
+                if (!_isSafeName(record.textName) ||
+                    typeof record.preview !== "string" || typeof record.checksum !== "string" ||
+                    !texts[record.textName] ||
+                    OPAQUE_MIMES.indexOf(_baseMimeOf(record.mime)) === -1) {
+                    needsSave = true;
+                    continue;
+                }
+                entries.push({
+                    kind: "opaque",
+                    mime: record.mime,
+                    textName: record.textName,
+                    preview: record.preview,
+                    length: Number(record.length) > 0 ? Number(record.length) : 0,
+                    checksum: record.checksum,
+                    pinned: record.pinned === true,
+                });
             } else if (record.kind === "image") {
                 const entry = this._entryFromRecord(record, originals, thumbnails);
                 if (entry) {
@@ -1674,7 +2192,7 @@ var History = class History {
             const keepThumbnails = Object.create(null);
             const keepTexts = Object.create(null);
             for (const entry of this._items) {
-                if (entry.kind === "text") {
+                if (entry.kind === "text" || entry.kind === "files" || entry.kind === "opaque") {
                     keepTexts[entry.textName] = true;
                 } else if (entry.kind === "image") {
                     keepOriginals[entry.fileName] = true;
@@ -1820,6 +2338,20 @@ var History = class History {
                 }
                 return record;
             }
+            if (entry.kind === "files" || entry.kind === "opaque") {
+                const record = {
+                    kind: entry.kind,
+                    mime: entry.mime,
+                    textName: entry.textName,
+                    preview: entry.preview,
+                    length: entry.length,
+                    checksum: entry.checksum,
+                };
+                if (entry.pinned) {
+                    record.pinned = true;
+                }
+                return record;
+            }
             const record = {
                 kind: "image",
                 mime: entry.mime,
@@ -1938,7 +2470,8 @@ var History = class History {
         entry.bytes = null;
         entry.previewBytes = null;
         entry.previewPixbuf = null;
-        if (entry.kind === "text") {
+        entry.uris = null;
+        if (entry.kind === "text" || entry.kind === "files" || entry.kind === "opaque") {
             if (_isSafeName(entry.textName)) {
                 const path = GLib.build_filenamev([this._textsDir, entry.textName]);
                 if (_isUnderDir(this._textsDir, path) && !this._activeFiles[path]) {
@@ -1980,7 +2513,8 @@ var History = class History {
         const keepThumbnails = Object.create(null);
         const keepTexts = Object.create(null);
         for (const entry of this._items) {
-            if (entry.kind === "text" && _isSafeName(entry.textName)) {
+            if ((entry.kind === "text" || entry.kind === "files" || entry.kind === "opaque") &&
+                _isSafeName(entry.textName)) {
                 keepTexts[entry.textName] = true;
             } else if (entry.kind === "image") {
                 if (_isSafeName(entry.fileName)) {
@@ -2010,6 +2544,23 @@ var History = class History {
                 }
                 const path = GLib.build_filenamev([dirPath, name]);
                 if (this._activeFiles[path]) {
+                    continue;
+                }
+                // Re-check against the current entries at delete time:
+                // the keep set above is a snapshot from before this async
+                // listing, so an entry added while the index was loading
+                // (or while directory was being listed) could otherwise
+                // have its just-written file deleted as an orphan. Found
+                // by the 0.6.1 standalone tests with a files entry.
+                let referenced = false;
+                for (const entry of this._items) {
+                    if (entry.textName === name || entry.fileName === name ||
+                        entry.previewName === name) {
+                        referenced = true;
+                        break;
+                    }
+                }
+                if (referenced) {
                     continue;
                 }
                 _deleteAsync(path);

@@ -1,9 +1,19 @@
 // Native clipboard monitor and writer for Gemmifera.
 // Uses Cinnamon/Muffin's Meta.Selection (works on X11 and Wayland) and
 // St.Clipboard, so no external tools or libraries are needed.
+//
+// Content classification (2026-12-24): every clipboard change is classified
+// by _classifyMimes() into exactly one kind, in this order: secret hint,
+// copied files (x-special/gnome-copied-files or text/uri-list), raster
+// image, text, opaque self-contained format (opt-in), otherwise ignored
+// with a log line. Comparison for classification uses the normalized base
+// MIME (before ';', trimmed, lower-cased), so "text/plain; charset=utf-8"
+// and "TEXT/PLAIN" match; transfer_async() always receives the original
+// MIME string returned by get_mimetypes(). See ../../__doc.md section 4.8.
 
 const Gio = imports.gi.Gio;
 const GLib = imports.gi.GLib;
+const GdkPixbuf = imports.gi.GdkPixbuf;
 const Meta = imports.gi.Meta;
 const St = imports.gi.St;
 const ByteArray = imports.byteArray;
@@ -14,7 +24,11 @@ const TEXT_MIMES = [
     "UTF8_STRING",
     "text/plain",
 ];
-const IMAGE_MIMES = [
+// Raster image candidates. The effective list is intersected with the
+// formats the installed gdk-pixbuf loaders really understand (see
+// _availableImageMimes), so a system without a webp loader never accepts
+// a webp entry it would only lose while decoding the preview later.
+const IMAGE_MIME_CANDIDATES = [
     "image/png",
     "image/jpeg",
     "image/webp",
@@ -22,37 +36,87 @@ const IMAGE_MIMES = [
     "image/tiff",
     "image/gif",
 ];
+const FILES_MIME = "x-special/gnome-copied-files";
+const URI_LIST_MIME = "text/uri-list";
+// Self-contained formats kept verbatim in opaque mode. Application-private
+// formats (application/x-libreoffice-*, application/x-qt-image, GIMP tiles
+// and similar) are deliberately absent: they describe the source process
+// state and are meaningless after it closes.
+const OPAQUE_MIMES = [
+    "text/html",
+    "application/xhtml+xml",
+    "image/svg+xml",
+    "application/json",
+    "text/csv",
+    "text/calendar",
+];
+// Selection service targets reported by X11/Wayland sources themselves;
+// they carry no user payload and must never classify as content.
+const SERVICE_TARGETS = [
+    "targets",
+    "timestamp",
+    "multiple",
+    "save_targets",
+    "delete",
+    "insert_property",
+    "insert_selection",
+];
 // MIME hints that password managers and clipboard tools add to secrets.
 const SECRET_MIMES = [
-    "x-kde-passwordManagerHint",
-    "application/x-kde-passwordManagerHint",
-    "org.nspasteboard.ConcealedType",
-    "org.nspasteboard.TransientType",
+    "x-kde-passwordmanagerhint",
+    "application/x-kde-passwordmanagerhint",
+    "org.nspasteboard.concealedtype",
+    "org.nspasteboard.transienttype",
 ];
 const MAX_TEXT_BYTES = 4 * 1024 * 1024;
 const MAX_IMAGE_BYTES = 32 * 1024 * 1024;
+// Copied-file lists and opaque payloads are text-sized lists/documents.
+const MAX_LIST_BYTES = 4 * 1024 * 1024;
+const MAX_OPAQUE_BYTES = 4 * 1024 * 1024;
 
-// The preferred text MIME is text/plain;charset=utf-8; decode explicitly
-// as UTF-8 (with replacement characters for invalid sequences) when
-// TextDecoder is available instead of relying on ByteArray defaults.
-function _decodeTextBytes(bytes) {
-    if (!bytes) {
-        return "";
+let _imageMimesCache = null;
+
+function _availableImageMimes() {
+    if (_imageMimesCache) {
+        return _imageMimesCache;
     }
-    if (typeof TextDecoder === "function") {
-        try {
-            return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
-        } catch (e) {
-            // Fall through to the ByteArray decoder below.
+    let available = null;
+    try {
+        const formats = GdkPixbuf.Pixbuf.get_formats();
+        available = Object.create(null);
+        for (const format of formats) {
+            const mimes = typeof format.get_mime_types === "function" ?
+                format.get_mime_types() : [];
+            for (const mime of mimes) {
+                available[String(mime).toLowerCase()] = true;
+            }
         }
+    } catch (e) {
+        available = null;
     }
-    return ByteArray.toString(bytes);
+    // No loader information (or an empty list) falls back to the static
+    // candidate list; the History header checks still reject SVG and
+    // undecodable data before any preview decode.
+    _imageMimesCache = IMAGE_MIME_CANDIDATES.filter((mime) =>
+        !available || Object.keys(available).length === 0 || available[mime.toLowerCase()]);
+    if (_imageMimesCache.length === 0) {
+        _imageMimesCache = IMAGE_MIME_CANDIDATES.slice();
+    }
+    return _imageMimesCache;
 }
 
-function _pickMime(mimes, preferred) {
-    for (let i = 0; i < preferred.length; i++) {
-        if (mimes.indexOf(preferred[i]) !== -1) {
-            return preferred[i];
+// Normalized base MIME for classification only; never used for transfer.
+function _baseMime(mime) {
+    return String(mime).split(";")[0].trim().toLowerCase();
+}
+
+// First original MIME string whose base equals one of `bases` (in order).
+function _findMime(mimes, bases) {
+    for (const base of bases) {
+        for (const mime of mimes) {
+            if (typeof mime === "string" && _baseMime(mime) === base) {
+                return mime;
+            }
         }
     }
     return null;
@@ -64,16 +128,133 @@ function _isSecretContent(mimes) {
             continue;
         }
         const lower = mime.toLowerCase();
-        for (const secret of SECRET_MIMES) {
-            if (lower === secret.toLowerCase()) {
-                return true;
-            }
+        if (SECRET_MIMES.indexOf(_baseMime(mime)) !== -1) {
+            return true;
         }
         if (lower.indexOf("excludeclipboardcontentfrommonitorprocessing") !== -1) {
             return true;
         }
     }
     return false;
+}
+
+// Classifies a MIME list. Returns {kind, mime} where mime is the original
+// string to pass to transfer_async(), or null for service-only/empty and
+// unsupported content. `options` mirrors the capture-* settings.
+function _classifyMimes(mimes, options) {
+    if (!mimes || mimes.length === 0) {
+        return null;
+    }
+    const opts = options || {};
+    const want = (name) => opts[name] !== false;
+    if (opts.excludeSecrets !== false && _isSecretContent(mimes)) {
+        return { kind: "secret", mime: null };
+    }
+    if (want("captureFiles")) {
+        const filesMime = _findMime(mimes, [_baseMime(FILES_MIME)]);
+        if (filesMime) {
+            return { kind: "files", mime: filesMime };
+        }
+        const uriMime = _findMime(mimes, [_baseMime(URI_LIST_MIME)]);
+        if (uriMime) {
+            return { kind: "files", mime: uriMime };
+        }
+    }
+    if (want("captureImages")) {
+        const imageMime = _findMime(mimes, _availableImageMimes().map(_baseMime));
+        if (imageMime) {
+            return { kind: "image", mime: imageMime };
+        }
+    }
+    if (want("captureText")) {
+        const textMime = _findMime(mimes, TEXT_MIMES.map(_baseMime));
+        if (textMime) {
+            return { kind: "text", mime: textMime };
+        }
+    }
+    if (opts.captureOther === true) {
+        const opaqueMime = _findMime(mimes, OPAQUE_MIMES.map(_baseMime));
+        if (opaqueMime) {
+            return { kind: "opaque", mime: opaqueMime };
+        }
+    }
+    const onlyService = mimes.every((mime) =>
+        typeof mime !== "string" || SERVICE_TARGETS.indexOf(_baseMime(mime)) !== -1);
+    if (onlyService) {
+        return null;
+    }
+    return { kind: "unsupported", mime: null };
+}
+
+// Decodes clipboard bytes as text. Strict UTF-8 first; on failure the
+// legacy single-byte windows-1252 decoding (what old X11 STRING sources
+// produce); lossy UTF-8 only as the last resort. Returns
+// {text, transcoded} where transcoded is true when `bytes` must be
+// replaced by the UTF-8 re-encoding of `text` before storing, so the
+// stored payload always matches the decoded string.
+function _decodeTextBytesWithFallback(bytes) {
+    if (!bytes || bytes.length === 0) {
+        return { text: "", transcoded: false };
+    }
+    if (typeof TextDecoder === "function") {
+        try {
+            return { text: new TextDecoder("utf-8", { fatal: true }).decode(bytes), transcoded: false };
+        } catch (e) {
+            // Not valid UTF-8: try the legacy encoding below.
+        }
+        try {
+            return { text: new TextDecoder("windows-1252").decode(bytes), transcoded: true };
+        } catch (e) {
+            // Encoding unsupported in this runtime: lossy UTF-8 below.
+        }
+        try {
+            return { text: new TextDecoder("utf-8", { fatal: false }).decode(bytes), transcoded: true };
+        } catch (e) {
+            // Fall through to the ByteArray decoder below.
+        }
+    }
+    return { text: ByteArray.toString(bytes), transcoded: true };
+}
+
+function _decodeTextBytes(bytes) {
+    return _decodeTextBytesWithFallback(bytes).text;
+}
+
+// Parses an x-special/gnome-copied-files payload: first line is "copy" or
+// "cut", the remaining non-empty lines are URIs.
+function _parseCopiedFiles(text) {
+    const lines = String(text || "").split(/\r?\n/);
+    const cut = lines.length > 0 && lines[0].trim() === "cut";
+    const uris = [];
+    for (let i = 1; i < lines.length; i++) {
+        const uri = lines[i].trim();
+        if (uri) {
+            uris.push(uri);
+        }
+    }
+    return { cut: cut, uris: uris };
+}
+
+// Parses a text/uri-list payload: one URI per line, '#' lines are comments.
+function _parseUriList(text) {
+    const uris = [];
+    for (const line of String(text || "").split(/\r?\n/)) {
+        const uri = line.trim();
+        if (uri && uri.indexOf("#") !== 0) {
+            uris.push(uri);
+        }
+    }
+    return { cut: false, uris: uris };
+}
+
+// Normalized payload used for storage checksums and for restoring files.
+// Restoring is always "copy": a remembered "cut" must never move the
+// user's files later, when the paste finally happens.
+function _copiedFilesPayload(mime, uris) {
+    if (_baseMime(mime) === _baseMime(FILES_MIME)) {
+        return "copy\n" + uris.join("\n") + "\n";
+    }
+    return uris.join("\n") + "\n";
 }
 
 var ClipboardWatcher = class ClipboardWatcher {
@@ -83,12 +264,46 @@ var ClipboardWatcher = class ClipboardWatcher {
         this._signalId = 0;
         this._generation = 0;
         this._ownChange = false;
-        this._excludeSecrets = !options || options.excludeSecrets !== false;
+        const opts = options || {};
+        this._excludeSecrets = opts.excludeSecrets !== false;
+        this._captureText = opts.captureText !== false;
+        this._captureImages = opts.captureImages !== false;
+        this._captureFiles = opts.captureFiles !== false;
+        // Opaque (unknown self-contained) formats are opt-in.
+        this._captureOther = opts.captureOther === true;
+        this._skippedLogged = Object.create(null);
     }
 
     // Enables or disables skipping clipboard content marked as secret.
     setExcludeSecrets(value) {
         this._excludeSecrets = value !== false;
+    }
+
+    // Applies capture-* settings to the running watcher.
+    setCaptureOptions(options) {
+        const opts = options || {};
+        if ("captureText" in opts) {
+            this._captureText = opts.captureText !== false;
+        }
+        if ("captureImages" in opts) {
+            this._captureImages = opts.captureImages !== false;
+        }
+        if ("captureFiles" in opts) {
+            this._captureFiles = opts.captureFiles !== false;
+        }
+        if ("captureOther" in opts) {
+            this._captureOther = opts.captureOther === true;
+        }
+    }
+
+    _classifyOptions() {
+        return {
+            excludeSecrets: this._excludeSecrets,
+            captureText: this._captureText,
+            captureImages: this._captureImages,
+            captureFiles: this._captureFiles,
+            captureOther: this._captureOther,
+        };
     }
 
     // Starts listening to clipboard owner changes. Returns false when the
@@ -152,6 +367,20 @@ var ClipboardWatcher = class ClipboardWatcher {
         }
     }
 
+    _logUnsupportedOnce(mimes) {
+        // One log line per distinct MIME set, so a constantly changing
+        // unsupported clipboard does not flood ~/.xsession-errors.
+        const meaningful = mimes.filter((mime) =>
+            typeof mime === "string" && SERVICE_TARGETS.indexOf(_baseMime(mime)) === -1);
+        const key = meaningful.join(",");
+        if (this._skippedLogged[key]) {
+            return;
+        }
+        this._skippedLogged[key] = true;
+        global.log("Gemmifera: clipboard content type is not stored (" +
+            meaningful.join(", ") + ")");
+    }
+
     _capture() {
         const generation = ++this._generation;
         let mimes = [];
@@ -164,15 +393,43 @@ var ClipboardWatcher = class ClipboardWatcher {
         if (mimes.length === 0) {
             return;
         }
-        if (this._excludeSecrets && _isSecretContent(mimes)) {
+        const classified = _classifyMimes(mimes, this._classifyOptions());
+        if (!classified || classified.kind === "secret") {
+            return;
+        }
+        if (classified.kind === "unsupported") {
+            this._logUnsupportedOnce(mimes);
+            return;
+        }
+        const mime = classified.mime;
+
+        if (classified.kind === "files") {
+            this._read(mime, MAX_LIST_BYTES, (bytes) => {
+                if (generation !== this._generation || !bytes || bytes.length === 0) {
+                    return;
+                }
+                if (bytes.length > MAX_LIST_BYTES) {
+                    global.logError("Gemmifera: clipboard file list exceeds the 4 MiB limit; item skipped");
+                    return;
+                }
+                const text = _decodeTextBytes(bytes);
+                const parsed = _baseMime(mime) === _baseMime(FILES_MIME) ?
+                    _parseCopiedFiles(text) : _parseUriList(text);
+                if (parsed.uris.length === 0) {
+                    return;
+                }
+                this._onContent({
+                    kind: "files",
+                    mime: _baseMime(mime) === _baseMime(FILES_MIME) ? FILES_MIME : URI_LIST_MIME,
+                    uris: parsed.uris,
+                    cut: parsed.cut,
+                });
+            });
             return;
         }
 
-        // Only known raster image MIME types are decoded. Unknown image/*
-        // formats such as SVG must never reach the image loader.
-        const imageMime = _pickMime(mimes, IMAGE_MIMES);
-        if (imageMime) {
-            this._read(imageMime, MAX_IMAGE_BYTES, (bytes) => {
+        if (classified.kind === "image") {
+            this._read(mime, MAX_IMAGE_BYTES, (bytes) => {
                 if (generation !== this._generation || !bytes || bytes.length === 0) {
                     return;
                 }
@@ -180,16 +437,27 @@ var ClipboardWatcher = class ClipboardWatcher {
                     global.logError("Gemmifera: clipboard image exceeds the 32 MiB limit; item skipped");
                     return;
                 }
-                this._onContent({ kind: "image", mime: imageMime, bytes: bytes });
+                this._onContent({ kind: "image", mime: mime, bytes: bytes });
             });
             return;
         }
 
-        const textMime = _pickMime(mimes, TEXT_MIMES);
-        if (!textMime) {
+        if (classified.kind === "opaque") {
+            this._read(mime, MAX_OPAQUE_BYTES, (bytes) => {
+                if (generation !== this._generation || !bytes || bytes.length === 0) {
+                    return;
+                }
+                if (bytes.length > MAX_OPAQUE_BYTES) {
+                    global.logError("Gemmifera: clipboard item exceeds the 4 MiB limit; item skipped");
+                    return;
+                }
+                this._onContent({ kind: "opaque", mime: mime, bytes: bytes });
+            });
             return;
         }
-        this._read(textMime, MAX_TEXT_BYTES, (bytes) => {
+
+        // Text (classified.kind === "text").
+        this._read(mime, MAX_TEXT_BYTES, (bytes) => {
             if (generation !== this._generation || !bytes || bytes.length === 0) {
                 return;
             }
@@ -197,12 +465,17 @@ var ClipboardWatcher = class ClipboardWatcher {
                 global.logError("Gemmifera: clipboard text exceeds the 4 MiB limit; item skipped");
                 return;
             }
-            const text = _decodeTextBytes(bytes);
-            if (text.length === 0) {
+            const decoded = _decodeTextBytesWithFallback(bytes);
+            if (!decoded.text.trim()) {
+                // Whitespace-only text would show up as an empty menu row.
                 return;
             }
-            // Keep the original bytes so the stored text matches the clipboard.
-            this._onContent({ kind: "text", text: text, bytes: bytes });
+            // Keep the original bytes for valid UTF-8 so the stored text
+            // matches the clipboard (including any embedded NUL); store
+            // the UTF-8 re-encoding for transcoded legacy payloads.
+            const dataBytes = decoded.transcoded ?
+                ByteArray.fromString(decoded.text) : bytes;
+            this._onContent({ kind: "text", text: decoded.text, bytes: dataBytes });
         });
     }
 
@@ -259,18 +532,109 @@ function _writeClipboard(watcher, writer, callback) {
     }
 }
 
-// Writes restored text back to the clipboard.
-function writeText(text, watcher, callback) {
+// Writes raw bytes as one MIME type. Used for text (bypasses the
+// strlen-based truncation of St.Clipboard.set_text() on embedded NUL:
+// muffin receives the full GLib.Bytes), copied files, uri-lists and
+// opaque entries.
+function writeContentBytes(mime, bytes, watcher, callback) {
     _writeClipboard(watcher, () => {
-        St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text);
+        const gbytes = bytes instanceof GLib.Bytes ? bytes : GLib.Bytes.new(bytes);
+        St.Clipboard.get_default().set_content(St.ClipboardType.CLIPBOARD, mime, gbytes);
     }, callback);
 }
 
-// Writes restored image bytes back to the clipboard.
+// Writes restored text bytes back to the clipboard as
+// text/plain;charset=utf-8 (muffin then also offers UTF8_STRING). Note
+// that a memory source created this way does not offer plain
+// "text/plain"/STRING, so clients understanding only STRING cannot paste
+// restored text; that is a St.Clipboard platform limitation.
+function writeTextBytes(bytes, watcher, callback) {
+    writeContentBytes("text/plain;charset=utf-8", bytes, watcher, callback);
+}
+
+// Writes restored text back to the clipboard.
+function writeText(text, watcher, callback) {
+    writeTextBytes(ByteArray.fromString(text), watcher, callback);
+}
+
+// Writes a copied-files / uri-list entry back, always as "copy".
+function writeFiles(mime, uris, watcher, callback) {
+    const payload = _copiedFilesPayload(mime, uris);
+    writeContentBytes(_baseMime(mime) === _baseMime(FILES_MIME) ? FILES_MIME : URI_LIST_MIME,
+        ByteArray.fromString(payload), watcher, callback);
+}
+
+// Writes restored image bytes back to the clipboard verbatim.
 function writeImageBytes(mime, bytes, watcher, callback) {
-    _writeClipboard(watcher, () => {
-        St.Clipboard.get_default().set_content(St.ClipboardType.CLIPBOARD, mime, bytes);
-    }, callback);
+    writeContentBytes(mime, bytes, watcher, callback);
+}
+
+// Restores an image always as image/png: almost every target accepts PNG,
+// while jpeg/tiff/webp-only offers are rejected by many of them. The
+// stored original stays untouched; only the clipboard offer is converted.
+// Decoding (new_from_stream_async) and encoding
+// (save_to_streamv_async(stream, ...)) run through gdk-pixbuf's async
+// paths instead of a synchronous full-size decode on the main loop. In
+// this cjs build save_to_streamv_finish is not exposed, so the encoded
+// bytes are taken by closing and stealing the memory stream (verified
+// live 2026-12-24). On any conversion failure the original bytes are
+// offered verbatim as a fallback. callback(error, usedPng).
+function writeImageAsPng(mime, bytes, watcher, callback) {
+    const done = callback || function() {};
+    const fallback = (error) => {
+        if (error) {
+            global.logError("Gemmifera: image PNG conversion failed (" + error.message +
+                "); restoring the original format instead");
+        }
+        writeImageBytes(mime, bytes, watcher, (writeError) => done(writeError, false));
+    };
+    let stream = null;
+    try {
+        const gbytes = bytes instanceof GLib.Bytes ? bytes : GLib.Bytes.new(bytes);
+        stream = Gio.MemoryInputStream.new_from_bytes(gbytes);
+    } catch (e) {
+        fallback(e);
+        return;
+    }
+    try {
+        GdkPixbuf.Pixbuf.new_from_stream_async(stream, null, (source, result) => {
+            let pixbuf = null;
+            try {
+                pixbuf = GdkPixbuf.Pixbuf.new_from_stream_finish(result);
+            } catch (e) {
+                fallback(e);
+                return;
+            }
+            if (!pixbuf) {
+                fallback(new Error("no pixbuf decoded"));
+                return;
+            }
+            const out = Gio.MemoryOutputStream.new_resizable();
+            try {
+                pixbuf.save_to_streamv_async(out, "png", [], [], null, (source2, result2) => {
+                    try {
+                        if (typeof pixbuf.save_to_streamv_finish === "function") {
+                            pixbuf.save_to_streamv_finish(result2);
+                        }
+                        out.close(null);
+                        const png = out.steal_as_bytes();
+                        if (!png || png.get_size() === 0) {
+                            fallback(new Error("empty PNG produced"));
+                            return;
+                        }
+                        writeContentBytes("image/png", png, watcher,
+                            (writeError) => done(writeError, !writeError));
+                    } catch (e) {
+                        fallback(e);
+                    }
+                });
+            } catch (e) {
+                fallback(e);
+            }
+        });
+    } catch (e) {
+        fallback(e);
+    }
 }
 
 // Reads a stored file asynchronously. The callback receives error or the
@@ -289,3 +653,12 @@ function readFileAsync(path, callback) {
         callback(e);
     }
 }
+
+// Exported for standalone tests and for applet.js display-name handling.
+var classifyMimes = _classifyMimes;
+var parseCopiedFiles = _parseCopiedFiles;
+var parseUriList = _parseUriList;
+var copiedFilesPayload = _copiedFilesPayload;
+var availableImageMimes = _availableImageMimes;
+var FILES_MIME_TYPE = FILES_MIME;
+var URI_LIST_MIME_TYPE = URI_LIST_MIME;

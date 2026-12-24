@@ -1,16 +1,21 @@
 # Gemmifera - technical documentation
 
 > Status: **persistent or memory-only history, pin/delete per entry,
-> hardened storage, 16-language localization (0.5.1).** A native Cinnamon clipboard history applet. It
+> hardened storage, clipboard content-type handling for text, images,
+> copied files/links and opt-in opaque formats, 16-language localization
+> (0.6.1).** A native Cinnamon clipboard history applet. It
 > monitors clipboard owner changes and reads clipboard data through
-> Cinnamon/Muffin's `Meta.Selection`, keeps text and image entries in a
+> Cinnamon/Muffin's `Meta.Selection`, classifies each change (secret hint,
+> copied files, raster image, text, opaque format) with normalized MIME
+> comparison, keeps entries in a
 > history (persistent on disk by default, or in RAM only when the
 > "Keep history only in memory" setting is enabled), writes a chosen entry
-> back through `St.Clipboard`, renders 16:9 fitted thumbnails and a hover
+> back through `St.Clipboard` (text as stored bytes, files always as
+> "copy", images always offered as PNG), renders 16:9 fitted thumbnails and a hover
 > preview panel, marks the active menu entry with a Cinnamon menu dot, and
 > shows the number of text and image entries over the panel icon. Settings
 > are grouped into Settings, Display and About tabs, including a
-> configurable history size, a confirmed "Clear history" button and count
+> configurable history size, per-type capture toggles, a confirmed "Clear history" button and count
 > colours. Entries can be pinned (never rotated out) or deleted one by one
 > from the menu. In disk mode full text originals, full-size image
 > originals and thumbnails are stored in separate files with random UUID
@@ -43,7 +48,7 @@ written for forward migration to Cinnamon 6.8 on both X11 and Wayland.
 | UUID (directory names everywhere) | `gemmifera@SirafimsBrain` |
 | Display name (`metadata.json:name`) | `Gemmifera` |
 | Author (`info.json:author`, GitHub user) | `SirafimsBrain` |
-| Version (`metadata.json:version`) | `0.5.1` (bump rules: see repo `AGENTS.md`) |
+| Version (`metadata.json:version`) | `0.6.1` (bump rules: see repo `AGENTS.md`) |
 | License | GPLv3 (repo root `LICENSE`) |
 | Repository | https://github.com/SirafimsBrain/Cinnamon |
 
@@ -179,21 +184,38 @@ gemmifera@SirafimsBrain/
    `Meta.Selection` from `global.display`, connects to `owner-changed` and
    ignores primary/DND, ownerless and self-generated events. On every
    clipboard change it increments a generation counter (stale async reads
-   are ignored), reads    `get_mimetypes()` and checks for secret hints first (when
-   `exclude-secrets` is enabled): `x-kde-passwordManagerHint`,
-   `application/x-kde-passwordManagerHint`, `org.nspasteboard.ConcealedType`,
-   `org.nspasteboard.TransientType` and any MIME containing
-   `ExcludeClipboardContentFromMonitorProcessing`. Matching content is not
-   read and not stored. Otherwise the watcher chooses a whitelisted image
-   MIME (`image/png`, `image/jpeg`, `image/webp`, `image/bmp`, `image/tiff`,
-   `image/gif`; there is no `image/*` fallback, so SVG and unknown formats
-   never reach the image loader) or a text MIME
-   (`text/plain;charset=utf-8`, `UTF8_STRING`, `text/plain`). Data is read
-   with `transfer_async()` into a resizable `Gio.MemoryOutputStream`; limits
-   are 32 MiB for images and 4 MiB for text. The transfer requests limit + 1
-   bytes and an item that reaches the extra byte is skipped with a log
-   message instead of being stored truncated. Text bytes are passed to the
-   history unchanged together with the decoded string. `runOwnChange()`
+   are ignored), reads    `get_mimetypes()` and classifies the list with
+   `_classifyMimes()` (section 4.8): secret hints
+   (`x-kde-passwordManagerHint`, `application/x-kde-passwordManagerHint`,
+   `org.nspasteboard.ConcealedType`, `org.nspasteboard.TransientType` and any
+   MIME containing `ExcludeClipboardContentFromMonitorProcessing`, checked
+   first when `exclude-secrets` is enabled; matching content is not read and
+   not stored), then copied files (`x-special/gnome-copied-files`, then
+   `text/uri-list`), then a raster image MIME, then text, then - only with
+   the opt-in `capture-other` setting - an opaque MIME (`text/html`,
+   `application/xhtml+xml`, `image/svg+xml`, `application/json`,
+   `text/csv`, `text/calendar`). Classification compares the normalized base
+   MIME (before `;`, trimmed, lower-cased, so `text/plain; charset=utf-8` and
+   `TEXT/PLAIN` match) while `transfer_async()` always receives the original
+   string from `get_mimetypes()`. The image candidate list (`image/png`,
+   `image/jpeg`, `image/webp`, `image/bmp`, `image/tiff`, `image/gif`) is
+   intersected with the MIME types the installed `GdkPixbuf` loaders really
+   provide (`Pixbuf.get_formats()`), so formats without a loader on this
+   system are never accepted only to be lost at preview decode; there is no
+   `image/*` fallback, so SVG reaches the loader only as opaque bytes, never
+   as a decoded preview. Service targets (`TARGETS`, `TIMESTAMP`,
+   `MULTIPLE`, `SAVE_TARGETS`, `DELETE`, `INSERT_PROPERTY`,
+   `INSERT_SELECTION`) never classify as content, and unsupported content is
+   logged once per distinct MIME set instead of disappearing silently. Data
+   is read with `transfer_async()` into a resizable `Gio.MemoryOutputStream`;
+   limits are 32 MiB for images and 4 MiB for text, file lists and opaque
+   payloads. The transfer requests limit + 1 bytes and an item that reaches
+   the extra byte is skipped with a log message instead of being stored
+   truncated. Text is decoded strictly as UTF-8 first, then as windows-1252
+   for legacy single-byte sources (the stored bytes are then replaced by
+   their UTF-8 re-encoding, so they always match the decoded string), and
+   whitespace-only text is not stored. A `cut` copied-files payload is kept
+   as an entry but normalized to `copy` at capture time. `runOwnChange()`
    wraps the applet's own `St.Clipboard` writes with a flag because
    `owner-changed` is emitted synchronously from `set_text()`/`set_content()`:
    that suppresses the self-generated event, so a restored entry is not
@@ -217,7 +239,14 @@ gemmifera@SirafimsBrain/
      It contains no full text and no image data, so an index for 100 entries
      stays within a few kilobytes;
    - `texts/` - full text originals (`text-<uuid>.txt`), stored verbatim as
-     the clipboard UTF-8 bytes;
+     the clipboard UTF-8 bytes; since 0.6.1 also copied-file lists
+     (`files-<uuid>.txt`, normalized to `copy` with one URI per line) and
+     opaque payloads (`blob-<uuid>.bin`, bytes verbatim under their stored
+     MIME, never decoded or rendered). Their index records use the same
+     `textName`/`preview`/`length`/`checksum` fields (`length` is the URI
+     count for files and the byte count for opaque entries) and add the
+     stored `mime`; index version stays 2 and older builds simply skip the
+     unknown record kinds;
    - `originals/` - full-size clipboard image originals
      (`img-<uuid>.<ext>`), stored verbatim without re-encoding;
    - `thumbnails/` - small 16:9 fitted preview sources (`thumb-<uuid>.png`,
@@ -277,7 +306,9 @@ gemmifera@SirafimsBrain/
    non-filling centred `St.Bin` containing a square `St.Widget` with a
    `Clutter.FixedLayout`. The original `St.Icon` is placed at `(0, 0)`, and
    two non-reactive `St.Label` actors draw the text count at the top left
-   and the image count at the top right. `_updateBadges()` recounts entries
+   and the image count at the top right (since 0.6.1 the top-left count
+   covers every non-image entry - text, files and opaque - because the
+   icon has room for only two counts). `_updateBadges()` recounts entries
    on every history change and on colour settings changes, hides a label
    when its count is zero, sets the configured colour (validated hex or
    `rgb()`/`rgba()`), bold font and a semi-transparent dark backing for
@@ -292,16 +323,30 @@ gemmifera@SirafimsBrain/
    menu dot with `menuItem.setShowDot(active)` on its `active-changed`
    signal (hover or keyboard focus). The dot sits to the left of the item
    and is never read by `_restoreEntry()` or stored in the history.
-6. Restoring an entry: text is read asynchronously with
-   `History.readText()` (`load_contents_async()` on `texts/<textName>`), then
-   `Clipboard.writeText()` calls `St.Clipboard.set_text()` inside
-   `runOwnChange()`. Images are read asynchronously with
-   `Clipboard.readFileAsync()` (`load_bytes_async()` on
-   `originals/<fileName>`), then `Clipboard.writeImageBytes()` calls
-   `St.Clipboard.set_content()` with the original MIME type and bytes inside
-   `runOwnChange()`. The entry is promoted when the write happens and the
-   self-generated `owner-changed` event is suppressed, so there is no second
-   read or checksum. Read errors are logged and the menu is already closed.
+6. Restoring an entry: text payload bytes are read asynchronously with
+   `History.readTextBytes()` (`load_bytes_async()` on `texts/<textName>`),
+   then `Clipboard.writeTextBytes()` calls
+   `St.Clipboard.set_content("text/plain;charset=utf-8", ...)` inside
+   `runOwnChange()` - the stored bytes, including any embedded NUL, survive
+   what `set_text()` would cut at `strlen`. Files entries are read with
+   `History.readFiles()`, `file://` URIs are checked with
+   `Gio.File.query_info_async()` first (missing files are reported with a
+   notification and skipped, and the restore aborts when none exist), and
+   the survivors are written back always as `copy` with
+   `Clipboard.writeFiles()`. Opaque entries are read with
+   `History.readOpaqueBytes()` and written back verbatim under their stored
+   MIME. Images are read asynchronously with `History.readImageBytes()`
+   (`load_bytes_async()` on `originals/<fileName>`) and then
+   `Clipboard.writeImageAsPng()` offers them as `image/png`: the pixbuf is
+   decoded with `new_from_stream_async()` and re-encoded with
+   `save_to_streamv_async(stream, "png", ...)` (in this cjs build there is
+   no `save_to_streamv_finish`, so the encoded bytes are collected by
+   closing and stealing the memory stream - verified live 2026-12-24); on
+   any conversion failure the original bytes and MIME are offered instead.
+   The stored image original itself always stays verbatim. The entry is
+   promoted when the write happens and the self-generated `owner-changed`
+   event is suppressed, so there is no second read or checksum. Read errors
+   are logged and the menu is already closed.
    `on_applet_removed_from_panel()` also destroys the applet popup menu (it
    is added to `Main.uiGroup`), stops the watcher, destroys the preview
    actor and releases the shared history store.
@@ -420,6 +465,10 @@ Keys:
 |---|---|---|---|
 | `history-size` | spinbutton | `10` | maximum number of history entries, range 1-100; lowering it trims and deletes the oldest entries and their image files immediately |
 | `exclude-secrets` | checkbox | `true` | when enabled, clipboard content whose MIME list contains a secret hint (`x-kde-passwordManagerHint`, `application/x-kde-passwordManagerHint`, `org.nspasteboard.ConcealedType`, `org.nspasteboard.TransientType`, or `ExcludeClipboardContentFromMonitorProcessing`) is neither read nor stored; the running watcher is updated immediately when the setting changes. Disable it to keep secrets in the history |
+| `capture-text` | checkbox | `true` | when disabled, text clipboard content is classified but not stored; the running watcher is updated immediately (0.6.1) |
+| `capture-images` | checkbox | `true` | when disabled, image clipboard content is not stored; the running watcher is updated immediately (0.6.1) |
+| `capture-files` | checkbox | `true` | when disabled, copied files (`x-special/gnome-copied-files`) and `text/uri-list` content is not stored; the running watcher is updated immediately (0.6.1) |
+| `capture-other` | checkbox | `false` | opt-in opaque capture (0.6.1): enables storing self-contained formats verbatim (`text/html`, `application/xhtml+xml`, `image/svg+xml`, `application/json`, `text/csv`, `text/calendar`) and restoring them under the same MIME; they are never decoded or rendered. Application-private formats stay ignored |
 | `memory-only` | checkbox | `false` | when enabled, the history is kept only in RAM: no index, texts, originals or thumbnails are written to disk and all entries are lost when the Cinnamon process ends. Turning it on converts the current entries to memory and deletes their files plus `history.json`; turning it off writes the in-memory payloads back to disk (see section 4.7). The default keeps the persistent on-disk history |
 | `clear-history` | custom | `0` | `ClearHistory.py`: button "Clear history" opens a warning `Gtk.MessageDialog` "Are you sure you want to clear the history?"; on Yes it writes a positive timestamp to the key through `JSONSettingsHandler.set_value()`, which updates the running applet via `org.Cinnamon.updateSetting`; zero/empty values (schema reset) are ignored by the applet |
 | `thumbnail-height` | spinbutton | `64` | thumbnail height in pixels, 24-160, step 8; changing it while the menu is open rebuilds the history |
@@ -427,7 +476,7 @@ Keys:
 | `count-text-color` | colorchooser | `#ffffff` | colour of the text-entry count at the top left of the panel icon |
 | `count-image-color` | colorchooser | `#ffffff` | colour of the image-entry count at the top right of the panel icon |
 | `about-icon` | custom | `""` | `AboutIcon.py` shows `about.png` |
-| `about-description`, `about-version` | label | - | About tab text (Version 0.5.1) |
+| `about-description`, `about-version` | label | - | About tab text (Version 0.6.1) |
 
 The custom widget receives the already translated `description` and
 `tooltip` from `xlet-settings`; the confirmation dialog text is translated
@@ -551,6 +600,193 @@ inside `ClearHistory.py` with the spice gettext domain.
   degrade to replacement characters rather than runtime-dependent garbage.
   The stored bytes/restore path are unchanged.
 
+### 4.8 Clipboard content types: behaviour, review findings and 0.6.1 changes
+
+On 2026-12-24 an external review of the 0.5.1 code (`lib/gemmiferaClipboard.js`
+`_capture()`) listed how copied content of other types behaves: files copied
+in Nemo were stored as plain text (the `x-special/gnome-copied-files` MIME was
+ignored, so pasting back produced paths, not files), `cut` semantics were
+lost, bare `text/uri-list` was ignored, formatted text kept only its plain
+form, HTML-only and SVG content was ignored (SVG with a text alternative
+stored the XML as text), every non-whitelisted raster format was accepted
+even without an installed loader (webp on a minimal system), restored images
+kept their original MIME (jpeg/tiff offers are rejected by many targets),
+restored text went through `St.Clipboard.set_text()` and was cut at an
+embedded NUL, restored text was not offered as plain `text/plain`/`STRING`
+(only `text/plain;charset=utf-8`/`UTF8_STRING` - a `St.Clipboard`/Muffin
+platform limitation, documented in section 5), whitespace-only text produced
+empty menu rows, legacy `STRING` payloads decoded as lossy UTF-8, unsupported
+types vanished without a log line, and previews could carry control/bidi
+characters. The panel badges counted every non-text entry as an image.
+
+The following was implemented in 0.6.1 (all with standard Cinnamon/Muffin,
+GdkPixbuf and GIO APIs only; no new dependencies):
+
+- **One classifier** (`_classifyMimes()` in `gemmiferaClipboard.js`), order:
+  secret hint -> copied files / uri-list -> raster image -> text -> opaque
+  (opt-in) -> unsupported (logged once per MIME set). Classification uses the
+  normalized base MIME; `transfer_async()` keeps the original string.
+  Service targets never become content.
+- **Copied files and links** (`capture-files`, default on): Nemo `copy` and
+  `cut` payloads and bare `text/uri-list` are stored as a `files` entry
+  (URI list in `texts/files-<uuid>.txt`, preview = first display name or the
+  full first link). Restoring always writes `copy` - a remembered `cut`
+  never moves files later - after an async existence check of every
+  `file://` URI (missing ones are notified as "%d files are no longer
+  available" and skipped; non-file links are kept unchecked). Menu label:
+  "%d files: %s".
+- **Images**: the accepted MIME list is dynamic - candidates intersected
+  with `GdkPixbuf.Pixbuf.get_formats()` on this system. The stored original
+  stays verbatim (existing project decision), but restoring offers
+  `image/png` (async decode + `save_to_streamv_async`; this cjs build has no
+  `save_to_streamv_finish`, see section 4.1 point 6), falling back to the
+  original MIME on conversion failure.
+- **Text**: strict UTF-8 decode with windows-1252 fallback for legacy
+  single-byte payloads (stored bytes are then the UTF-8 re-encoding, so
+  storage and decoded string cannot diverge), whitespace-only text is
+  skipped, previews strip C0/C1 controls and bidi overrides
+  (U+202A-U+202E, U+2066-U+2069, U+200E/U+200F, BOM) before display (the
+  stored payload is untouched, and previews are plain `St.Label` text,
+  never markup), and restoring writes the stored bytes with
+  `set_content("text/plain;charset=utf-8", ...)` instead of `set_text()`.
+- **Opaque formats** (`capture-other`, default off): `text/html`,
+  `application/xhtml+xml`, `image/svg+xml`, `application/json`, `text/csv`
+  and `text/calendar` are stored verbatim (`texts/blob-<uuid>.bin`) and
+  restored under the same MIME, never decoded or rendered. The menu label is
+  "<mime> — <sanitized preview sample>". Application-private formats
+  (`application/x-libreoffice-*`, `application/x-qt-image`, GIMP tiles, ...)
+  stay ignored: they describe the source process state and are meaningless
+  after it closes. Rich text that also offers plain text still stores the
+  plain text by default (image > files > text > opaque order); enabling
+  `capture-other` does not change that precedence, it only rescues content
+  that would otherwise be dropped entirely.
+- **Capture toggles** `capture-text` / `capture-images` / `capture-files`
+  (default on) and `capture-other` (default off) in the History settings
+  section, applied to the running watcher immediately. Panel badges: the
+  top-left count now covers all non-image entries; the top-right count
+  covers only images.
+- **Bug found by the new tests**: orphan cleanup could delete a file that a
+  job had just written while the index was still loading, because the keep
+  set was a snapshot taken before the async directory listing. Entries
+  added during load (reproduced with a `files` entry in the standalone
+  tests) lost their payload file. `_cleanDirectoryAsync()` now re-checks,
+  at delete time, whether any current entry still references the name.
+
+Deliberately **not** implemented in 0.6.1, recorded here instead of being
+left half-done:
+
+- **`PRIMARY` selection tracking** (review item 8): `Meta.Selection` exposes
+  it, but mouse-selection events arrive in floods. If it is ever added it
+  needs its own default-off toggle, throttling and a separate short
+  history so selections cannot evict the main clipboard history. The
+  watcher still connects only to `SELECTION_CLIPBOARD`.
+- **Multi-format restore** (review item 9): `St.Clipboard` offers exactly
+  one MIME per restore. Offering several at once would need a custom
+  `Meta.SelectionSourceMemory` subclass (public API, the same one
+  `St.Clipboard` uses internally) handed to `selection.set_owner()`, and
+  subclassing GObject vfuncs from cjs is unverified on 6.6 and untested on
+  6.8/Wayland. Not prototyped in 0.6.1; treat restored entries as
+  single-format (section 5).
+- **Secrets beyond MIME hints**: deferred by project decision on 2026-12-24
+  until the main clipboard-type work is finished (this release). The
+  existing `exclude-secrets` hint filter is unchanged; the stronger
+  follow-ups recorded in section 5 (length/regex rules, UI warning about
+  browser passwords, encryption at rest) stay open and must not be worked
+  on ahead of them.
+- **Skip notifications**: oversize and unsupported content is logged (once
+  per unsupported MIME set) but not notified, to avoid popup spam from
+  rapidly changing clipboards in an RDP/X11 session; the per-type capture
+  toggles cover the "do not store this" need. Revisit only with a
+  throttled, opt-in notification setting.
+
+### 4.9 Menu race on the panel icon: root cause and fix (2026-12-24)
+
+Reported sequence: hover the applet icon, right-click to open the applet
+context menu ("Settings..."), the context menu opens and the history menu
+immediately opens instead/on top; on another machine the same sequence
+hung Cinnamon until it was restarted.
+
+Reproduced live in the RDP X11 session by simulating the click with XTest
+(pointer warp to the icon at the panel, button 3 press, small pointer move
+while held, release). A plain right-click without motion did **not**
+reproduce it; the move (or, with a real mouse/RDP client, ordinary
+micro-motion and redundant absolute-position updates) is essential. With
+temporary logging the sequence was:
+
+```text
+press button=3
+context-menu open=true
+context-menu open=false
+history-menu open=true   stack: open() <- _changeMenu() <- _onMenuSourceEnter()
+release button=3
+```
+
+Root cause: `Applet` gives each applet one `PopupMenuManager`
+(`this._menuManager`), and both the history popup and the applet context
+menu are registered with it (`addMenu()` in the base constructor for the
+context menu, in `GemmiferaApplet` for the history menu) with the **same
+source actor** (the applet actor). When a menu is added, the manager
+connects `enter-event` and `key-focus-in` on the source actor to
+`_onMenuSourceEnter(menu)`, which - while any menu of that manager holds
+the modal grab - calls `_changeMenu()` for the entered menu: close the
+active menu, open the entered one. That is intended for hover-switching
+between menus of *different* sources. With a shared source, every
+re-entry of the pointer into the icon (moving between its child actors
+bubbles `enter-event` to the applet actor) runs both handlers: the active
+menu's handler returns early, the other menu's handler switches to it.
+
+A second path existed without any motion: with the history menu open, a
+right-click press is not consumed by the manager (the press is *on* the
+active menu's source actor), reaches `Applet._onButtonPressEvent()`, and
+toggles the context menu open directly - `PopupMenu.open()` does not
+close the previously active menu, only `_changeMenu()` does. Both menus
+were then open over one grab; closing the context menu afterwards dropped
+the grab (`grabbed=false`) under the still-open history menu. Two menus
+fighting over the modal grab is the state reported to hang Cinnamon on
+the other machine.
+
+Fix, all inside `applet.js` (no Cinnamon/Muffin change):
+
+1. After registering the history menu, disconnect only the manager's
+   `enter-event` and `key-focus-in` handlers on this applet actor
+   (`this._menuManager._signals.disconnect(...)`, guarded by
+   `typeof ... === "function"` in a try/catch that logs and continues).
+   Hover/key-focus switching between this applet's own menus can then
+   never trigger; the grab, captured-event outside-click closing and
+   press handling are untouched. This uses the manager's chosen
+   `SignalManager` instead of disconnecting raw signal ids.
+2. Mutual exclusion at open time: each menu's `open-state-changed`
+   handler closes the other menu. The manager's handler (connected by
+   `addMenu()` before ours) has already made the opening menu the active
+   one and keeps the grab when the other menu is closed from ours, so
+   switching menus does not flap the modal grab.
+3. The pre-existing toggle serialization in `_toggleMenu()` (busy flag,
+   250 ms debounce, close context before opening history) and the
+   300 ms right-click swallow in `_onButtonPressEvent()` stay as
+   secondary guards for rapid left/right/hotkey sequences.
+
+Residual risk, recorded honestly: step 1 relies on the manager's
+`_signals` being a `SignalManager` with `disconnect(sigName, obj)` - true
+for the installed Cinnamon 6.6 (`js/ui/popupMenu.js`,
+`js/misc/signalManager.js`). If a future Cinnamon renames it, the guard
+logs an error and the applet falls back to the old hover-switch behaviour
+instead of breaking. The correct upstream fix would be in
+`PopupMenuManager._onMenuSourceEnter()` (ignore `enter-event` when the
+entered menu's source actor is the same as the active menu's); it is not
+applied here because this repository must not patch the installed desktop.
+
+Verified live after the fix in the RDP session (XTest clicks on the real
+panel icon, menu/grab state read back through LookingGlass `Eval`;
+Cinnamon stayed responsive throughout, no restart needed): right-click
+with a move during the hold (the original repro) leaves only the context
+menu open; moving the pointer around the icon afterwards does not switch
+menus; left-click opens history and hovering does not switch to the
+context menu; left-then-right switches cleanly history -> context ->
+closed with exactly one grab at each step; right-then-left switches
+context -> history; clicking "Settings..." in the context menu opens the
+settings window with both menus closed and the grab released
+(screenshot). Temporary logging used for the diagnosis was removed.
+
 ## 5. Limitations and design decisions
 
 - History persists between Cinnamon sessions under
@@ -573,7 +809,8 @@ inside `ClearHistory.py` with the spice gettext domain.
   asynchronously by gdk-pixbuf inside the Cinnamon process; the remaining
   main-thread work is limited to small buffer copies, chunked hashing and
   clipboard writes.
-- Image clipboard data is capped at 32 MiB and text at 4 MiB per entry.
+- Image clipboard data is capped at 32 MiB and text, copied-file lists and
+  opaque payloads at 4 MiB per entry.
   Items that reach the limit (read limit + 1 bytes) are skipped with a log
   message and are never stored truncated.
 - Only the whitelisted raster image MIME types are accepted; SVG and
@@ -591,18 +828,32 @@ inside `ClearHistory.py` with the spice gettext domain.
   usually carry no secret MIME hint, and optionally `libsecret`-backed
   encryption at rest. Deliberately out of scope here; the available
   mitigations today are `exclude-secrets` (MIME hints only) and
-  `memory-only` (nothing on disk).
+  `memory-only` (nothing on disk). **Deferred again by project decision on
+  2026-12-24:** all secret work stays postponed until the main
+  clipboard-type work is complete (0.6.1, section 4.8); do not start it
+  ahead of that.
 - The restore path writes one MIME type only because
   `St.Clipboard.set_content` creates a memory selection source with one
   MIME type; multi-format clipboard entries (for example text + HTML) are
-  not restored as multi-format. `Meta.Selection` does not report the source
-  application, so filtering by source application is not possible.
+  not restored as multi-format (custom multi-MIME source deferred, see
+  section 4.8). Restored text is offered as `text/plain;charset=utf-8` (and
+  `UTF8_STRING` added by Muffin), not as plain `text/plain`/`STRING`, so
+  clients that understand only `STRING` cannot paste it; that is a
+  `St.Clipboard` platform limitation, not an applet bug. Restored images are
+  offered as `image/png` even when the stored original is jpeg/webp/tiff.
+  `Meta.Selection` does not report the source application, so filtering by
+  source application is not possible.
 - The applet declares `max-instances: 1`; the shared `History` store with
   reference counting also keeps a reloading applet object and a new one
   from writing the same files at the same time.
-- Only the `CLIPBOARD` selection is tracked; `PRIMARY` and DND are ignored.
-- Unsupported clipboard formats (files, rich HTML-only content, etc.) are
-  ignored. If a source offers both text and image, the image is preferred.
+- Only the `CLIPBOARD` selection is tracked; `PRIMARY` and DND are ignored
+  (PRIMARY deferred with rationale in section 4.8).
+- Clipboard formats outside the classifier (application-private formats such
+  as `application/x-libreoffice-*` or `application/x-qt-image`, and - unless
+  the opt-in `capture-other` setting is on - HTML/SVG/JSON/CSV content) are
+  ignored with one log line per distinct MIME set. If a source offers both
+  text and image, the image is preferred; copied files are preferred over
+  both.
 - Preview width is the fixed 16:9 width derived from the 100 px height
   (178 px); the requirement explicitly allows a fixed width when automatic
   per-image width would add too much code.
@@ -612,21 +863,16 @@ inside `ClearHistory.py` with the spice gettext domain.
   from rotation and can push the history above the configured limit; one
   entry can also be removed at any time with the Delete button in its menu
   row.
-- Left-click/right-click race on the panel icon (owner observation,
-  2026-12-23; not reproduced during the 0.4.1 work): Cinnamon's base
-  `Applet._onButtonPressEvent` handles button 1 by calling
-  `on_applet_clicked()` and button 3 by toggling the applet context menu,
-  in the same event dispatch, while both menus share the `PopupMenuManager`
-  pointer grab. Rapid or overlapping left+right clicks can therefore race
-  two menu toggles and were reported to hang Cinnamon. Gemmifera now
-  serializes its own toggles (busy flag, 250 ms debounce, the context menu
-  is closed with `close(true)` before the history menu opens, and
-  right-clicks within 300 ms of a Gemmifera toggle are swallowed), but the
-  base-class dispatch itself is outside the applet: if a hang still
-  reproduces on Cinnamon 6.6/X11, the next step is a live reproduction with
-  slow-motion clicking and a `journalctl`/glass.log capture, not more
-  guessing in the applet. The hotkey path shares `_toggleMenu()` and the
-  same protection.
+- Left/right-click race on the panel icon: **root-caused and fixed
+  2026-12-24, see section 4.9.** The 2026-12-23 observation (right-click
+  opens the context menu, then the history menu opens on its own; on
+  another machine this hung Cinnamon until restart) was reproduced live in
+  the RDP session and traced to `PopupMenuManager._onMenuSourceEnter()`
+  hover-switching between the applet's two same-source menus, plus a
+  second path where a right-click while the history menu was open left
+  both menus open over one modal grab. The toggle serialization added in
+  0.4.1 (busy flag, 250 ms debounce, right-click swallow window) is kept
+  as a secondary guard but was not the fix.
 - Panel badge counts are hidden when zero (no "0" is shown). They are drawn
   with standard `St.Label` actors over the original icon; no badge image is
   generated.
@@ -658,6 +904,78 @@ Checks on the final sources:
 | standalone `cjs` tests of `History` with an isolated `XDG_DATA_HOME` (0.2.1) | 21/21 checks passed: v1 migration, index v2 previews only, chunked SHA-256 equals full SHA-256, duplicate dedup, queue order, verbatim text/image bytes, 284x160 preview, limit trim, reload, clear |
 | standalone `cjs` tests of `History` and `ClipboardWatcher` (0.3.1) | 13/13 History checks and 7/7 ClipboardWatcher checks passed: shared store and ref count, synchronous flush on destroy, file mode `0600`, SVG rejection, bad index names, >2 MiB index ignored, secret hint skipped, option off keeps secret, no `image/*` fallback, oversized text skipped |
 | standalone `cjs` tests of `History` (0.4.1) | 28/28 checks passed: UUID names, pin/trim, removeEntry, disk<->memory-only conversions, memory-only image add through `PixbufLoader` (details in the live results below) |
+| standalone `cjs` tests of the 0.6.1 classifier + `History` files/opaque paths | 30/30 checks passed: secret/files/image/text/opaque/unsupported classification (incl. `TEXT/PLAIN; charset=utf-8`, service-only lists, files-off fallback), cut->copy normalization, uri-list parsing, disk round-trips for text bytes with embedded NUL, files and opaque entries, whitespace-only and non-whitelisted opaque rejection, bidi-stripped preview, dedup, disk<->memory conversions for the new kinds. Run outside Cinnamon with `GI_TYPELIB_PATH=/usr/lib/x86_64-linux-gnu/muffin:/usr/lib/x86_64-linux-gnu/cinnamon` and an isolated `XDG_DATA_HOME` (plain `cjs` cannot load the `Meta` typelib). The first run exposed the load-time orphan-cleanup race fixed in section 4.8 (28/30 with the two failures being wrong test expectations - entry count and space-replaced bidi preview) |
+| live clipboard capture/restore in the RDP X11 session (0.6.1) | text capture via Gtk; files capture/restore via `x-special/gnome-copied-files` (exact `copy` payload read back through Gtk); bare `text/uri-list` capture; PNG image capture; HTML ignored with one log line while `capture-other` is off, captured and restored verbatim after enabling it through `org.Cinnamon.updateSetting`; JPEG entry restored as PNG (PNG signature, 24x16 IHDR, original jpeg file kept verbatim); files restore with one missing URI restored only the existing file; menu and settings window screenshotted in the RDP session (new rows/labels and all four capture toggles render localized). Details below |
+
+Live test results in Cinnamon 6.6.9 / X11 over RDP (`DISPLAY=:10`, xrdp session; 2026-12-24, 0.6.1):
+
+- Install and load: `files/gemmifera@SirafimsBrain` symlinked into
+  `~/.local/share/cinnamon/applets/`, all 15 catalogs recompiled, applet
+  enabled on panel 1 (right, instance 16 in `enabled-applets`), Cinnamon
+  restarted with `org.Cinnamon.RestartCinnamon true`; the applet loaded
+  (176 ms) with settings upgraded for the new `capture-*` keys and no
+  Gemmifera errors in `~/.xsession-errors`. Upstream `validate-spice
+  gemmifera@SirafimsBrain` (single script fetched from
+  `linuxmint/cinnamon-spices-applets` and run from the repo root, as no
+  local checkout exists on this machine): `No errors found. Everything
+  looks good.`
+- Test method notes for this remote session: there is no `xdotool`/`xclip`
+  on the machine and `sudo` needs a password, so clipboard owners were
+  created with a small Gtk 3 python helper (`set_text`, `set_image`) and,
+  for custom MIME types that Gtk 3 python cannot offer (`set_uris` and
+  `set_with_data` are absent from its binding), through LookingGlass
+  `org.Cinnamon.LookingGlass.Eval` calling `St.Clipboard.set_content()`
+  in the Cinnamon process; restores were invoked on the live applet object
+  (found by walking `global.stage` for the actor `_applet` backlink) and
+  verified by reading the resulting clipboard back with Gtk
+  (`wait_for_contents()`). Enabling `capture-other` at runtime used
+  `org.Cinnamon.updateSetting` (for this applet the settings-manager
+  instance key is the UUID string itself, not the numeric instance id);
+  editing the settings JSON alone does not reach the running applet.
+- Capture: text (`live-text-061`), copied files (history entry
+  `files`/`x-special/gnome-copied-files`, preview `live-a.txt`, length 2,
+  `texts/files-<uuid>.txt` containing the exact `copy` payload), bare
+  `text/uri-list` (link + file), PNG image 12x12 and JPEG image 24x16
+  (original stored verbatim as `.jpg`) all entered the history. HTML with
+  `capture-other` off produced exactly one log line
+  (`clipboard content type is not stored (text/html)`) and no entry; after
+  enabling the setting the same payload was stored as an opaque entry and
+  the settings window showed all four capture toggles (screenshot).
+- Restore: text came back byte-identical through `set_content`; the files
+  entry restored the exact `copy\nfile:///...` payload readable by Gtk;
+  the opaque HTML entry restored verbatim under `text/html`; the JPEG
+  entry promoted to the top and put a PNG (signature check, IHDR 24x16) on
+  the clipboard with no `image/jpeg` offer, while the stored original
+  stayed the jpeg file; a files entry with one existing and one missing
+  URI restored only the existing file (the missing one is reported by
+  notification in the UI path).
+- Menu/settings screenshots (RDP session): the open menu showed the new
+  localized rows ("2 файл(ов): live-a.txt", "text/html — <b>live-html-063</b>",
+  image rows with thumbnails) and the settings window showed the four new
+  capture checkboxes in Russian. One anomaly was observed and left open,
+  outside the 0.6.1 changes (menu positioning code untouched): in the RDP
+  screenshot the popup extending from the right-side panel icon was
+  clipped at the right screen edge, which looks like an RDP/monitor
+  geometry mismatch (`:10` Xorg) rather than applet layout; it needs a
+  check with a real pointer click after the next session geometry change.
+- API probes on this installation (recorded for future work): the system
+  gdk-pixbuf provides png/jpeg/webp/bmp/tiff/gif loaders; cjs
+  `Pixbuf.save_to_streamv_async(stream, type, keys, values, cancellable,
+  callback)` takes the stream first and this build exposes no
+  `save_to_streamv_finish` (bytes are collected by closing the stream);
+  `TextDecoder("windows-1252")` works in SpiderMonkey 128.
+- Panel-icon menu race (section 4.9): reproduced with XTest
+  right-click-plus-move (context menu replaced by the history menu via
+  `PopupMenuManager._onMenuSourceEnter()/_changeMenu()`, stack-traced),
+  fixed by disconnecting the manager's source-enter handlers for this
+  applet actor and enforcing mutual exclusion in both menus'
+  `open-state-changed` handlers. Post-fix XTest matrix on the live panel
+  icon all passed with Cinnamon responsive throughout: right-click with
+  move during hold, hover jiggle over the icon with either menu open,
+  left->right->right and right->left switching (exactly one menu and one
+  grab at each step), and context-menu "Settings..." opening the settings
+  window (screenshot). Temporary diagnostic logging was removed before
+  the final restart.
 
 Live test results in Cinnamon 6.6.9 / X11 (2026-12-23, 0.5.1):
 

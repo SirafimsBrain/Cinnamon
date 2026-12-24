@@ -1,8 +1,8 @@
 {
     "uuid": "gemmifera@SirafimsBrain",
     "name": "Gemmifera",
-    "description": "Clipboard history manager with text and image previews.",
-    "version": "0.5.1",
+    "description": "Clipboard history manager with text, image and file previews.",
+    "version": "0.6.1",
     "author": "SirafimsBrain",
     "url": "https://github.com/SirafimsBrain/Cinnamon",
     "max-instances": 1,

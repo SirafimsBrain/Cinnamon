@@ -20,7 +20,7 @@
         "section-history": {
             "type": "section",
             "title": "History",
-            "keys": ["history-size", "exclude-secrets", "memory-only", "clear-history"]
+            "keys": ["history-size", "exclude-secrets", "capture-text", "capture-images", "capture-files", "capture-other", "memory-only", "clear-history"]
         },
         "section-display": {
             "type": "section",
@@ -58,6 +58,26 @@
         "default": true,
         "description": "Exclude secrets from history",
         "tooltip": "Ignore clipboard content that password managers mark as secret, for example copied passwords."
+    },
+    "capture-text": {
+        "type": "checkbox",
+        "default": true,
+        "description": "Capture text"
+    },
+    "capture-images": {
+        "type": "checkbox",
+        "default": true,
+        "description": "Capture images"
+    },
+    "capture-files": {
+        "type": "checkbox",
+        "default": true,
+        "description": "Capture copied files and links"
+    },
+    "capture-other": {
+        "type": "checkbox",
+        "default": false,
+        "description": "Capture other formats (HTML, SVG, JSON, CSV)"
     },
     "memory-only": {
         "type": "checkbox",
@@ -114,6 +134,6 @@
     },
     "about-version": {
         "type": "label",
-        "description": "Version 0.5.1"
+        "description": "Version 0.6.1"
     }
 }

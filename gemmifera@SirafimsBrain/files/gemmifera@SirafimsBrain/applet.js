@@ -9,6 +9,7 @@ const AppletManager = imports.ui.appletManager;
 const PopupMenu = imports.ui.popupMenu;
 const Settings = imports.ui.settings;
 const Gettext = imports.gettext;
+const Gio = imports.gi.Gio;
 const GLib = imports.gi.GLib;
 const St = imports.gi.St;
 const Clutter = imports.gi.Clutter;
@@ -76,8 +77,46 @@ class GemmiferaApplet extends Applet.IconApplet {
 
         this.menu = new Applet.AppletPopupMenu(this, orientation);
         this._menuManager.addMenu(this.menu);
+        // Both menus share this applet actor as their source actor and the
+        // same PopupMenuManager. The manager connects "enter-event" and
+        // "key-focus-in" on the source actor to _onMenuSourceEnter(), which
+        // switches the active menu with _changeMenu() whenever the pointer
+        // re-enters the source. With a shared source that means any mouse
+        // movement over the icon while the context menu is open (for
+        // example the jitter right after a right-click, in an RDP session)
+        // instantly closes the context menu and opens this history menu
+        // instead - and vice versa - leaving two menus fighting over the
+        // manager's modal grab, which can hang Cinnamon (reproduced and
+        // stack-traced 2026-12-24, see __doc.md section 4.9). Disconnect
+        // only the manager's enter/key-focus handlers on our actor; the
+        // grab, outside-click closing and mutual exclusion on button press
+        // are unaffected. Guarded so a future Cinnamon without this
+        // internal signal manager simply keeps the old behaviour.
+        try {
+            const managerSignals = this._menuManager && this._menuManager._signals;
+            if (managerSignals && typeof managerSignals.disconnect === "function") {
+                managerSignals.disconnect("enter-event", this.actor);
+                managerSignals.disconnect("key-focus-in", this.actor);
+            }
+        } catch (e) {
+            global.logError("Gemmifera: could not disable menu hover-switching: " + e.message);
+        }
         this.menu.connect("open-state-changed", (menu, open) => {
             if (open) {
+                // Mutual exclusion with the context menu (and vice versa
+                // below): opening one menu directly does not close the
+                // other in PopupMenuManager - only its hover-switch path
+                // (_changeMenu, disabled above) did - so a right-click
+                // while the history menu is open would leave both menus
+                // open over one modal grab, and closing the context menu
+                // afterwards drops the grab under the still-open history
+                // menu. The manager's own open-state handler runs before
+                // this one (it was connected by addMenu() above), so it
+                // has already made this menu the active one and closing
+                // the other menu here does not drop the grab.
+                if (this._applet_context_menu && this._applet_context_menu.isOpen) {
+                    this._applet_context_menu.close(true);
+                }
                 if (this._menuDirty) {
                     this._rebuildMenu();
                 }
@@ -85,6 +124,13 @@ class GemmiferaApplet extends Applet.IconApplet {
                 this._hidePreview();
             }
         });
+        if (this._applet_context_menu) {
+            this._applet_context_menu.connect("open-state-changed", (menu, open) => {
+                if (open && this.menu && this.menu.isOpen) {
+                    this.menu.close(true);
+                }
+            });
+        }
         this._buildMenuStructure();
         this._createPreview();
 
@@ -92,6 +138,10 @@ class GemmiferaApplet extends Applet.IconApplet {
         this._settings.bind("thumbnail-height", "thumbnailHeight", () => this._onThumbnailHeightChanged());
         this._settings.bind("history-size", "historySize", () => this._onHistorySizeChanged());
         this._settings.bind("exclude-secrets", "excludeSecrets", () => this._onExcludeSecretsChanged());
+        this._settings.bind("capture-text", "captureText", () => this._onCaptureOptionsChanged());
+        this._settings.bind("capture-images", "captureImages", () => this._onCaptureOptionsChanged());
+        this._settings.bind("capture-files", "captureFiles", () => this._onCaptureOptionsChanged());
+        this._settings.bind("capture-other", "captureOther", () => this._onCaptureOptionsChanged());
         this._settings.bind("memory-only", "memoryOnly", () => this._onMemoryOnlyChanged());
         this._settings.bind("key-toggle", "keyToggle", () => this._bindHotkey());
         this._settings.bind("count-text-color", "countTextColor", () => this._updateBadges());
@@ -109,7 +159,13 @@ class GemmiferaApplet extends Applet.IconApplet {
 
         this._watcher = new Clipboard.ClipboardWatcher(
             (content) => this._onClipboardContent(content),
-            { excludeSecrets: this.excludeSecrets !== false });
+            {
+                excludeSecrets: this.excludeSecrets !== false,
+                captureText: this.captureText !== false,
+                captureImages: this.captureImages !== false,
+                captureFiles: this.captureFiles !== false,
+                captureOther: this.captureOther === true,
+            });
         if (!this._watcher.start()) {
             global.logError("Gemmifera: clipboard monitoring is not available in this session");
         } else {
@@ -214,6 +270,17 @@ class GemmiferaApplet extends Applet.IconApplet {
         }
     }
 
+    _onCaptureOptionsChanged() {
+        if (this._watcher) {
+            this._watcher.setCaptureOptions({
+                captureText: this.captureText !== false,
+                captureImages: this.captureImages !== false,
+                captureFiles: this.captureFiles !== false,
+                captureOther: this.captureOther === true,
+            });
+        }
+    }
+
     _onMemoryOnlyChanged() {
         if (this._history) {
             const memoryOnly = this.memoryOnly === true;
@@ -266,10 +333,12 @@ class GemmiferaApplet extends Applet.IconApplet {
         let imageCount = 0;
         if (this._history) {
             for (const entry of this._history.entries()) {
-                if (entry.kind === "text") {
-                    textCount++;
-                } else {
+                if (entry.kind === "image") {
                     imageCount++;
+                } else {
+                    // Text, files and opaque entries share the top-left
+                    // badge; the icon has room for only two counts.
+                    textCount++;
                 }
             }
         }
@@ -335,6 +404,8 @@ class GemmiferaApplet extends Applet.IconApplet {
         // closes the context menu before a left click reaches us, but the
         // hotkey path and a right click during our own open/close still
         // race. Ignore re-entrant and too-fast repeat toggles instead.
+        // (The hover-switch half of this race is fixed in the constructor
+        // by disconnecting the manager's enter handlers; see there.)
         const now = GLib.get_monotonic_time() / 1000;
         if (this._toggleBusy || now - this._lastToggleAt < 250) {
             return;
@@ -377,6 +448,10 @@ class GemmiferaApplet extends Applet.IconApplet {
             this._history.addText(content.text, content.bytes);
         } else if (content.kind === "image") {
             this._history.addImage(content.mime, content.bytes);
+        } else if (content.kind === "files") {
+            this._history.addFiles(content.mime, content.uris, content.cut);
+        } else if (content.kind === "opaque") {
+            this._history.addOpaque(content.mime, content.bytes);
         }
     }
 
@@ -438,6 +513,29 @@ class GemmiferaApplet extends Applet.IconApplet {
             item.connect("active-changed", (menuItem, active) => {
                 // Standard Cinnamon menu dot marks the active entry on the
                 // left without becoming part of the stored clipboard text.
+                menuItem.setShowDot(active);
+                if (!active && this._previewOwner === menuItem) {
+                    this._hidePreview();
+                }
+            });
+        } else if (entry.kind === "files" || entry.kind === "opaque") {
+            // Type-labelled rows: the MIME/count prefix is display-only
+            // text in a plain St.Label (never markup), so copied content
+            // cannot disguise the row it is shown in.
+            const labelText = entry.kind === "files" ?
+                _("%d files: %s").format(entry.length || 0, entry.preview || "") :
+                (entry.mime || "") + (entry.preview ? " — " + entry.preview : "");
+            const label = new St.Label({
+                text: labelText,
+                style_class: "gemmifera-text",
+                x_expand: true,
+                y_expand: true,
+                y_align: Clutter.ActorAlign.CENTER,
+            });
+            label.set_style("max-width: 36em;");
+            label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+            item.addActor(label, { span: -1, expand: true });
+            item.connect("active-changed", (menuItem, active) => {
                 menuItem.setShowDot(active);
                 if (!active && this._previewOwner === menuItem) {
                     this._hidePreview();
@@ -625,6 +723,75 @@ class GemmiferaApplet extends Applet.IconApplet {
         Main.notify(_("Could not restore clipboard entry"));
     }
 
+    // Restores a files entry as "copy". file:// URIs are checked
+    // asynchronously first: missing files are reported and skipped, and
+    // the restore is aborted when none of them exist any more. Non-file
+    // URIs (plain links from a uri-list) cannot be checked this way and
+    // are kept as they are.
+    _restoreFiles(entry, mime, uris) {
+        const fileUris = uris.filter((uri) => uri.indexOf("file:") === 0);
+        const otherUris = uris.filter((uri) => uri.indexOf("file:") !== 0);
+        if (fileUris.length === 0) {
+            this._history.promote(entry);
+            Clipboard.writeFiles(mime, uris, this._watcher, (error) => {
+                if (error) {
+                    this._restoreFailed(error);
+                } else {
+                    Main.notify(_("Clipboard entry restored"));
+                }
+            });
+            return;
+        }
+        const existing = [];
+        let remaining = fileUris.length;
+        const finish = () => {
+            if (this._destroyed || !this._history || !this._history.contains(entry)) {
+                if (!this._destroyed) {
+                    this._restoreFailed(null);
+                }
+                return;
+            }
+            const missing = fileUris.length - existing.length;
+            if (missing > 0) {
+                Main.notify(_("%d files are no longer available").format(missing));
+            }
+            const restored = existing.concat(otherUris);
+            if (restored.length === 0) {
+                this._restoreFailed(null);
+                return;
+            }
+            this._history.promote(entry);
+            Clipboard.writeFiles(mime, restored, this._watcher, (error) => {
+                if (error) {
+                    this._restoreFailed(error);
+                } else {
+                    Main.notify(_("Clipboard entry restored"));
+                }
+            });
+        };
+        for (const uri of fileUris) {
+            try {
+                Gio.File.new_for_uri(uri).query_info_async(
+                    "standard::type", Gio.FileQueryInfoFlags.NONE, GLib.PRIORITY_DEFAULT, null,
+                    (file, result) => {
+                        try {
+                            file.query_info_finish(result);
+                            existing.push(uri);
+                        } catch (e) {
+                            // Missing or unreadable: counted as unavailable.
+                        }
+                        if (--remaining === 0) {
+                            finish();
+                        }
+                    });
+            } catch (e) {
+                if (--remaining === 0) {
+                    finish();
+                }
+            }
+        }
+    }
+
     _restoreEntry(entry) {
         this.menu.close(true);
         if (!this._history || !entry) {
@@ -640,18 +807,51 @@ class GemmiferaApplet extends Applet.IconApplet {
             return;
         }
         if (entry.kind === "text") {
-            this._history.readText(entry, (text) => {
+            this._history.readTextBytes(entry, (bytes) => {
                 if (this._destroyed || !this._history) {
                     return;
                 }
-                if (text === null || !this._history.contains(entry)) {
+                if (bytes === null || !this._history.contains(entry)) {
                     this._restoreFailed(null);
                     return;
                 }
                 this._history.promote(entry);
-                Clipboard.writeText(text, this._watcher, (error) => {
+                Clipboard.writeTextBytes(bytes, this._watcher, (error) => {
                     if (error) {
                         this._restoreFailed(error);
+                    } else {
+                        Main.notify(_("Clipboard entry restored"));
+                    }
+                });
+            });
+            return;
+        }
+        if (entry.kind === "files") {
+            this._history.readFiles(entry, (result) => {
+                if (this._destroyed || !this._history) {
+                    return;
+                }
+                if (!result || !this._history.contains(entry)) {
+                    this._restoreFailed(null);
+                    return;
+                }
+                this._restoreFiles(entry, result.mime, result.uris);
+            });
+            return;
+        }
+        if (entry.kind === "opaque") {
+            this._history.readOpaqueBytes(entry, (error, bytes) => {
+                if (this._destroyed || !this._history) {
+                    return;
+                }
+                if (error || !bytes || !this._history.contains(entry)) {
+                    this._restoreFailed(error || null);
+                    return;
+                }
+                this._history.promote(entry);
+                Clipboard.writeContentBytes(entry.mime, bytes, this._watcher, (writeError) => {
+                    if (writeError) {
+                        this._restoreFailed(writeError);
                     } else {
                         Main.notify(_("Clipboard entry restored"));
                     }
@@ -668,7 +868,9 @@ class GemmiferaApplet extends Applet.IconApplet {
                 return;
             }
             this._history.promote(entry);
-            Clipboard.writeImageBytes(entry.mime, bytes, this._watcher, (writeError) => {
+            // Restored images are offered as PNG (stored originals stay
+            // verbatim); the helper falls back to the original format.
+            Clipboard.writeImageAsPng(entry.mime, bytes, this._watcher, (writeError) => {
                 if (writeError) {
                     this._restoreFailed(writeError);
                 } else {
