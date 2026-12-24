@@ -43,7 +43,7 @@ class ClearHistory(SettingsWidget):
             modal=True,
             message_type=Gtk.MessageType.WARNING,
             buttons=Gtk.ButtonsType.YES_NO,
-            text=_translate("Are you sure you want to clear the history?"))
+            text=_translate("Are you sure you want to clear the history? Pinned entries are removed too."))
         response = dialog.run()
         dialog.destroy()
         if response == Gtk.ResponseType.YES:

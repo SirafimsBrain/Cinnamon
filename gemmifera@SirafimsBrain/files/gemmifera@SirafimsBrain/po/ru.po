@@ -4,10 +4,10 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: gemmifera@SirafimsBrain 1.0.0\n"
+"Project-Id-Version: gemmifera@SirafimsBrain 1.0.1\n"
 "Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
-"POT-Creation-Date: 2026-12-24 17:45+0000\n"
-"PO-Revision-Date: 2026-12-24 17:45+0000\n"
+"POT-Creation-Date: 2026-12-24 21:30+0000\n"
+"PO-Revision-Date: 2026-12-24 21:30+0000\n"
 "Last-Translator: SirafimsBrain\n"
 "Language-Team: Russian\n"
 "Language: ru\n"
@@ -45,6 +45,18 @@ msgstr "Закрепить"
 
 msgid "Delete"
 msgstr "Удалить"
+
+msgid "No free slots left for pinned entries"
+msgstr "Нет свободных мест для закреплённых записей"
+
+msgid "Pinned entry removed: memory limit reached"
+msgstr "Закреплённая запись удалена: достигнут предел памяти"
+
+msgid "Pinned entry removed: history is full"
+msgstr "Закреплённая запись удалена: история заполнена"
+
+msgid "Are you sure you want to clear the history? Pinned entries are removed too."
+msgstr "Вы уверены, что хотите очистить историю? Закреплённые записи также будут удалены."
 
 msgid "Could not restore clipboard entry"
 msgstr "Не удалось восстановить запись буфера обмена"
@@ -110,14 +122,14 @@ msgstr "Захватывать другие форматы (HTML, SVG, JSON, CSV
 msgid "Keep history only in memory"
 msgstr "Хранить историю только в памяти"
 
-msgid "Do not write the clipboard history to disk. Entries are kept in RAM only and are lost when Cinnamon closes. Switching this option clears the clipboard history."
-msgstr "Не записывать историю буфера обмена на диск. Записи хранятся только в оперативной памяти и теряются при закрытии Cinnamon. Переключение этого параметра очищает историю буфера обмена."
+msgid "Do not write the clipboard history to disk. Entries are kept in RAM only and are lost when Cinnamon closes. Switching this option clears the clipboard history, including pinned entries."
+msgstr "Не записывать историю буфера обмена на диск. Записи хранятся только в оперативной памяти и теряются при закрытии Cinnamon. Переключение этого параметра очищает историю буфера обмена, включая закреплённые записи."
 
 msgid "Clear history"
 msgstr "Очистить историю"
 
-msgid "Remove all clipboard history entries, including stored originals and thumbnails."
-msgstr "Удалить все записи истории буфера обмена, включая сохранённые оригиналы и миниатюры."
+msgid "Remove all clipboard history entries, including pinned entries, stored originals and thumbnails."
+msgstr "Удалить все записи истории буфера обмена, включая закреплённые записи, сохранённые оригиналы и миниатюры."
 
 msgid "pixels"
 msgstr "пиксели"

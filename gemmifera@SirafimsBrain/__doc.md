@@ -8,7 +8,7 @@ of the applet package and is not sent to Cinnamon Spices.
 
 - UUID: `gemmifera@SirafimsBrain`
 - Name: Gemmifera
-- Version: 1.0.0 (release)
+- Version: 1.0.1 (bugfix release after 1.0.0 review)
 - License: GPL-3.0 (`info.json` and `files/<UUID>/LICENSE`)
 - Type: Cinnamon applet, `max-instances: 1`
 - Tested target: LMDE 7, Cinnamon 6.6.9, X11
@@ -127,15 +127,26 @@ last pending write and lets it finish while Cinnamon keeps running.
 legacy cache cleanup uses async delete.
 
 Entries are processed one at a time through a queue with SHA-256 duplicate
-detection (duplicates are promoted to the top). Storage limits:
+detection (duplicates are promoted to the top). Storage limits and pinning:
 
 - configured limit 1-100 (default 10), applied to unpinned entries;
+- at most `maxPinned() = max(1, limit - 1)` entries can be pinned, so a
+  free slot always stays for a new copy (with limit 1 one entry can be
+  pinned and the newest copy still enters);
+- the newest entry at index 0 is never removed by `_trim()`, even when the
+  history size is lowered below the number of pinned entries; the history
+  can then temporarily hold pinned entries plus one newest copy;
 - hard ceiling of 100 entries total including pinned; above it the oldest
-  pinned entry is evicted with a log warning;
+  pinned entry is evicted with a log warning and a notification
+  (`Pinned entry removed: history is full`);
 - memory-only mode: payloads live on the entry (`text`, `bytes`,
-  `previewBytes`), total payload budget 64 MiB with oldest-entry eviction,
-  no files and no index are written, and the history is lost on Cinnamon
-  exit.
+  `previewBytes`), total payload budget 64 MiB with oldest unpinned entry
+  eviction; if only pinned entries are left, the oldest pinned entry is
+  evicted with a log warning and a notification (`Pinned entry removed:
+  memory limit reached`); the newest entry is never evicted; the memory
+  estimate is conservative (`_entryMemBytes` counts text at 2 bytes per
+  code unit and ignores preview text); no files and no index are written,
+  and the history is lost on Cinnamon exit.
 
 Switching "Keep history only in memory" clears the history and switches
 storage mode: turning it on deletes stored files and the index; turning it
@@ -149,19 +160,39 @@ Memory-only image entries keep PNG preview bytes and are drawn with
 
 - `IconApplet` with a popup history menu added through
   `this._menuManager.addMenu(this.menu)`; the standard right-click applet
-  context menu is left untouched.
-- The applet does not override Cinnamon core classes, functions or internal
-  signal handlers; it uses only public applet APIs (`Applet.IconApplet`,
-  `AppletPopupMenu`, settings API, keybinding manager).
+  context menu is left untouched. Both menus share the applet actor as
+  their source actor, which requires the race guard described in 6.1.
+- One `St.ScrollView` with one `St.BoxLayout` is built in the constructor
+  (`_buildMenuStructure()` is called once; an earlier duplicate call left
+  an empty scroll view above the list).
+- History rows are `PopupBaseMenuItem`s. For a text, files or opaque row the
+  row is `label` with `span: 1`; for an image row it is `thumbBin` with
+  `span: 0` plus `label` with `span: 1`. The action buttons (`Pin`/`Unpin`,
+  `Delete`) are placed in a horizontal `St.BoxLayout` inside an
+  `St.Bin(x_align: END)` which is added **last** with
+  `span: -1, align: END`. `PopupBaseMenuItem` lays children out left to
+  right and gives a `span: -1` child all remaining width (clipping later
+  children to zero width), so the `span: -1` child must always be last.
+- Pinned entries are shown first in the menu; only the display array is
+  sorted (stable sort on a copy), the stored order is unchanged. A pinned
+  row has the `gemmifera-pinned` style class.
+- Pin button checks the free slot limit (`pinnedCount() < maxPinned()`) and
+  shows `No free slots left for pinned entries` when full; otherwise it
+  toggles the flag, updates its own label and the row style class in place
+  and does not rebuild the open menu.
+- Delete keeps the menu open (same as pin), hides the row in place and
+  marks the menu dirty; the row is destroyed on the next rebuild, so no
+  stale item stays clickable.
 - Left click / hotkey toggle: `_toggleMenu()` closes the menu if open,
-  otherwise rebuilds it while closed and opens it. While the menu is open,
+  otherwise rebuilds it while closed and opens it. It is serialized with
+  `_toggleBusy` and a 250 ms debounce; a right-click within 300 ms of a
+  toggle is swallowed in `_onButtonPressEvent()`. While the menu is open,
   any history or settings change only sets `_menuDirty`; the menu rebuilds
-  on its next open, never under the pointer. The same rule applies to pin
-  and thumbnail-height changes.
-- Pin button updates its label in place in the open menu.
-- Successful restores are silent; only failed restores (and missing copied
-  files) show a notification. The clipboard watcher skips the applet's own
-  clipboard write through `runOwnChange()`.
+  on its next open, never under the pointer. The same rule applies to
+  thumbnail-height changes.
+- Successful restores are silent; failed restores, missing copied files and
+  pinned-entry evictions show a notification. The clipboard watcher skips
+  the applet's own clipboard write through `runOwnChange()`.
 - Preview panel is an actor in `Main.uiGroup`, repositioned next to the
   active row, removed and destroyed in `on_applet_removed_from_panel()`.
 - Count badges are plain `St.Label`s over the panel icon (text-like entries
@@ -169,6 +200,131 @@ Memory-only image entries keep PNG preview bytes and are drawn with
   font size scaled to the icon; colors from settings.
 - Hotkey, watcher, preview, menu items, menu, settings and shared history
   store are all released in `on_applet_removed_from_panel()`.
+
+### 6.1 Menu race on the panel icon: intentional use of menu manager internals
+
+This is a deliberate exception to the general review guidance "do not touch
+Cinnamon internals". It was restored in 1.0.1 after the review build
+reproduced the race: right-click on the panel icon followed by mouse motion
+opens the history menu on top of the applet context menu and Cinnamon can
+block on the competing modal grabs. The exception is kept in `applet.js`
+and is documented here so upstream reviewers can see why it exists and what
+would replace it if Cinnamon changes.
+
+Reproduced sequence: hover the icon, right-click to open the applet context
+menu, the context menu opens and the history menu opens too / instead; the
+same sequence hung Cinnamon until restart. Reproduced live in an RDP X11
+session with XTest (pointer warp to the icon, button 3 press, small pointer
+move while held, release). A plain right-click without motion does not
+reproduce it; the motion (or the ordinary micro-motion and redundant
+position updates of a real mouse/RDP client) is required. Stack trace of
+the unwanted open:
+
+```text
+press button=3
+context-menu open=true
+context-menu open=false
+history-menu open=true   stack: open() <- _changeMenu() <- _onMenuSourceEnter()
+release button=3
+```
+
+Root cause: `Applet` gives each applet one `PopupMenuManager`
+(`this._menuManager`), and both the history popup and the applet context
+menu are registered with it (the context menu in the base constructor, the
+history menu in `GemmiferaApplet`) with the **same source actor** (the
+applet actor). `addMenu()` connects `enter-event` and `key-focus-in` on the
+source actor to `_onMenuSourceEnter(menu)`. While any menu of that manager
+holds the modal grab, entering the source calls `_changeMenu()` for the
+entered menu: close the active menu, open the entered one. That is intended
+for hover-switching between menus of *different* sources. With a shared
+source, every pointer motion over the icon (motion between child actors
+bubbles `enter-event` to the applet actor) runs both handlers: the active
+menu's handler returns early, the other menu's handler switches to it.
+
+A second path exists without motion: with the history menu open, a
+right-click press is not consumed by the manager (the press is on the
+active menu's source actor), reaches `Applet._onButtonPressEvent()` and
+toggles the context menu open directly. `PopupMenu.open()` does not close
+the previously active menu; only `_changeMenu()` does. Both menus are then
+open over one grab, and closing the context menu afterwards drops the grab
+under the still-open history menu. Two menus fighting over the modal grab
+is the state that hangs Cinnamon.
+
+There is no public Cinnamon xlet API to disable per-source hover switching
+for one applet's menus while keeping normal menu open/close and the
+standard right-click context menu. Both menus belong to the same applet
+and have the same source, so switching between them by hover is never
+wanted here. Therefore the applet applies, inside its own instance only:
+
+1. After registering the history menu, the manager's source-actor
+   `enter-event` and `key-focus-in` handlers are disconnected via
+   `manager._signals.disconnect("enter-event", this.actor)` and the same
+   for `key-focus-in`. This uses the manager's `SignalManager` instead of
+   raw signal ids; grab handling, outside-click closing and press handling
+   are untouched.
+2. Independent second guard: `manager._changeMenu` on this applet's own
+   manager instance is replaced with a no-op. A grep of the installed
+   Cinnamon 6.6 `js/ui/` shows `_changeMenu()` has exactly one caller,
+   `_onMenuSourceEnter()`, which resolves `this._changeMenu` at call time.
+   If a future Cinnamon renames `_signals` or the disconnect throws, the
+   hover-switch still cannot run. Each step has its own try/catch and logs
+   a failure instead of aborting the constructor.
+3. Mutual exclusion at open time: each menu's `open-state-changed` handler
+   closes the other menu. The manager's handler (connected by `addMenu()`
+   before ours) has already made the opening menu active and keeps the
+   grab when the other menu is closed from ours, so switching menus does
+   not flap the modal grab.
+4. Secondary guards for rapid left/right/hotkey sequences: toggle
+   serialization in `_toggleMenu()` (`_toggleBusy`, 250 ms debounce, close
+   the context menu before opening history) and the 300 ms right-click
+   swallow in `_onButtonPressEvent()`. `_lastToggleAt` starts at
+   `-1000000`, so the very first right-click is never swallowed.
+
+Regression analysis of every path that can open or close the two menus:
+
+- **Left click** (`Applet._onButtonPressEvent` -> `on_applet_clicked` ->
+  `_toggleMenu()`): if the context menu is open the base class closes it
+  first; `_toggleMenu()` then rebuilds and opens the history menu. One grab.
+- **Right click** (base class toggles `_applet_context_menu`): the manager
+  handler makes the context menu active (grab stays held if the history
+  menu was open), then our context `open-state-changed` handler closes the
+  history menu; the history close runs with `menu != _activeMenu`, so the
+  manager does not pop the grab. One menu, one grab.
+- **Pointer movement, `enter-event` or `key-focus-in` over the icon while
+  a menu is open**: the source-actor handlers are disconnected and
+  `_changeMenu()` is a no-op, so no switching occurs; outside clicks are
+  still closed by the manager's `_onEventCapture()`.
+- **Hotkey** (`_toggleMenu()`): serialized by `_toggleBusy` and the 250 ms
+  debounce; the context menu is closed before the history menu opens, and
+  a right-click within 300 ms of a toggle is swallowed.
+- **Applet removal while a menu is open**: `menu.destroy()` -> manager
+  `removeMenu()` -> `_closeMenu()` closes the active menu and pops the
+  grab; the open-state handler tolerates the already destroyed preview.
+- **External open() of either menu**: each menu's open-state handler still
+  closes the other one, so the open-state mutual exclusion does not depend
+  on which code path opened the menu.
+
+Residual risk, recorded honestly: steps 1 and 2 rely on two internals of
+`PopupMenuManager` in the installed Cinnamon 6.6 (`_signals` and
+`_changeMenu`, both verified in `js/ui/popupMenu.js`). If one of them
+changes, the other still blocks the hover-switch; only if both disappear
+would the old hover-switch behaviour return (with logged errors), while
+the open-state mutual exclusion would still serialize menu opening. The
+correct upstream fix would be in `PopupMenuManager._onMenuSourceEnter()`
+(ignore `enter-event` when the entered menu's source actor is the same as
+the active menu's); it is not applied here because this repository must
+not patch the installed desktop.
+
+Verified live in the RDP X11 session before 1.0.1 (XTest clicks on the real
+panel icon, menu/grab state read back through LookingGlass `Eval`):
+right-click with a move during the hold (the original repro) leaves only
+the context menu open; moving the pointer around the icon afterwards does
+not switch menus; left-click opens history and hovering does not switch to
+the context menu; left-then-right switches cleanly history -> context ->
+closed with exactly one grab at each step; right-then-left switches
+context -> history; clicking "Settings..." opens the settings window with
+both menus closed and the grab released. The restored guard was re-checked
+on the 1.0.1 build; results are in section 10.
 
 ## 7. Settings and localization
 
@@ -208,9 +364,10 @@ Checked against `linuxmint/cinnamon-spices-applets` README,
 `validate-spice`, `.github/CONTRIBUTING.md` and
 `.github/copilot-instructions.md`:
 
-- no overriding of Cinnamon internal signal handlers, classes or
-  functions (`_changeMenu`, `_signals`, menu source handlers are not
-  touched);
+- documented exception: the applet's own `PopupMenuManager` is guarded
+  with `_signals` and `_changeMenu` (section 6.1) to stop Cinnamon
+  hanging on the shared-source menu race; both are guarded, logged and
+  isolated to the applet instance. No other Cinnamon internal is touched;
 - `imports.searchPath` is restored immediately after loading helper
   modules; no `appletMeta` access;
 - no synchronous file I/O (no `replace_contents`, no `GLib.rmdir`);
@@ -253,18 +410,38 @@ Synthetic checks (2026-12-24, local cjs 6.6.9):
 - history: memory-only count limit, 100-entry hard cap with all entries
   pinned, 64 MiB memory budget eviction, disk index written asynchronously
   and deleted when switching to memory-only;
-- live applet reload in Cinnamon 6.6.9/X11: version `1.0.0`, no
-  `_changeMenu` override, no `_onButtonPressEvent` override, no
-  `_toggleBusy`, `imports.searchPath` has no applet path added by the new
-  load; `validate-spice` clean; JSON/JS/Python/`msgfmt -c` clean;
-- live XTest interaction on Cinnamon 6.6.9/X11 with the review build:
-  left click opens the history menu and a second left click closes it
-  (modal count 1 -> 0), right click opens the standard context menu and
-  Escape closes it (modal count 1 -> 0), no menu remained open or grabbed.
+- pin limits and protection (1.0.1): `maxPinned() = limit - 1`, pinning is
+  rejected at the limit, a new copy still enters a fully pinned history,
+  the newest entry survives a limit shrink below the pinned count, the
+  100-entry ceiling evicts the oldest pinned entry and reports `full`, the
+  64 MiB budget evicts unpinned entries first, then the oldest pinned
+  entry, never the newest, and reports `memory`;
+- live applet reload in Cinnamon 6.6.9/X11 (1.0.1): version `1.0.1`,
+  `_signals` present, `_changeMenu` replaced with a no-op, `_onButtonPressEvent`
+  override active, one scroll view child in the menu, no applet path left
+  in `imports.searchPath`; `validate-spice` clean; JSON/JS/Python/`msgfmt -c`
+  clean;
+- live XTest interaction on Cinnamon 6.6.9/X11 with the 1.0.1 build (real
+  panel icon, menu and modal-grab state read back through LookingGlass):
+  - right button press + pointer move while held (original race repro)
+    leaves only the context menu open (modal count 1); moving the pointer
+    around the icon does not switch menus; Escape closes it (modal 0);
+  - left click opens the history menu (modal 1); moving the pointer over
+    the icon does not switch to the context menu;
+  - row layout in the open menu: text rows have two children (label 672 px
+    and an action bin 165 px wide with Pin 92 px and Delete 73 px buttons);
+    the image row has three children (thumbnail 85 px, label, action bin)
+    with both buttons visible and right-aligned; labels are translated to
+    Russian; one scroll view only;
+  - right click while history is open switches to context only (modal 1);
+    left click while context is open switches to history only (modal 1);
+    Escape closes everything (modal 0), no menu remained open or grabbed.
 
-Full manual verification on the real computer (menu click/hover, restore
-of text/image/files/opaque, settings tabs, memory-only switch, applet
+Full manual verification on the real computer (menu click/hover, pin and
+pin-limit notification, delete keeping the menu open, restore of
+text/image/files/opaque, settings tabs, memory-only switch, applet
 remove/reload, Russian/English locale) must be done on the final code
 before creating the release tag; record results here. The previous
-1.0.0 tag was prepared before this review cleanup, so a new release commit
-and tag must be produced after the manual test.
+1.0.0 tag was prepared before the review cleanup; after the manual test
+the 1.0.1 commit is cherry-picked to `main`, a new release commit and tag
+`gemmifera@1.0.1` are created, and the old tag must not be moved silently.

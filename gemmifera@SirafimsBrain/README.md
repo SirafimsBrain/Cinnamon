@@ -7,7 +7,7 @@ Cinnamon sessions by default, or in memory
 only if you enable that option), and lets you put any entry back on the
 clipboard with one click.
 
-> **Version 1.0.0.** Developed and tested on Cinnamon 6.6.9 / X11
+> **Version 1.0.1.** Developed and tested on Cinnamon 6.6.9 / X11
 > (LMDE 7). Cinnamon 6.8 / Wayland compatibility is designed in through
 > Cinnamon's own selection API, but has not been tested on a 6.8 system
 > and is not claimed for this release.
@@ -57,22 +57,27 @@ clipboard with one click.
 - Optional memory-only mode ("Keep history only in memory" setting, off by
   default): entries are then kept in RAM only, nothing is written to disk,
   and the history is lost when Cinnamon closes. Switching this option
-  clears the clipboard history so one storage mode is active at a time.
+  clears the clipboard history, including pinned entries, so one storage
+  mode is active at a time.
   Memory-only history has a 64 MiB payload budget and evicts the oldest
   entries when it is reached
 - Each entry can be pinned so normal rotation never removes it, or deleted
-  individually from the menu. Pinned entries can exceed the configured
-  history size up to a hard ceiling of 100 entries and are also bounded by
-  the memory-only budget; above the ceiling the oldest pinned entry is
-  removed with a log message. A failed restore shows a notification; a
-  successful restore is silent
+  individually from the menu; the buttons are on the right of each row and
+  pinned entries are listed first in the menu. At most history size - 1
+  entries can be pinned (at least one free slot stays for new copies), so
+  a fully pinned history still accepts new copies and the newest copy is
+  never rotated out. Pinned entries are removed only by the hard ceiling
+  of 100 entries or the memory-only budget, and both show a notification
+  when that happens. A failed restore shows a notification; a successful
+  restore is silent
 - History size is configurable in the applet settings (default 10 entries,
   maximum 100); the oldest unpinned entries are removed when the limit is
   reached. The on-disk index never holds more than 100 entries and rejects
   an oversized index file
 - "Clear history" button in the settings with a confirmation dialog ("Are
-  you sure you want to clear the history?"); it removes all history
-  entries, stored originals and thumbnails
+  you sure you want to clear the history? Pinned entries are removed
+  too."); it removes all history entries, including pinned entries, stored
+  originals and thumbnails
 - Image entries show 16:9 thumbnails with the image fitted inside; the
   thumbnail height is set in the applet settings (default 64 pixels,
   range 24-160 pixels)
@@ -110,11 +115,12 @@ clipboard with one click.
   enabled, those formats are stored verbatim and restored as-is.
 - **Keep history only in memory** - when enabled, nothing is written to
   disk: the history lives in RAM (up to a 64 MiB payload budget) and is lost
-  when Cinnamon closes. Switching this option clears the clipboard history
-  and removes the previously stored history files. Off by default (history
-  is stored on disk).
+  when Cinnamon closes. Switching this option clears the clipboard history,
+  including pinned entries, and removes the previously stored history
+  files. Off by default (history is stored on disk).
 - **Clear history** - button that asks for confirmation and removes all
-  history entries, image originals and thumbnails.
+  history entries, including pinned entries, image originals and
+  thumbnails.
 - **Thumbnail height** - height of image thumbnails in the history, in
   pixels. Width follows the 16:9 aspect ratio.
 - **Open clipboard history** - key combination that opens or closes the
@@ -126,7 +132,7 @@ clipboard with one click.
 ## Requirements
 
 - Cinnamon 6.6, tested on Cinnamon 6.6.9 with LMDE 7 in an X11 session.
-  Cinnamon 6.8 / Wayland is not tested and is not claimed for 1.0.0.
+  Cinnamon 6.8 / Wayland is not tested and is not claimed for 1.0.1.
 - No external tools or third-party libraries are required. Everything
   used is part of a standard Cinnamon installation: Cinnamon/Muffin's
   `Meta.Selection`, `St.Clipboard`, `GdkPixbuf`, GIO/GLib, and `python3` +
@@ -157,7 +163,10 @@ clipboard with one click.
   with a log message; they are never stored truncated. Images with more
   than 40 million pixels are rejected.
 - The history keeps the configured number of entries (default 10, maximum
-  100), with a hard ceiling of 100 entries including pinned entries.
+  100), with a hard ceiling of 100 entries including pinned entries. At
+  most history size - 1 entries can be pinned, and the newest copy is
+  never removed by rotation; pinned entries do not survive "Clear
+  history" or switching the memory-only option.
   Clipboard items that offer only unsupported formats (including
   application-private formats) are ignored and logged once per format set.
   Restored entries are offered in a single format (text as

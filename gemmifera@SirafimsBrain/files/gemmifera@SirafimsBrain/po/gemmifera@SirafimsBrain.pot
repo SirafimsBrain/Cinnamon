@@ -4,9 +4,9 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: gemmifera@SirafimsBrain 1.0.0\n"
+"Project-Id-Version: gemmifera@SirafimsBrain 1.0.1\n"
 "Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
-"POT-Creation-Date: 2026-12-24 17:45+0000\n"
+"POT-Creation-Date: 2026-12-24 21:30+0000\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -39,6 +39,18 @@ msgid "Pin"
 msgstr ""
 
 msgid "Delete"
+msgstr ""
+
+msgid "No free slots left for pinned entries"
+msgstr ""
+
+msgid "Pinned entry removed: memory limit reached"
+msgstr ""
+
+msgid "Pinned entry removed: history is full"
+msgstr ""
+
+msgid "Are you sure you want to clear the history? Pinned entries are removed too."
 msgstr ""
 
 msgid "Could not restore clipboard entry"
@@ -105,13 +117,13 @@ msgstr ""
 msgid "Keep history only in memory"
 msgstr ""
 
-msgid "Do not write the clipboard history to disk. Entries are kept in RAM only and are lost when Cinnamon closes. Switching this option clears the clipboard history."
+msgid "Do not write the clipboard history to disk. Entries are kept in RAM only and are lost when Cinnamon closes. Switching this option clears the clipboard history, including pinned entries."
 msgstr ""
 
 msgid "Clear history"
 msgstr ""
 
-msgid "Remove all clipboard history entries, including stored originals and thumbnails."
+msgid "Remove all clipboard history entries, including pinned entries, stored originals and thumbnails."
 msgstr ""
 
 msgid "pixels"
