@@ -4,7 +4,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: gemmifera@SirafimsBrain 0.6.2\n"
+"Project-Id-Version: gemmifera@SirafimsBrain 1.0.0\n"
 "Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
 "POT-Creation-Date: 2026-12-23 18:55+0000\n"
 "MIME-Version: 1.0\n"
@@ -129,7 +129,7 @@ msgstr ""
 msgid "Gemmifera is a clipboard history applet for the Cinnamon desktop. It keeps copied text and images in a history (persistent on disk by default, or in memory only when that option is enabled), shows image thumbnails and hover previews, restores a chosen entry to the clipboard and displays the number of text and image entries on the panel icon."
 msgstr ""
 
-msgid "Version 0.6.2"
+msgid "Version 1.0.0"
 msgstr ""
 
 msgid "Capture text"

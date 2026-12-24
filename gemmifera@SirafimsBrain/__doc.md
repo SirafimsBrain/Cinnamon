@@ -3,7 +3,8 @@
 > Status: **persistent or memory-only history, pin/delete per entry,
 > hardened storage, clipboard content-type handling for text, images,
 > copied files/links and opt-in opaque formats, 16-language localization,
-> single-menu mutual exclusion with a guarded hover-switch block (0.6.2).**
+> single-menu mutual exclusion with a guarded hover-switch block (1.0.0
+> release).**
 > A native Cinnamon clipboard history applet. It
 > monitors clipboard owner changes and reads clipboard data through
 > Cinnamon/Muffin's `Meta.Selection`, classifies each change (secret hint,
@@ -53,8 +54,8 @@ written for forward migration to Cinnamon 6.8 on both X11 and Wayland.
 | UUID (directory names everywhere) | `gemmifera@SirafimsBrain` |
 | Display name (`metadata.json:name`) | `Gemmifera` |
 | Author (`info.json:author`, GitHub user) | `SirafimsBrain` |
-| Version (`metadata.json:version`) | `0.6.2` (bump rules: see repo `AGENTS.md`) |
-| License | GPLv3 (repo root `LICENSE`) |
+| Version (`metadata.json:version`) | `1.0.0` (release; bump rules: see repo `AGENTS.md`) |
+| License | GPLv3 (repo root `LICENSE`; a copy is shipped in `files/gemmifera@SirafimsBrain/LICENSE`) |
 | Repository | https://github.com/SirafimsBrain/Cinnamon |
 
 ## 3. Requirements
@@ -76,8 +77,11 @@ third-party dependencies and no runtime downloads or external commands.
 
 ### 3.2 Forward target: Cinnamon 6.8 + Wayland/X11
 
-- `metadata.json` declares `"cinnamon-version": ["6.6", "6.8"]`. Cinnamon
-  6.8 has not been tested yet; this is the forward-compatibility target.
+- The 1.0.0 release declares `"cinnamon-version": ["6.6"]` in
+  `metadata.json`, because only Cinnamon 6.6/X11 has been tested. Cinnamon
+  6.8 has not been tested yet; it is the forward-compatibility target and
+  will be added to `cinnamon-version` only after testing in a 6.8 session
+  (including Wayland).
 - Clipboard monitoring uses `Meta.Selection` from the compositor, not X11
   utilities. Muffin's selection manager handles both the X11 selection
   source (`MetaSelectionSourceX11`) and Wayland data sources
@@ -482,7 +486,7 @@ Keys:
 | `count-text-color` | colorchooser | `#ffffff` | colour of the non-image entry count (text, files, other formats) at the top left of the panel icon |
 | `count-image-color` | colorchooser | `#ffffff` | colour of the image-entry count at the top right of the panel icon |
 | `about-icon` | custom | `""` | `AboutIcon.py` shows `about.png` |
-| `about-description`, `about-version` | label | - | About tab text (Version 0.6.2) |
+| `about-description`, `about-version` | label | - | About tab text (Version 1.0.0) |
 
 The custom widget receives the already translated `description` and
 `tooltip` from `xlet-settings`; the confirmation dialog text is translated

@@ -7,11 +7,10 @@ Cinnamon sessions by default, or in memory
 only if you enable that option), and lets you put any entry back on the
 clipboard with one click.
 
-> **Status: under development (0.6.2).** Developed and tested on
-> Cinnamon 6.6.9 / X11 (LMDE 7). Cinnamon 6.8 / Wayland compatibility is
-> designed in through Cinnamon's own selection API, but has not been tested
-> on a 6.8 system yet. See `__doc.md` in this directory for the technical
-> details.
+> **Version 1.0.0.** Developed and tested on Cinnamon 6.6.9 / X11
+> (LMDE 7). Cinnamon 6.8 / Wayland compatibility is designed in through
+> Cinnamon's own selection API, but has not been tested on a 6.8 system
+> and is not claimed for this release.
 
 ## Features
 
@@ -125,14 +124,15 @@ clipboard with one click.
 
 ## Requirements
 
-- Cinnamon 6.6 or newer (developed against Cinnamon 6.6.9 on LMDE 7)
+- Cinnamon 6.6, tested on Cinnamon 6.6.9 with LMDE 7 in an X11 session.
+  Cinnamon 6.8 / Wayland is not tested and is not claimed for 1.0.0.
 - No external tools or third-party libraries are required. Everything
   used is part of a standard Cinnamon installation: Cinnamon/Muffin's
   `Meta.Selection`, `St.Clipboard`, `GdkPixbuf`, GIO/GLib, and `python3` +
   PyGObject Gtk 3.0 for the Clear history button and About icon settings
   widgets.
-- X11 is tested; Wayland (Cinnamon 6.8+) is the forward target and is
-  implemented through the same compositor-backed selection API.
+- The clipboard code uses Cinnamon's session-independent selection API;
+  only X11 has been tested so far.
 
 ## Limitations
 
@@ -162,21 +162,6 @@ clipboard with one click.
   clients that only understand the legacy `STRING` text format cannot
   paste restored text.
 
-## Development
-
-Validate the spice with the upstream script from
-`linuxmint/cinnamon-spices-applets`:
-
-```bash
-./validate-spice gemmifera@SirafimsBrain
-```
-
-For local testing, link `files/gemmifera@SirafimsBrain` into
-`~/.local/share/cinnamon/applets/gemmifera@SirafimsBrain`, compile
-`po/*.po` with `msgfmt` into
-`~/.local/share/locale/<lang>/LC_MESSAGES/gemmifera@SirafimsBrain.mo`, add
-the applet to the panel and reload Cinnamon.
-
 ## License
 
-GPLv3 - see the `LICENSE` file in the repository root.
+GPLv3 - see the `LICENSE` file included in the applet package.
