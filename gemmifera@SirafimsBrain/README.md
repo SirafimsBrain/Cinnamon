@@ -7,7 +7,7 @@ Cinnamon sessions by default, or in memory
 only if you enable that option), and lets you put any entry back on the
 clipboard with one click.
 
-> **Status: under development (0.6.1).** Developed and tested on
+> **Status: under development (0.6.2).** Developed and tested on
 > Cinnamon 6.6.9 / X11 (LMDE 7). Cinnamon 6.8 / Wayland compatibility is
 > designed in through Cinnamon's own selection API, but has not been tested
 > on a 6.8 system yet. See `__doc.md` in this directory for the technical
@@ -17,6 +17,10 @@ clipboard with one click.
 
 - Tracks clipboard changes natively through Cinnamon/Muffin `Meta.Selection`
 - Left click on the panel icon opens the clipboard history
+- The history menu and the applet context menu never open at the same time:
+  left click, right click, the hotkey and pointer movement over the icon
+  switch cleanly between them and always keep exactly one modal grab, so two
+  menus cannot fight over the grab and hang Cinnamon
 - Click an entry to put it back on the clipboard; it becomes the first entry
   in the history immediately
 - Text entries, image entries, copied files/links entries and (with the
@@ -77,8 +81,9 @@ clipboard with one click.
 - The active entry in the open history menu is marked with a Cinnamon menu
   dot on the left; the dot is a separate visual element and never becomes
   part of the copied or stored clipboard text
-- The panel icon shows the number of text entries at the top left and the
-  number of image entries at the top right; these counts are drawn with
+- The panel icon shows the number of entries at the top left (text, copied
+  files and other captured formats) and the number of image entries at the
+  top right; these counts are drawn with
   standard Cinnamon widgets, and the digit colour for each count is chosen
   on the Display tab of the settings. The digit font size targets half the
   icon height and shrinks only when both counts would overlap on a small
@@ -137,6 +142,10 @@ clipboard with one click.
   deleted when their entry is rotated out or the history is cleared.
   Clipboard content is therefore stored on disk (in a private user
   directory, files mode 0600) until it is cleared.
+- Accepted image formats are limited to raster formats with an installed
+  gdk-pixbuf loader (PNG, JPEG, WebP, BMP, TIFF and GIF are the candidates).
+  SVG and formats without a loader are ignored instead of being stored and
+  lost later while decoding the preview.
 - Secret filtering depends on the MIME hints set by the source
   application. Password managers set them; browser extensions usually do
   not. Disable "Exclude secrets from history" to keep secrets in the

@@ -2,8 +2,9 @@
 
 > Status: **persistent or memory-only history, pin/delete per entry,
 > hardened storage, clipboard content-type handling for text, images,
-> copied files/links and opt-in opaque formats, 16-language localization
-> (0.6.1).** A native Cinnamon clipboard history applet. It
+> copied files/links and opt-in opaque formats, 16-language localization,
+> single-menu mutual exclusion with a guarded hover-switch block (0.6.2).**
+> A native Cinnamon clipboard history applet. It
 > monitors clipboard owner changes and reads clipboard data through
 > Cinnamon/Muffin's `Meta.Selection`, classifies each change (secret hint,
 > copied files, raster image, text, opaque format) with normalized MIME
@@ -32,12 +33,16 @@ root (`gemmifera@SirafimsBrain/__doc.md`), outside `files/`, like
 ## 1. What Gemmifera is
 
 Gemmifera is a Cinnamon **panel applet** and clipboard history manager. It
-tracks changes in the `CLIPBOARD` selection, keeps the recent text and image
-entries in a persistent history, and lets the user restore any entry from a
-left-click popup menu. Sixteen-by-nine image thumbnails are shown in the
+tracks changes in the `CLIPBOARD` selection, keeps the recent text, image,
+copied-files/links and (opt-in) other-format entries in a persistent
+history, and lets the user restore any entry from a left-click popup menu.
+Sixteen-by-nine image thumbnails are shown in the
 list and a larger preview panel opens to the right of an image entry on
-hover. The text and image entry counts are drawn at the top-left and
-top-right corners of the panel icon. The active menu item gets a standard
+hover. The non-image entry count (text, files, other formats) is drawn at
+the top-left and the image entry count at the top-right corner of the panel
+icon. The history menu and the applet context menu are mutually exclusive
+and keep exactly one modal grab, so they cannot fight over the grab and
+hang Cinnamon (section 4.9). The active menu item gets a standard
 Cinnamon menu dot on its left. It targets Cinnamon 6.6 on LMDE 7 and is
 written for forward migration to Cinnamon 6.8 on both X11 and Wayland.
 
@@ -48,7 +53,7 @@ written for forward migration to Cinnamon 6.8 on both X11 and Wayland.
 | UUID (directory names everywhere) | `gemmifera@SirafimsBrain` |
 | Display name (`metadata.json:name`) | `Gemmifera` |
 | Author (`info.json:author`, GitHub user) | `SirafimsBrain` |
-| Version (`metadata.json:version`) | `0.6.1` (bump rules: see repo `AGENTS.md`) |
+| Version (`metadata.json:version`) | `0.6.2` (bump rules: see repo `AGENTS.md`) |
 | License | GPLv3 (repo root `LICENSE`) |
 | Repository | https://github.com/SirafimsBrain/Cinnamon |
 
@@ -451,6 +456,7 @@ image is no longer decoded synchronously on the main loop.
 `settings-schema.json` uses a `layout` with three pages:
 
 - **Settings** (page-general): History (`history-size`, `exclude-secrets`,
+  `capture-text`, `capture-images`, `capture-files`, `capture-other`,
   `memory-only`, `clear-history`), Thumbnails (`thumbnail-height`) and
   Shortcuts (`key-toggle`).
 - **Display** (page-display): "Counts on the panel icon"
@@ -473,10 +479,10 @@ Keys:
 | `clear-history` | custom | `0` | `ClearHistory.py`: button "Clear history" opens a warning `Gtk.MessageDialog` "Are you sure you want to clear the history?"; on Yes it writes a positive timestamp to the key through `JSONSettingsHandler.set_value()`, which updates the running applet via `org.Cinnamon.updateSetting`; zero/empty values (schema reset) are ignored by the applet |
 | `thumbnail-height` | spinbutton | `64` | thumbnail height in pixels, 24-160, step 8; changing it while the menu is open rebuilds the history |
 | `key-toggle` | keybinding | `<Super><Alt>v` | registered with `Main.keybindingManager.addXletHotKey(this, "gemmifera-toggle", ...)`; re-registered on setting changes and removed together with the applet |
-| `count-text-color` | colorchooser | `#ffffff` | colour of the text-entry count at the top left of the panel icon |
+| `count-text-color` | colorchooser | `#ffffff` | colour of the non-image entry count (text, files, other formats) at the top left of the panel icon |
 | `count-image-color` | colorchooser | `#ffffff` | colour of the image-entry count at the top right of the panel icon |
 | `about-icon` | custom | `""` | `AboutIcon.py` shows `about.png` |
-| `about-description`, `about-version` | label | - | About tab text (Version 0.6.1) |
+| `about-description`, `about-version` | label | - | About tab text (Version 0.6.2) |
 
 The custom widget receives the already translated `description` and
 `tooltip` from `xlet-settings`; the confirmation dialog text is translated
@@ -747,33 +753,68 @@ the other machine.
 
 Fix, all inside `applet.js` (no Cinnamon/Muffin change):
 
-1. After registering the history menu, disconnect only the manager's
-   `enter-event` and `key-focus-in` handlers on this applet actor
-   (`this._menuManager._signals.disconnect(...)`, guarded by
-   `typeof ... === "function"` in a try/catch that logs and continues).
-   Hover/key-focus switching between this applet's own menus can then
-   never trigger; the grab, captured-event outside-click closing and
-   press handling are untouched. This uses the manager's chosen
-   `SignalManager` instead of disconnecting raw signal ids.
-2. Mutual exclusion at open time: each menu's `open-state-changed`
+1. After registering the history menu, the manager's source-actor
+   `enter-event` and `key-focus-in` handlers are disconnected
+   (`manager._signals.disconnect("enter-event", this.actor)` and the
+   same for `key-focus-in`). This uses the manager's chosen
+   `SignalManager` instead of raw signal ids; the grab, captured-event
+   outside-click closing and press handling are untouched.
+2. Independent second guard (0.6.2): `manager._changeMenu` on this
+   applet's own manager instance is replaced with a no-op. A grep of the
+   installed Cinnamon 6.6 `js/ui/` shows `_changeMenu()` has exactly one
+   caller, `_onMenuSourceEnter()` (the only hover-switch path), and the
+   bound `_onMenuSourceEnter` handler resolves `this._changeMenu` at call
+   time. Therefore, even if a future Cinnamon renames the internal
+   `SignalManager` store (or the disconnect throws and is logged), the
+   hover-switch still cannot run. Each step has its own try/catch and
+   logs a failure instead of aborting the constructor.
+3. Mutual exclusion at open time: each menu's `open-state-changed`
    handler closes the other menu. The manager's handler (connected by
    `addMenu()` before ours) has already made the opening menu the active
    one and keeps the grab when the other menu is closed from ours, so
    switching menus does not flap the modal grab.
-3. The pre-existing toggle serialization in `_toggleMenu()` (busy flag,
-   250 ms debounce, close context before opening history) and the
-   300 ms right-click swallow in `_onButtonPressEvent()` stay as
-   secondary guards for rapid left/right/hotkey sequences.
+4. The toggle serialization in `_toggleMenu()` (busy flag, 250 ms
+   debounce, close context before opening history) and the 300 ms
+   right-click swallow in `_onButtonPressEvent()` stay as secondary
+   guards for rapid left/right/hotkey sequences. `_lastToggleAt` starts at
+   `-1000000`, so the very first right-click is never swallowed.
 
-Residual risk, recorded honestly: step 1 relies on the manager's
-`_signals` being a `SignalManager` with `disconnect(sigName, obj)` - true
-for the installed Cinnamon 6.6 (`js/ui/popupMenu.js`,
-`js/misc/signalManager.js`). If a future Cinnamon renames it, the guard
-logs an error and the applet falls back to the old hover-switch behaviour
-instead of breaking. The correct upstream fix would be in
-`PopupMenuManager._onMenuSourceEnter()` (ignore `enter-event` when the
-entered menu's source actor is the same as the active menu's); it is not
-applied here because this repository must not patch the installed desktop.
+Regression analysis of every path that can open or close the two menus
+(0.6.2):
+
+- **Left click** (`Applet._onButtonPressEvent` -> `on_applet_clicked` ->
+  `_toggleMenu()`): if the context menu is open the base class closes it
+  first (manager pops its modal grab); `_toggleMenu()` then rebuilds and
+  opens the history menu (manager pushes one modal grab). One grab.
+- **Right click** (base class toggles `_applet_context_menu`): the manager
+  handler makes the context menu active (grab stays held if the history
+  menu was open), then our context `open-state-changed` handler closes the
+  history menu; the history close runs with `menu != _activeMenu`, so the
+  manager does not pop the grab. One menu, one grab.
+- **Pointer movement, `enter-event` or `key-focus-in` over the icon while
+  a menu is open**: the two source-actor handlers are disconnected and
+  `_changeMenu()` is a no-op, so no switching occurs; outside clicks are
+  still closed by the manager's `_onEventCapture()`.
+- **Hotkey** (`_toggleMenu()`): serialized by `_toggleBusy` and the 250 ms
+  debounce; the context menu is closed before the history menu opens, and
+  a right-click within 300 ms of a toggle is swallowed.
+- **Applet removal while a menu is open**: `menu.destroy()` -> manager
+  `removeMenu()` -> `_closeMenu()` closes the active menu and pops the
+  grab; the open-state handler tolerates the already destroyed preview.
+- **External open() of either menu**: each menu's open-state handler still
+  closes the other one, so the open-state mutual exclusion does not depend
+  on which code path opened the menu.
+
+Residual risk, recorded honestly: steps 1 and 2 rely on two internals of
+`PopupMenuManager` in the installed Cinnamon 6.6 (`_signals` and
+`_changeMenu`, both verified in `js/ui/popupMenu.js`). If one of them
+changes, the other still blocks the hover-switch; only if both disappear
+would the old hover-switch behaviour return (with logged errors), while
+the open-state mutual exclusion would still serialize menu opening. The
+correct upstream fix would be in `PopupMenuManager._onMenuSourceEnter()`
+(ignore `enter-event` when the entered menu's source actor is the same as
+the active menu's); it is not applied here because this repository must
+not patch the installed desktop.
 
 Verified live after the fix in the RDP session (XTest clicks on the real
 panel icon, menu/grab state read back through LookingGlass `Eval`;
@@ -813,10 +854,13 @@ settings window with both menus closed and the grab released
   opaque payloads at 4 MiB per entry.
   Items that reach the limit (read limit + 1 bytes) are skipped with a log
   message and are never stored truncated.
-- Only the whitelisted raster image MIME types are accepted; SVG and
-  unknown `image/*` formats are ignored. Before decoding, the header is
-  checked: SVG formats are rejected and images over 40 million pixels
-  (for example a compressed image bomb) are skipped.
+- Only raster image MIME types with an installed gdk-pixbuf loader are
+  accepted: the candidate list (PNG, JPEG, WebP, BMP, TIFF, GIF) is
+  intersected at runtime with `GdkPixbuf.Pixbuf.get_formats()` (falling
+  back to the candidate list only when loader information is unavailable).
+  SVG and unknown `image/*` formats are ignored. Before decoding, the
+  header is checked: SVG formats are rejected and images over 40 million
+  pixels (for example a compressed image bomb) are skipped.
 - Secrets marked by password managers are ignored while `exclude-secrets`
   is enabled (the default). The filter relies on MIME hints set by the
   source application; browser extensions usually do not set them, so the
@@ -872,7 +916,10 @@ settings window with both menus closed and the grab released
   second path where a right-click while the history menu was open left
   both menus open over one modal grab. The toggle serialization added in
   0.4.1 (busy flag, 250 ms debounce, right-click swallow window) is kept
-  as a secondary guard but was not the fix.
+  as a secondary guard but was not the fix. In 0.6.2 an independent
+  `_changeMenu` guard on this applet's manager instance was added, so the
+  hover-switch cannot return if Cinnamon's internal signal store changes
+  (section 4.9).
 - Panel badge counts are hidden when zero (no "0" is shown). They are drawn
   with standard `St.Label` actors over the original icon; no badge image is
   generated.
@@ -894,8 +941,8 @@ Checks on the final sources:
 
 | Check | Result |
 |---|---|
-| upstream `validate-spice gemmifera@SirafimsBrain` | `No errors found. Everything looks good.` (exit 0) |
-| `node --check` on `applet.js`, `lib/gemmiferaClipboard.js`, `lib/gemmiferaHistory.js` | passed |
+| upstream `validate-spice gemmifera@SirafimsBrain` | `No errors found. Everything looks good.` (exit 0); re-run on 0.6.2 sources with the script fetched from upstream into `/tmp` (no local checkout) |
+| `node --check` on `applet.js`, `lib/gemmiferaClipboard.js`, `lib/gemmiferaHistory.js` | passed (0.6.2 re-check: all three passed) |
 | `python3 -m py_compile` on `AboutIcon.py`, `ClearHistory.py` | passed |
 | `msgfmt -c` on every `po/*.po` (0.5.1: de, es, fr, ru, uk, pt, pt_BR, nl, it, zh_TW, hu, ja, ko, pl, cs); `python3 -m json.tool` on metadata and schema | valid, no fuzzy/empty entries |
 | compiled-catalog spot checks (0.5.1) | `gettext` lookup in the compiled `de`/`ja`/`pt_BR` catalogs returned the translated "Clipboard history" strings |
@@ -905,7 +952,45 @@ Checks on the final sources:
 | standalone `cjs` tests of `History` and `ClipboardWatcher` (0.3.1) | 13/13 History checks and 7/7 ClipboardWatcher checks passed: shared store and ref count, synchronous flush on destroy, file mode `0600`, SVG rejection, bad index names, >2 MiB index ignored, secret hint skipped, option off keeps secret, no `image/*` fallback, oversized text skipped |
 | standalone `cjs` tests of `History` (0.4.1) | 28/28 checks passed: UUID names, pin/trim, removeEntry, disk<->memory-only conversions, memory-only image add through `PixbufLoader` (details in the live results below) |
 | standalone `cjs` tests of the 0.6.1 classifier + `History` files/opaque paths | 30/30 checks passed: secret/files/image/text/opaque/unsupported classification (incl. `TEXT/PLAIN; charset=utf-8`, service-only lists, files-off fallback), cut->copy normalization, uri-list parsing, disk round-trips for text bytes with embedded NUL, files and opaque entries, whitespace-only and non-whitelisted opaque rejection, bidi-stripped preview, dedup, disk<->memory conversions for the new kinds. Run outside Cinnamon with `GI_TYPELIB_PATH=/usr/lib/x86_64-linux-gnu/muffin:/usr/lib/x86_64-linux-gnu/cinnamon` and an isolated `XDG_DATA_HOME` (plain `cjs` cannot load the `Meta` typelib). The first run exposed the load-time orphan-cleanup race fixed in section 4.8 (28/30 with the two failures being wrong test expectations - entry count and space-replaced bidi preview) |
+| live menu regression in Cinnamon 6.6.9/X11 (0.6.2) | 10-step XTest click/hover matrix plus LookingGlass state checks passed: every step had exactly one menu open (or none) and `Main.modalCount` 0 when closed / 1 when open, `enter-event`/`key-focus-in` handlers on the applet actor 0/0, `_changeMenu` replaced, applet version `0.6.2`, Cinnamon responsive throughout |
 | live clipboard capture/restore in the RDP X11 session (0.6.1) | text capture via Gtk; files capture/restore via `x-special/gnome-copied-files` (exact `copy` payload read back through Gtk); bare `text/uri-list` capture; PNG image capture; HTML ignored with one log line while `capture-other` is off, captured and restored verbatim after enabling it through `org.Cinnamon.updateSetting`; JPEG entry restored as PNG (PNG signature, 24x16 IHDR, original jpeg file kept verbatim); files restore with one missing URI restored only the existing file; menu and settings window screenshotted in the RDP session (new rows/labels and all four capture toggles render localized). Details below |
+
+Live test results in Cinnamon 6.6.9 / X11 (`DISPLAY=:0`, 4480x1440 X screen, 2026-12-24, 0.6.2):
+
+- Install and load: `files/gemmifera@SirafimsBrain` symlink kept in
+  `~/.local/share/cinnamon/applets/`, all 15 `po/*.po` recompiled with
+  `msgfmt -c` into `~/.local/share/locale/<lang>/LC_MESSAGES/` (compiled `ru`
+  catalog returns `Версия 0.6.2`), applet enabled on panel 1, Cinnamon
+  restarted with `org.Cinnamon.RestartCinnamon true`. Log showed settings
+  upgraded, applet loaded in 9 ms and `Gemmifera: clipboard monitoring
+  started through Meta.Selection`; no Gemmifera errors or TypeErrors in
+  `~/.xsession-errors`.
+- State probes through `org.Cinnamon.Eval` on the live applet object:
+  version `0.6.2`, `_menuManager._signals.getSignals("enter-event",
+  actor).length === 0` and the same for `key-focus-in`, and
+  `_menuManager._changeMenu` replaced by the no-op guard.
+- XTest matrix on the real panel icon (coordinates from the applet actor):
+  right-click with a 3 px pointer move during the hold opened only the
+  context menu (history closed, grabbed, modalCount 1); hovering the icon
+  afterwards kept the context menu open; left click switched to the history
+  menu only (context closed, modalCount 1); hovering kept the history menu
+  open; right-click with move over the open history menu switched to the
+  context menu only (modalCount 1); right-click closed it (both closed,
+  grabbed false, modalCount 0); left click immediately followed by
+  right-click (under the 300 ms swallow window) left the history menu open
+  with the context menu suppressed (modalCount 1); right-click after the
+  debounce opened the context menu normally; right-click closed it. Every
+  state read succeeded, so Cinnamon stayed responsive through the whole
+  matrix.
+- Eval-driven sequence (direct `_toggleMenu()` and context-menu `toggle()`):
+  history open -> simulated `_onMenuSourceEnter(context)` while history was
+  open left history as the active open menu (the `_changeMenu` guard
+  blocked the switch) -> context open while history was open closed history
+  and kept modalCount 1 -> closing context left both menus closed and
+  modalCount 0.
+- Not re-tested in 0.6.2: clipboard capture/restore paths (JS code of
+  `lib/gemmiferaClipboard.js` and `lib/gemmiferaHistory.js` unchanged since
+  0.6.1), settings window visuals, and Cinnamon 6.8/Wayland.
 
 Live test results in Cinnamon 6.6.9 / X11 over RDP (`DISPLAY=:10`, xrdp session; 2026-12-24, 0.6.1):
 
