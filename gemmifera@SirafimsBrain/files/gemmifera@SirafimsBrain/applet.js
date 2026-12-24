@@ -71,7 +71,7 @@ class GemmiferaApplet extends Applet.IconApplet {
         this._destroyed = false;
         this._menuDirty = false;
         this._toggleBusy = false;
-        this._lastToggleAt = 0;
+        this._lastToggleAt = -1000000;
 
         this._createBadges();
 
@@ -87,19 +87,40 @@ class GemmiferaApplet extends Applet.IconApplet {
         // instantly closes the context menu and opens this history menu
         // instead - and vice versa - leaving two menus fighting over the
         // manager's modal grab, which can hang Cinnamon (reproduced and
-        // stack-traced 2026-12-24, see __doc.md section 4.9). Disconnect
-        // only the manager's enter/key-focus handlers on our actor; the
-        // grab, outside-click closing and mutual exclusion on button press
-        // are unaffected. Guarded so a future Cinnamon without this
-        // internal signal manager simply keeps the old behaviour.
-        try {
-            const managerSignals = this._menuManager && this._menuManager._signals;
-            if (managerSignals && typeof managerSignals.disconnect === "function") {
-                managerSignals.disconnect("enter-event", this.actor);
-                managerSignals.disconnect("key-focus-in", this.actor);
+        // stack-traced 2026-12-24, see __doc.md section 4.9). First,
+        // disconnect the manager's enter/key-focus handlers on our actor;
+        // the grab, outside-click closing and mutual exclusion on button
+        // press are unaffected. Both steps are guarded and independent: the raw
+        // handlers are removed through the manager's SignalManager, and
+        // _changeMenu() on this applet's own manager instance is neutralized
+        // as a second line of defense. _changeMenu() is called only by
+        // _onMenuSourceEnter(), and this applet keeps both menus on one
+        // source actor, so switching between its own menus is never wanted.
+        // If a future Cinnamon renames the SignalManager internals, the
+        // second step still blocks the hover-switch path instead of
+        // silently falling back to the hanging behaviour.
+        const manager = this._menuManager;
+        if (manager) {
+            try {
+                const managerSignals = manager._signals;
+                if (managerSignals && typeof managerSignals.disconnect === "function") {
+                    managerSignals.disconnect("enter-event", this.actor);
+                    managerSignals.disconnect("key-focus-in", this.actor);
+                } else {
+                    global.logError("Gemmifera: menu manager signal store is missing; relying on the _changeMenu guard");
+                }
+            } catch (e) {
+                global.logError("Gemmifera: could not disconnect menu hover-switching handlers: " + e.message);
             }
-        } catch (e) {
-            global.logError("Gemmifera: could not disable menu hover-switching: " + e.message);
+            try {
+                if (typeof manager._changeMenu === "function") {
+                    manager._changeMenu = function() {
+                        return false;
+                    };
+                }
+            } catch (e) {
+                global.logError("Gemmifera: could not disable menu switching: " + e.message);
+            }
         }
         this.menu.connect("open-state-changed", (menu, open) => {
             if (open) {

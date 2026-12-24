@@ -134,6 +134,6 @@
     },
     "about-version": {
         "type": "label",
-        "description": "Version 0.6.1"
+        "description": "Version 0.6.2"
     }
 }
