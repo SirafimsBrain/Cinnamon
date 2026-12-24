@@ -39,6 +39,9 @@ const SAFE_NAME = /^[A-Za-z0-9._-]+$/;
 const MAX_PENDING_JOBS = 20;
 const MAX_INDEX_BYTES = 2 * 1024 * 1024;
 const MAX_IMAGE_PIXELS = 40 * 1000000;
+// Memory-only mode keeps payloads in RAM: cap their total size and evict
+// the oldest entries when the budget is reached.
+const MAX_MEMORY_BYTES = 64 * 1024 * 1024;
 
 function _isSafeName(name) {
     return typeof name === "string" && name !== "." && name !== ".." && SAFE_NAME.test(name);
@@ -296,6 +299,22 @@ function _deleteAsync(path, callback) {
         });
     } catch (e) {
         done();
+    }
+}
+
+// Best-effort asynchronous removal of an empty directory. Errors (directory
+// not empty or still in use) are ignored.
+function _removeDirQuietAsync(path) {
+    try {
+        Gio.File.new_for_path(path).delete_async(GLib.PRIORITY_DEFAULT_IDLE, null, (file, result) => {
+            try {
+                file.delete_finish(result);
+            } catch (e) {
+                // Ignore a directory that is not empty or is still in use.
+            }
+        });
+    } catch (e) {
+        // Ignore.
     }
 }
 
@@ -630,14 +649,12 @@ var History = class History {
         return true;
     }
 
-    // Switches between persistent and memory-only storage at runtime.
-    // Turning memory-only on loads the payloads of the current entries
-    // into RAM, then deletes their files and the index. Turning it off
-    // writes the in-memory payloads to disk and resumes index saves.
-    // Entries are converted one at a time; an entry that cannot be
-    // converted keeps working from whichever side has its payload, and a
-    // mode flip during conversion aborts the remaining steps (the storage
-    // generation no longer matches) instead of mixing the two sides.
+    // Switches between persistent and memory-only storage. Changing the
+    // mode clears the current history: switching to memory-only deletes the
+    // stored files and the index, and switching back to disk storage loads
+    // the (now empty) on-disk history again. One storage path is active at
+    // a time, so no payload migration and no cross-mode job handling is
+    // needed.
     setMemoryOnly(value) {
         if (this._destroyed) {
             return false;
@@ -646,347 +663,43 @@ var History = class History {
         if (memoryOnly === this._memoryOnly) {
             return false;
         }
-        this._memoryOnly = memoryOnly;
+        this._generation++;
         this._storageGeneration++;
+        this._jobs = [];
+        if (this._saveTimer) {
+            GLib.source_remove(this._saveTimer);
+            this._saveTimer = 0;
+        }
+        if (this._saveCancellable) {
+            this._saveCancellable.cancel();
+            this._saveCancellable = null;
+        }
+        this._saving = false;
+        this._saveAgain = false;
+        this._dirty = false;
+        for (const entry of this._items) {
+            this._unlink(entry);
+        }
+        this._items = [];
+        this._memoryOnly = memoryOnly;
         if (memoryOnly) {
-            if (this._saveTimer) {
-                GLib.source_remove(this._saveTimer);
-                this._saveTimer = 0;
+            this._loaded = true;
+            this._cleanDirectoryAsync(this._originalsDir, null);
+            this._cleanDirectoryAsync(this._thumbnailsDir, null);
+            this._cleanDirectoryAsync(this._textsDir, null);
+            if (_isUnderDir(this._dir, this._indexPath)) {
+                _deleteAsync(this._indexPath);
             }
-            if (this._saveCancellable) {
-                this._saveCancellable.cancel();
-                this._saveCancellable = null;
-            }
-            this._saving = false;
-            this._saveAgain = false;
-            this._dirty = false;
-            this._convertToMemoryAsync();
+            this._notifyChanged();
         } else {
             GLib.mkdir_with_parents(this._originalsDir, 0o700);
             GLib.mkdir_with_parents(this._thumbnailsDir, 0o700);
             GLib.mkdir_with_parents(this._textsDir, 0o700);
-            this._convertToDiskAsync();
+            this._loaded = false;
+            this._loadAsync();
+            this._notifyChanged();
         }
         return true;
-    }
-
-    _convertToMemoryAsync() {
-        if (this._converting) {
-            return;
-        }
-        this._converting = true;
-        const generation = this._storageGeneration;
-        const snapshot = this._items.slice();
-        let index = 0;
-        const step = () => {
-            if (this._destroyed || generation !== this._storageGeneration) {
-                this._converting = false;
-                return;
-            }
-            if (index >= snapshot.length) {
-                this._converting = false;
-                // No entry references a file any more: remove the stored
-                // payloads and the index. Orphan cleanup keeps nothing.
-                this._cleanDirectoryAsync(this._originalsDir, null);
-                this._cleanDirectoryAsync(this._thumbnailsDir, null);
-                this._cleanDirectoryAsync(this._textsDir, null);
-                if (_isUnderDir(this._dir, this._indexPath)) {
-                    _deleteAsync(this._indexPath);
-                }
-                this._notifyChanged();
-                return;
-            }
-            const entry = snapshot[index++];
-            if (!this.contains(entry) || typeof entry.text === "string" ||
-                entry.bytes || (Array.isArray(entry.uris) && entry.uris.length > 0)) {
-                step();
-                return;
-            }
-            if (entry.kind === "text" || entry.kind === "files" || entry.kind === "opaque") {
-                if (!_isSafeName(entry.textName)) {
-                    step();
-                    return;
-                }
-                const path = GLib.build_filenamev([this._textsDir, entry.textName]);
-                if (!_isUnderDir(this._textsDir, path)) {
-                    step();
-                    return;
-                }
-                _readContentsAsync(path, (error, contents) => {
-                    if (this._destroyed || generation !== this._storageGeneration) {
-                        return;
-                    }
-                    if (!error && this.contains(entry)) {
-                        if (entry.kind === "opaque") {
-                            entry.bytes = contents;
-                        } else if (entry.kind === "files") {
-                            const lines = _decodeTextBytes(contents).split(/\r?\n/)
-                                .map((line) => line.trim()).filter(Boolean);
-                            entry.uris = (entry.mime === FILES_MIME && lines.length > 0 &&
-                                (lines[0] === "copy" || lines[0] === "cut")) ?
-                                lines.slice(1) : lines;
-                            if (entry.uris.length === 0) {
-                                entry.uris = null;
-                            }
-                        } else {
-                            entry.text = _decodeTextBytes(contents);
-                        }
-                        if (entry.kind === "opaque" || entry.kind === "files" ?
-                            entry.bytes || entry.uris : typeof entry.text === "string") {
-                            entry.textName = null;
-                        }
-                    }
-                    step();
-                });
-                return;
-            }
-            if (entry.kind !== "image" || !_isSafeName(entry.fileName) ||
-                !_isSafeName(entry.previewName)) {
-                step();
-                return;
-            }
-            const path = GLib.build_filenamev([this._originalsDir, entry.fileName]);
-            const previewPath = GLib.build_filenamev([this._thumbnailsDir, entry.previewName]);
-            if (!_isUnderDir(this._originalsDir, path) ||
-                !_isUnderDir(this._thumbnailsDir, previewPath)) {
-                step();
-                return;
-            }
-            _readBytesAsync(path, (error, bytes) => {
-                if (this._destroyed || generation !== this._storageGeneration) {
-                    return;
-                }
-                if (error || !bytes || !this.contains(entry)) {
-                    step();
-                    return;
-                }
-                entry.bytes = bytes.get_data();
-                _readBytesAsync(previewPath, (previewError, previewBytes) => {
-                    if (this._destroyed || generation !== this._storageGeneration) {
-                        return;
-                    }
-                    if (!previewError && previewBytes && this.contains(entry)) {
-                        entry.previewBytes = previewBytes.get_data();
-                        entry.previewPixbuf = this._pixbufFromPreviewBytes(entry.previewBytes);
-                    }
-                    if (this.contains(entry)) {
-                        entry.fileName = null;
-                        entry.previewName = null;
-                        entry.path = null;
-                        entry.previewPath = null;
-                    }
-                    step();
-                });
-            });
-        };
-        step();
-    }
-
-    _convertToDiskAsync() {
-        if (this._converting) {
-            return;
-        }
-        this._converting = true;
-        const generation = this._storageGeneration;
-        const snapshot = this._items.slice();
-        let index = 0;
-        const step = () => {
-            if (this._destroyed || generation !== this._storageGeneration) {
-                this._converting = false;
-                return;
-            }
-            if (index >= snapshot.length) {
-                this._converting = false;
-                this._scheduleSave();
-                this._notifyChanged();
-                return;
-            }
-            const entry = snapshot[index++];
-            if (!this.contains(entry)) {
-                step();
-                return;
-            }
-            // Entries that still reference files need nothing.
-            if ((entry.kind === "text" && typeof entry.text === "string") ||
-                (entry.kind === "files" && Array.isArray(entry.uris)) ||
-                (entry.kind === "opaque" && entry.bytes) ||
-                (entry.kind === "image" && entry.bytes)) {
-                this._persistEntryAsync(entry, () => step());
-                return;
-            }
-            step();
-        };
-        step();
-    }
-
-    // Writes the in-memory payloads of one entry to disk and attaches the
-    // file names; the in-memory copies are dropped on success. On failure
-    // the payloads stay in memory so the entry keeps working, and the
-    // caller logs through the returned error. Used by the disk conversion
-    // and by entries that finished adding while the mode was flipped.
-    _persistEntryAsync(entry, callback) {
-        const done = callback || function() {};
-        if (!this.contains(entry)) {
-            done(null);
-            return;
-        }
-        if (entry.kind === "text") {
-            if (typeof entry.text !== "string") {
-                done(null);
-                return;
-            }
-            const textName = "text-" + _newEntryId() + ".txt";
-            const path = GLib.build_filenamev([this._textsDir, textName]);
-            if (!_isUnderDir(this._textsDir, path)) {
-                done(new Error("stored text path escapes the data directory"));
-                return;
-            }
-            this._activeFiles[path] = true;
-            _writeBytesAsync(path, GLib.Bytes.new(ByteArray.fromString(entry.text)), (error) => {
-                delete this._activeFiles[path];
-                if (error) {
-                    _deleteAsync(path);
-                    done(error);
-                    return;
-                }
-                if (this.contains(entry) && typeof entry.text === "string") {
-                    entry.textName = textName;
-                    entry.text = null;
-                }
-                done(null);
-            });
-            return;
-        }
-        if (entry.kind === "files") {
-            if (!Array.isArray(entry.uris)) {
-                done(null);
-                return;
-            }
-            const filesName = "files-" + _newEntryId() + ".txt";
-            const filesPath = GLib.build_filenamev([this._textsDir, filesName]);
-            if (!_isUnderDir(this._textsDir, filesPath)) {
-                done(new Error("stored file list path escapes the data directory"));
-                return;
-            }
-            this._activeFiles[filesPath] = true;
-            _writeBytesAsync(filesPath,
-                GLib.Bytes.new(ByteArray.fromString(_filesPayload(entry.mime, entry.uris))),
-                (error) => {
-                    delete this._activeFiles[filesPath];
-                    if (error) {
-                        _deleteAsync(filesPath);
-                        done(error);
-                        return;
-                    }
-                    if (this.contains(entry) && Array.isArray(entry.uris)) {
-                        entry.textName = filesName;
-                        entry.uris = null;
-                    }
-                    done(null);
-                });
-            return;
-        }
-        if (entry.kind === "opaque") {
-            if (!entry.bytes) {
-                done(null);
-                return;
-            }
-            const blobName = "blob-" + _newEntryId() + ".bin";
-            const blobPath = GLib.build_filenamev([this._textsDir, blobName]);
-            if (!_isUnderDir(this._textsDir, blobPath)) {
-                done(new Error("stored payload path escapes the data directory"));
-                return;
-            }
-            this._activeFiles[blobPath] = true;
-            _writeBytesAsync(blobPath, GLib.Bytes.new(entry.bytes), (error) => {
-                delete this._activeFiles[blobPath];
-                if (error) {
-                    _deleteAsync(blobPath);
-                    done(error);
-                    return;
-                }
-                if (this.contains(entry) && entry.bytes) {
-                    entry.textName = blobName;
-                    entry.bytes = null;
-                }
-                done(null);
-            });
-            return;
-        }
-        if (entry.kind !== "image" || !entry.bytes) {
-            done(null);
-            return;
-        }
-        const id = _newEntryId();
-        const fileName = "img-" + id + "." + _extensionForMime(entry.mime);
-        const previewName = "thumb-" + id + ".png";
-        const path = GLib.build_filenamev([this._originalsDir, fileName]);
-        const previewPath = GLib.build_filenamev([this._thumbnailsDir, previewName]);
-        if (!_isUnderDir(this._originalsDir, path) ||
-            !_isUnderDir(this._thumbnailsDir, previewPath)) {
-            done(new Error("stored image path escapes the data directory"));
-            return;
-        }
-        let previewBytes = entry.previewBytes;
-        if (!previewBytes && entry.previewPixbuf) {
-            try {
-                const [ok, encoded] = entry.previewPixbuf.save_to_bufferv("png", [], []);
-                if (ok && encoded) {
-                    previewBytes = encoded;
-                }
-            } catch (e) {
-                done(e);
-                return;
-            }
-        }
-        if (!previewBytes) {
-            done(new Error("no image preview available to store"));
-            return;
-        }
-        this._activeFiles[path] = true;
-        this._activeFiles[previewPath] = true;
-        _writeBytesAsync(path, GLib.Bytes.new(entry.bytes), (error) => {
-            if (error) {
-                delete this._activeFiles[path];
-                delete this._activeFiles[previewPath];
-                _deleteAsync(path);
-                done(error);
-                return;
-            }
-            _writeBytesAsync(previewPath, GLib.Bytes.new(previewBytes), (previewError) => {
-                delete this._activeFiles[path];
-                delete this._activeFiles[previewPath];
-                if (previewError) {
-                    _deleteAsync(path);
-                    _deleteAsync(previewPath);
-                    done(previewError);
-                    return;
-                }
-                if (this.contains(entry) && entry.bytes) {
-                    entry.fileName = fileName;
-                    entry.previewName = previewName;
-                    entry.path = path;
-                    entry.previewPath = previewPath;
-                    entry.bytes = null;
-                    entry.previewBytes = null;
-                    entry.previewPixbuf = null;
-                }
-                done(null);
-            });
-        });
-    }
-
-    // Decodes a small stored preview (at most 284x160 PNG) synchronously.
-    // This runs once per converted entry, in an idle callback, and the
-    // payload is tiny compared to a full clipboard image.
-    _pixbufFromPreviewBytes(bytes) {
-        try {
-            const stream = Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(bytes));
-            return GdkPixbuf.Pixbuf.new_from_stream(stream, null);
-        } catch (e) {
-            global.logError("Gemmifera: could not decode a stored image preview: " + e.message);
-            return null;
-        }
     }
 
     setLimit(limit) {
@@ -1215,41 +928,53 @@ var History = class History {
         });
     }
 
-    // Writes a pending index now instead of waiting for the debounce timer.
-    // The index is small (at most the configured number of previews), so
-    // this one synchronous write is safe and guarantees the flush completes
-    // before the applet object goes away.
+    // Starts the pending index write now instead of waiting for the debounce
+    // timer. The write itself is asynchronous.
     flush() {
         if (this._saveTimer) {
             GLib.source_remove(this._saveTimer);
             this._saveTimer = 0;
         }
-        if (this._saveCancellable) {
-            this._saveCancellable.cancel();
-            this._saveCancellable = null;
+        if (this._memoryOnly || !this._loaded || !this._dirty) {
+            return;
         }
-        this._saving = false;
-        this._saveAgain = false;
-        if (this._loaded && this._dirty) {
-            this._saveSync();
+        if (this._saving) {
+            this._saveAgain = true;
+            return;
         }
+        this._saveNow();
     }
 
-    // Stops all pending work. Pending timers, queued jobs and in-flight
-    // index writes are cancelled; the pending index is flushed first.
+    // Stops all pending work and starts the last pending index write. The
+    // write completes asynchronously while Cinnamon keeps running; no
+    // synchronous file I/O is done on the main loop.
     destroy() {
         if (this._destroyed) {
             return;
         }
-        this.flush();
-        this._destroyed = true;
-        this._generation++;
-        this._jobs = [];
-        this._listeners = [];
         if (this._saveTimer) {
             GLib.source_remove(this._saveTimer);
             this._saveTimer = 0;
         }
+        if (!this._memoryOnly && this._loaded && this._dirty) {
+            if (this._saveCancellable) {
+                this._saveCancellable.cancel();
+                this._saveCancellable = null;
+            }
+            this._saving = false;
+            this._saveAgain = false;
+            this._dirty = false;
+            const bytes = GLib.Bytes.new(ByteArray.fromString(this._serialize()));
+            _writeBytesAsync(this._indexPath, bytes, (error) => {
+                if (error) {
+                    global.logError("Gemmifera: could not write the history index: " + error.message);
+                }
+            });
+        }
+        this._destroyed = true;
+        this._generation++;
+        this._jobs = [];
+        this._listeners = [];
     }
 
     _enqueue(job) {
@@ -1365,25 +1090,6 @@ var History = class History {
                 release();
                 return;
             }
-            if (this._memoryOnly) {
-                // The mode was flipped while the write was in flight: keep
-                // the payload in RAM and remove the file just written.
-                _deleteAsync(path);
-                const memoryEntry = {
-                    kind: "text",
-                    textName: null,
-                    text: typeof job.text === "string" ? job.text : _decodeTextBytes(job.dataBytes),
-                    preview: preview,
-                    length: length,
-                    checksum: checksum,
-                };
-                this._insertEntry(memoryEntry, job.order);
-                this._trim();
-                this._scheduleSave();
-                this._notifyChanged();
-                release();
-                return;
-            }
             const entry = {
                 kind: "text",
                 textName: textName,
@@ -1452,23 +1158,6 @@ var History = class History {
                 release();
                 return;
             }
-            if (this._memoryOnly) {
-                _deleteAsync(path);
-                this._insertEntry({
-                    kind: "files",
-                    mime: job.mime,
-                    textName: null,
-                    uris: job.uris.slice(),
-                    preview: job.preview,
-                    length: job.length,
-                    checksum: checksum,
-                }, job.order);
-                this._trim();
-                this._scheduleSave();
-                this._notifyChanged();
-                release();
-                return;
-            }
             this._insertEntry({
                 kind: "files",
                 mime: job.mime,
@@ -1532,24 +1221,8 @@ var History = class History {
                 release();
                 return;
             }
-            if (job.generation !== this._generation || this._memoryOnly) {
-                if (job.generation === this._generation && this._memoryOnly) {
-                    _deleteAsync(path);
-                    this._insertEntry({
-                        kind: "opaque",
-                        mime: job.mime,
-                        textName: null,
-                        bytes: job.bytes,
-                        preview: job.preview,
-                        length: job.length,
-                        checksum: checksum,
-                    }, job.order);
-                    this._trim();
-                    this._scheduleSave();
-                    this._notifyChanged();
-                } else {
-                    _deleteAsync(path);
-                }
+            if (job.generation !== this._generation) {
+                _deleteAsync(path);
                 release();
                 return;
             }
@@ -1599,7 +1272,6 @@ var History = class History {
         let width = 0;
         let height = 0;
         let failed = false;
-        let previewPixbuf = null;
         let previewBytes = null;
 
         this._activeFiles[path] = true;
@@ -1632,32 +1304,6 @@ var History = class History {
             if (job.generation !== this._generation) {
                 _deleteAsync(path);
                 _deleteAsync(previewPath);
-                release();
-                return;
-            }
-            if (this._memoryOnly) {
-                // The mode was flipped while the writes were in flight:
-                // keep the payloads in RAM and remove the files.
-                _deleteAsync(path);
-                _deleteAsync(previewPath);
-                const memoryEntry = {
-                    kind: "image",
-                    mime: mime,
-                    fileName: null,
-                    previewName: null,
-                    path: null,
-                    previewPath: null,
-                    bytes: gbytes.get_data(),
-                    previewBytes: previewBytes,
-                    previewPixbuf: previewPixbuf,
-                    width: width,
-                    height: height,
-                    checksum: checksum,
-                };
-                this._insertEntry(memoryEntry, job.order);
-                this._trim();
-                this._scheduleSave();
-                this._notifyChanged();
                 release();
                 return;
             }
@@ -1714,7 +1360,6 @@ var History = class History {
                             cleanup("could not encode the image preview");
                             return;
                         }
-                        previewPixbuf = pixbuf;
                         previewBytes = thumbBytes;
                         _writeBytesAsync(previewPath, GLib.Bytes.new(thumbBytes), (writeError) => {
                             if (this._destroyed) {
@@ -1803,18 +1448,17 @@ var History = class History {
     // a PixbufLoader fed in idle chunks (format, SVG rejection and pixel
     // count are known before the preview decode starts, and an image bomb
     // never reaches the pixel loader), then the preview is decoded
-    // asynchronously at thumbnail size exactly like the disk path. The
-    // entry keeps the original bytes and the decoded preview pixbuf.
+    // asynchronously at thumbnail size. The entry keeps the original bytes
+    // and the PNG preview bytes.
     _startAddImageMemory(job, checksum, release) {
         const bytes = job.bytes;
         const mime = job.mime;
         let failed = false;
-        let delegated = false;
         let width = 0;
         let height = 0;
 
         const fail = (message) => {
-            if (failed || delegated) {
+            if (failed) {
                 return;
             }
             failed = true;
@@ -1826,9 +1470,8 @@ var History = class History {
             if (failed || this._destroyed) {
                 return;
             }
-            let stream = null;
             try {
-                stream = Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(bytes));
+                const stream = Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(bytes));
                 GdkPixbuf.Pixbuf.new_from_stream_at_scale_async(
                     stream, PREVIEW_SOURCE_WIDTH, PREVIEW_SOURCE_HEIGHT, true, null,
                     (source, result) => {
@@ -1858,7 +1501,7 @@ var History = class History {
                             release();
                             return;
                         }
-                        const entry = {
+                        this._insertEntry({
                             kind: "image",
                             mime: mime,
                             fileName: null,
@@ -1867,19 +1510,11 @@ var History = class History {
                             previewPath: null,
                             bytes: bytes,
                             previewBytes: thumbBytes,
-                            previewPixbuf: pixbuf,
                             width: width,
                             height: height,
                             checksum: checksum,
-                        };
-                        this._insertEntry(entry, job.order);
+                        }, job.order);
                         this._trim();
-                        if (!this._memoryOnly) {
-                            // Flipped to disk mode during the probe/decode:
-                            // persist this entry in the background.
-                            this._persistEntryAsync(entry, () => this._scheduleSave());
-                        }
-                        this._scheduleSave();
                         this._notifyChanged();
                         release();
                     });
@@ -1910,19 +1545,11 @@ var History = class History {
         let offset = 0;
         const total = bytes.length;
         const probeStep = () => {
-            if (failed || delegated || this._destroyed) {
+            if (failed || this._destroyed) {
                 return;
             }
             if (job.generation !== this._generation) {
-                delegated = true;
                 release();
-                return;
-            }
-            if (!this._memoryOnly) {
-                // Flipped to disk mode: hand the untouched job to the disk
-                // path (job.bytes is still intact here).
-                delegated = true;
-                this._startAddImage(job, checksum, release);
                 return;
             }
             try {
@@ -1989,8 +1616,28 @@ var History = class History {
     // Inserts a finished async add at the position that matches the order in
     // which clipboard items arrived. Entries loaded from disk have no _order
     // and stay below new ones.
+    _entryMemBytes(entry) {
+        let total = 0;
+        if (typeof entry.text === "string") {
+            total += entry.text.length * 2;
+        }
+        if (entry.bytes && entry.bytes.length) {
+            total += entry.bytes.length;
+        }
+        if (entry.previewBytes && entry.previewBytes.length) {
+            total += entry.previewBytes.length;
+        }
+        if (Array.isArray(entry.uris)) {
+            for (const uri of entry.uris) {
+                total += String(uri).length * 2;
+            }
+        }
+        return total;
+    }
+
     _insertEntry(entry, order) {
         entry._order = order;
+        entry._memBytes = this._memoryOnly ? this._entryMemBytes(entry) : 0;
         let index = 0;
         while (index < this._items.length) {
             const other = this._items[index]._order;
@@ -2080,9 +1727,10 @@ var History = class History {
         let needsSave = outdated;
 
         for (const record of records) {
-            // The history is limited by count (at most MAX_LIMIT entries), so
-            // only the newest records up to the configured limit are kept.
-            if (entries.length >= this._limit) {
+            // Pinned entries may exceed the configured limit, but the index
+            // never holds more than MAX_LIMIT entries; _trim() applies the
+            // configured limit after loading.
+            if (entries.length >= MAX_LIMIT) {
                 needsSave = true;
                 break;
             }
@@ -2417,37 +2065,22 @@ var History = class History {
         }, cancellable);
     }
 
-    // Synchronous index write used only by flush() on applet removal. The
-    // index holds only short previews and metadata for at most MAX_LIMIT
-    // entries, so it is small enough to write before the process state goes
-    // away.
-    _saveSync() {
-        if (this._memoryOnly || !this._loaded || !this._dirty) {
-            return;
-        }
-        this._dirty = false;
-        this._saving = false;
-        this._saveAgain = false;
-        try {
-            Gio.File.new_for_path(this._indexPath).replace_contents(
-                ByteArray.fromString(this._serialize()), null, false,
-                Gio.FileCreateFlags.REPLACE_DESTINATION | Gio.FileCreateFlags.PRIVATE, null);
-        } catch (e) {
-            this._dirty = true;
-            global.logError("Gemmifera: could not write the history index: " + e.message);
-        }
-    }
-
+    // Applies the configured entry limit, the hard MAX_LIMIT ceiling and the
+    // memory-only byte budget. Pinned entries are never removed by the
+    // configured limit, but the hard ceiling and the memory budget also
+    // evict the oldest pinned entry when nothing else is left, so the index
+    // and RAM can never grow without bound.
     _trim() {
         let changed = false;
+        const removeAt = (index) => {
+            this._unlink(this._items.splice(index, 1)[0]);
+            changed = true;
+        };
         while (this._items.length > this._limit) {
-            // Remove the oldest entry that is not pinned. When every
-            // entry is pinned the history stays above the limit until
-            // the user unpins or deletes entries.
             let removed = false;
             for (let i = this._items.length - 1; i >= 0; i--) {
                 if (!this._items[i].pinned) {
-                    this._unlink(this._items.splice(i, 1)[0]);
+                    removeAt(i);
                     removed = true;
                     break;
                 }
@@ -2455,7 +2088,41 @@ var History = class History {
             if (!removed) {
                 break;
             }
-            changed = true;
+        }
+        while (this._items.length > MAX_LIMIT) {
+            let removed = false;
+            for (let i = this._items.length - 1; i >= 0; i--) {
+                if (!this._items[i].pinned) {
+                    removeAt(i);
+                    removed = true;
+                    break;
+                }
+            }
+            if (!removed) {
+                global.logWarning("Gemmifera: more than " + MAX_LIMIT +
+                    " pinned entries; the oldest pinned entry was removed");
+                removeAt(this._items.length - 1);
+            }
+        }
+        if (this._memoryOnly) {
+            let total = 0;
+            for (const entry of this._items) {
+                total += entry._memBytes || 0;
+            }
+            while (total > MAX_MEMORY_BYTES && this._items.length > 0) {
+                let index = -1;
+                for (let i = this._items.length - 1; i >= 0; i--) {
+                    if (!this._items[i].pinned) {
+                        index = i;
+                        break;
+                    }
+                }
+                if (index === -1) {
+                    index = this._items.length - 1;
+                }
+                total -= this._items[index]._memBytes || 0;
+                removeAt(index);
+            }
         }
         return changed;
     }
@@ -2469,7 +2136,6 @@ var History = class History {
         entry.text = null;
         entry.bytes = null;
         entry.previewBytes = null;
-        entry.previewPixbuf = null;
         entry.uris = null;
         if (entry.kind === "text" || entry.kind === "files" || entry.kind === "opaque") {
             if (_isSafeName(entry.textName)) {
@@ -2576,11 +2242,7 @@ var History = class History {
                 return;
             }
             if (names.length === 0) {
-                try {
-                    GLib.rmdir(legacyDir);
-                } catch (e) {
-                    // The directory may still be in use; empty is enough.
-                }
+                _removeDirQuietAsync(legacyDir);
                 return;
             }
             const safeNames = names.filter((name) => _isSafeName(name));
@@ -2594,11 +2256,7 @@ var History = class History {
                 _deleteAsync(path, () => {
                     remaining--;
                     if (remaining === 0) {
-                        try {
-                            GLib.rmdir(legacyDir);
-                        } catch (e) {
-                            // The directory may still be in use; empty is enough.
-                        }
+                        _removeDirQuietAsync(legacyDir);
                     }
                 });
             }

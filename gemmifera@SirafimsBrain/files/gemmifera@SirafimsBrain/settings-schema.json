@@ -40,7 +40,7 @@
         "section-about": {
             "type": "section",
             "title": "About",
-            "keys": ["about-icon", "about-description", "about-version"]
+            "keys": ["about-icon", "about-description"]
         }
     },
     "history-size": {
@@ -83,7 +83,7 @@
         "type": "checkbox",
         "default": false,
         "description": "Keep history only in memory",
-        "tooltip": "Do not write the clipboard history to disk. Entries are kept in RAM only and are lost when Cinnamon closes. Turning this on deletes the stored history files."
+        "tooltip": "Do not write the clipboard history to disk. Entries are kept in RAM only and are lost when Cinnamon closes. Switching this option clears the clipboard history."
     },
     "clear-history": {
         "type": "custom",
@@ -91,7 +91,7 @@
         "widget": "ClearHistory",
         "default": 0,
         "description": "Clear history",
-        "tooltip": "Remove all text and image entries from the clipboard history, including stored originals and thumbnails."
+        "tooltip": "Remove all clipboard history entries, including stored originals and thumbnails."
     },
     "thumbnail-height": {
         "type": "spinbutton",
@@ -130,10 +130,6 @@
     },
     "about-description": {
         "type": "label",
-        "description": "Gemmifera is a clipboard history applet for the Cinnamon desktop. It keeps copied text and images in a history (persistent on disk by default, or in memory only when that option is enabled), shows image thumbnails and hover previews, restores a chosen entry to the clipboard and displays the number of text and image entries on the panel icon."
-    },
-    "about-version": {
-        "type": "label",
-        "description": "Version 1.0.0"
+        "description": "Gemmifera is a clipboard history applet for the Cinnamon desktop. It keeps copied text, images, files and links in a history (persistent on disk by default, or in memory only when that option is enabled), shows image thumbnails and hover previews, restores a chosen entry to the clipboard and displays the number of text and image entries on the panel icon."
     }
 }

@@ -4,9 +4,10 @@
 //
 // Content classification (2026-12-24): every clipboard change is classified
 // by _classifyMimes() into exactly one kind, in this order: secret hint,
-// copied files (x-special/gnome-copied-files or text/uri-list), raster
-// image, text, opaque self-contained format (opt-in), otherwise ignored
-// with a log line. Comparison for classification uses the normalized base
+// copied files (x-special/gnome-copied-files), raster image, link list
+// (text/uri-list), text, opaque self-contained format (opt-in), otherwise
+// ignored with a log line. Images win over text/uri-list because browsers
+// and some apps offer both when an image is copied. Comparison for classification uses the normalized base
 // MIME (before ';', trimmed, lower-cased), so "text/plain; charset=utf-8"
 // and "TEXT/PLAIN" match; transfer_async() always receives the original
 // MIME string returned by get_mimetypes(). See ../../__doc.md section 4.8.
@@ -74,12 +75,11 @@ const MAX_IMAGE_BYTES = 32 * 1024 * 1024;
 const MAX_LIST_BYTES = 4 * 1024 * 1024;
 const MAX_OPAQUE_BYTES = 4 * 1024 * 1024;
 
-let _imageMimesCache = null;
-
+// Image MIME types accepted for this clipboard change. The static list is
+// intersected with the formats the installed gdk-pixbuf loaders really
+// understand, so a system without a webp loader never accepts a webp entry
+// it would only lose while decoding the preview later.
 function _availableImageMimes() {
-    if (_imageMimesCache) {
-        return _imageMimesCache;
-    }
     let available = null;
     try {
         const formats = GdkPixbuf.Pixbuf.get_formats();
@@ -97,12 +97,9 @@ function _availableImageMimes() {
     // No loader information (or an empty list) falls back to the static
     // candidate list; the History header checks still reject SVG and
     // undecodable data before any preview decode.
-    _imageMimesCache = IMAGE_MIME_CANDIDATES.filter((mime) =>
+    const mimes = IMAGE_MIME_CANDIDATES.filter((mime) =>
         !available || Object.keys(available).length === 0 || available[mime.toLowerCase()]);
-    if (_imageMimesCache.length === 0) {
-        _imageMimesCache = IMAGE_MIME_CANDIDATES.slice();
-    }
-    return _imageMimesCache;
+    return mimes.length > 0 ? mimes : IMAGE_MIME_CANDIDATES.slice();
 }
 
 // Normalized base MIME for classification only; never used for transfer.
@@ -155,15 +152,20 @@ function _classifyMimes(mimes, options) {
         if (filesMime) {
             return { kind: "files", mime: filesMime };
         }
-        const uriMime = _findMime(mimes, [_baseMime(URI_LIST_MIME)]);
-        if (uriMime) {
-            return { kind: "files", mime: uriMime };
-        }
     }
+    // Raster images are checked before text/uri-list: browsers often offer
+    // both image/png and text/uri-list for a copied image, and the image is
+    // what the user copied.
     if (want("captureImages")) {
         const imageMime = _findMime(mimes, _availableImageMimes().map(_baseMime));
         if (imageMime) {
             return { kind: "image", mime: imageMime };
+        }
+    }
+    if (want("captureFiles")) {
+        const uriMime = _findMime(mimes, [_baseMime(URI_LIST_MIME)]);
+        if (uriMime) {
+            return { kind: "files", mime: uriMime };
         }
     }
     if (want("captureText")) {
@@ -572,13 +574,13 @@ function writeImageBytes(mime, bytes, watcher, callback) {
 // Restores an image always as image/png: almost every target accepts PNG,
 // while jpeg/tiff/webp-only offers are rejected by many of them. The
 // stored original stays untouched; only the clipboard offer is converted.
-// Decoding (new_from_stream_async) and encoding
+// PNG entries are written verbatim without a decode/encode round trip.
+// For other formats, decoding (new_from_stream_async) and encoding
 // (save_to_streamv_async(stream, ...)) run through gdk-pixbuf's async
-// paths instead of a synchronous full-size decode on the main loop. In
-// this cjs build save_to_streamv_finish is not exposed, so the encoded
-// bytes are taken by closing and stealing the memory stream (verified
-// live 2026-12-24). On any conversion failure the original bytes are
-// offered verbatim as a fallback. callback(error, usedPng).
+// paths instead of a synchronous full-size decode on the main loop, and
+// the real GdkPixbuf.Pixbuf.save_to_stream_finish() reports encoding
+// errors. On any conversion failure the original bytes are offered
+// verbatim as a fallback. callback(error, usedPng).
 function writeImageAsPng(mime, bytes, watcher, callback) {
     const done = callback || function() {};
     const fallback = (error) => {
@@ -588,6 +590,10 @@ function writeImageAsPng(mime, bytes, watcher, callback) {
         }
         writeImageBytes(mime, bytes, watcher, (writeError) => done(writeError, false));
     };
+    if (_baseMime(mime) === "image/png") {
+        writeImageBytes(mime, bytes, watcher, (writeError) => done(writeError, false));
+        return;
+    }
     let stream = null;
     try {
         const gbytes = bytes instanceof GLib.Bytes ? bytes : GLib.Bytes.new(bytes);
@@ -613,8 +619,14 @@ function writeImageAsPng(mime, bytes, watcher, callback) {
             try {
                 pixbuf.save_to_streamv_async(out, "png", [], [], null, (source2, result2) => {
                     try {
-                        if (typeof pixbuf.save_to_streamv_finish === "function") {
-                            pixbuf.save_to_streamv_finish(result2);
+                        // The finish function is exposed on the Pixbuf class
+                        // in Cinnamon's cjs, not on the instance.
+                        if (typeof GdkPixbuf.Pixbuf.save_to_stream_finish === "function") {
+                            GdkPixbuf.Pixbuf.save_to_stream_finish(result2);
+                        } else if (typeof pixbuf.save_to_stream_finish === "function") {
+                            pixbuf.save_to_stream_finish(result2);
+                        } else {
+                            throw new Error("save_to_stream_finish is not available");
                         }
                         out.close(null);
                         const png = out.steal_as_bytes();
@@ -654,7 +666,7 @@ function readFileAsync(path, callback) {
     }
 }
 
-// Exported for standalone tests and for applet.js display-name handling.
+// Exported for standalone tests.
 var classifyMimes = _classifyMimes;
 var parseCopiedFiles = _parseCopiedFiles;
 var parseUriList = _parseUriList;

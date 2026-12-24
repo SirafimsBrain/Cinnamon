@@ -5,7 +5,6 @@
 // panel icon. See ../../__doc.md for the technical description.
 
 const Applet = imports.ui.applet;
-const AppletManager = imports.ui.appletManager;
 const PopupMenu = imports.ui.popupMenu;
 const Settings = imports.ui.settings;
 const Gettext = imports.gettext;
@@ -20,7 +19,7 @@ let _ = function(str) {
     return str;
 };
 
-// Loaded in main() after the applet directory is added to imports.searchPath.
+// Loaded in main() from the applet lib directory (imports.searchPath is restored afterwards).
 let HistoryStore = null;
 let Clipboard = null;
 
@@ -57,8 +56,7 @@ class GemmiferaApplet extends Applet.IconApplet {
         super(orientation, panel_height, instance_id);
 
         this._metadata = metadata;
-        const appletPath = AppletManager.appletMeta[metadata.uuid].path;
-        this.set_applet_icon_path(GLib.build_filenamev([appletPath, "icon.png"]));
+        this.set_applet_icon_path(GLib.build_filenamev([metadata.path, "icon.png"]));
         this.set_applet_tooltip(_("Clipboard history"));
         this.setAllowedLayout(Applet.AllowedLayout.BOTH);
 
@@ -70,74 +68,13 @@ class GemmiferaApplet extends Applet.IconApplet {
         this._watcher = null;
         this._destroyed = false;
         this._menuDirty = false;
-        this._toggleBusy = false;
-        this._lastToggleAt = -1000000;
 
         this._createBadges();
 
         this.menu = new Applet.AppletPopupMenu(this, orientation);
         this._menuManager.addMenu(this.menu);
-        // Both menus share this applet actor as their source actor and the
-        // same PopupMenuManager. The manager connects "enter-event" and
-        // "key-focus-in" on the source actor to _onMenuSourceEnter(), which
-        // switches the active menu with _changeMenu() whenever the pointer
-        // re-enters the source. With a shared source that means any mouse
-        // movement over the icon while the context menu is open (for
-        // example the jitter right after a right-click, in an RDP session)
-        // instantly closes the context menu and opens this history menu
-        // instead - and vice versa - leaving two menus fighting over the
-        // manager's modal grab, which can hang Cinnamon (reproduced and
-        // stack-traced 2026-12-24, see __doc.md section 4.9). First,
-        // disconnect the manager's enter/key-focus handlers on our actor;
-        // the grab, outside-click closing and mutual exclusion on button
-        // press are unaffected. Both steps are guarded and independent: the raw
-        // handlers are removed through the manager's SignalManager, and
-        // _changeMenu() on this applet's own manager instance is neutralized
-        // as a second line of defense. _changeMenu() is called only by
-        // _onMenuSourceEnter(), and this applet keeps both menus on one
-        // source actor, so switching between its own menus is never wanted.
-        // If a future Cinnamon renames the SignalManager internals, the
-        // second step still blocks the hover-switch path instead of
-        // silently falling back to the hanging behaviour.
-        const manager = this._menuManager;
-        if (manager) {
-            try {
-                const managerSignals = manager._signals;
-                if (managerSignals && typeof managerSignals.disconnect === "function") {
-                    managerSignals.disconnect("enter-event", this.actor);
-                    managerSignals.disconnect("key-focus-in", this.actor);
-                } else {
-                    global.logError("Gemmifera: menu manager signal store is missing; relying on the _changeMenu guard");
-                }
-            } catch (e) {
-                global.logError("Gemmifera: could not disconnect menu hover-switching handlers: " + e.message);
-            }
-            try {
-                if (typeof manager._changeMenu === "function") {
-                    manager._changeMenu = function() {
-                        return false;
-                    };
-                }
-            } catch (e) {
-                global.logError("Gemmifera: could not disable menu switching: " + e.message);
-            }
-        }
         this.menu.connect("open-state-changed", (menu, open) => {
             if (open) {
-                // Mutual exclusion with the context menu (and vice versa
-                // below): opening one menu directly does not close the
-                // other in PopupMenuManager - only its hover-switch path
-                // (_changeMenu, disabled above) did - so a right-click
-                // while the history menu is open would leave both menus
-                // open over one modal grab, and closing the context menu
-                // afterwards drops the grab under the still-open history
-                // menu. The manager's own open-state handler runs before
-                // this one (it was connected by addMenu() above), so it
-                // has already made this menu the active one and closing
-                // the other menu here does not drop the grab.
-                if (this._applet_context_menu && this._applet_context_menu.isOpen) {
-                    this._applet_context_menu.close(true);
-                }
                 if (this._menuDirty) {
                     this._rebuildMenu();
                 }
@@ -145,14 +82,7 @@ class GemmiferaApplet extends Applet.IconApplet {
                 this._hidePreview();
             }
         });
-        if (this._applet_context_menu) {
-            this._applet_context_menu.connect("open-state-changed", (menu, open) => {
-                if (open && this.menu && this.menu.isOpen) {
-                    this.menu.close(true);
-                }
-            });
-        }
-        this._buildMenuStructure();
+        this._buildMenuStructure();        this._buildMenuStructure();
         this._createPreview();
 
         this._settings = new Settings.AppletSettings(this, metadata.uuid, instance_id);
@@ -274,8 +204,14 @@ class GemmiferaApplet extends Applet.IconApplet {
     }
 
     _onThumbnailHeightChanged() {
+        this._markMenuDirty();
+    }
+
+    // Any change that affects the menu while it is open only marks it dirty;
+    // the menu is rebuilt on its next open, never under the pointer.
+    _markMenuDirty() {
         if (this.menu && this.menu.isOpen) {
-            this._rebuildMenu();
+            this._menuDirty = true;
         }
     }
 
@@ -328,11 +264,7 @@ class GemmiferaApplet extends Applet.IconApplet {
         }
         this._hidePreview();
         this._updateBadges();
-        if (this.menu && this.menu.isOpen) {
-            // Do not destroy menu items under the pointer or an active
-            // keyboard grab; the open menu is rebuilt on its next open.
-            this._menuDirty = true;
-        }
+        this._markMenuDirty();
     }
 
     _badgeStyle(colorValue, fontSize) {
@@ -417,48 +349,14 @@ class GemmiferaApplet extends Applet.IconApplet {
     }
 
     _toggleMenu() {
-        // Serialize toggles. A left click and a right click landing within
-        // a few hundred milliseconds toggle two different Cinnamon menus
-        // (this history popup and the applet context menu) in the same
-        // event dispatch; both menus compete for the pointer grab held by
-        // PopupMenuManager, which can leave Cinnamon hung. The base class
-        // closes the context menu before a left click reaches us, but the
-        // hotkey path and a right click during our own open/close still
-        // race. Ignore re-entrant and too-fast repeat toggles instead.
-        // (The hover-switch half of this race is fixed in the constructor
-        // by disconnecting the manager's enter handlers; see there.)
-        const now = GLib.get_monotonic_time() / 1000;
-        if (this._toggleBusy || now - this._lastToggleAt < 250) {
+        if (this.menu.isOpen) {
+            this.menu.close(true);
             return;
         }
-        this._toggleBusy = true;
-        this._lastToggleAt = now;
-        try {
-            if (this._applet_context_menu && this._applet_context_menu.isOpen) {
-                this._applet_context_menu.close(true);
-            }
-            if (this.menu.isOpen) {
-                this.menu.close(true);
-            } else {
-                this._menuDirty = false;
-                this._rebuildMenu();
-                this.menu.open(true);
-            }
-        } finally {
-            this._toggleBusy = false;
-        }
-    }
-
-    // Right-clicks arriving while our menu is still opening/closing are
-    // swallowed for a short window instead of opening the applet context
-    // menu on top of the history popup grab (see _toggleMenu). Every
-    // other button event goes through the base class unchanged.
-    _onButtonPressEvent(actor, event) {
-        if (event.get_button() === 3 &&
-            GLib.get_monotonic_time() / 1000 - this._lastToggleAt < 300) {
-            return true;
-        }
-        return super._onButtonPressEvent(actor, event);
+        // Rebuild while the menu is closed, so items are never replaced
+        // under the pointer or an active keyboard grab.
+        this._rebuildMenu();
+        this.menu.open(true);
     }
 
     _onClipboardContent(content) {
@@ -545,7 +443,7 @@ class GemmiferaApplet extends Applet.IconApplet {
             // cannot disguise the row it is shown in.
             const labelText = entry.kind === "files" ?
                 _("%d files: %s").format(entry.length || 0, entry.preview || "") :
-                (entry.mime || "") + (entry.preview ? " — " + entry.preview : "");
+                (entry.preview ? _("%s — %s").format(entry.mime || "", entry.preview) : (entry.mime || ""));
             const label = new St.Label({
                 text: labelText,
                 style_class: "gemmifera-text",
@@ -579,10 +477,10 @@ class GemmiferaApplet extends Applet.IconApplet {
             });
             item.addActor(label, { span: -1, expand: true });
 
-            if (entry.previewPixbuf) {
+            if (entry.previewBytes && entry.previewBytes.length > 0) {
                 // Memory-only entry: no preview file exists, draw the
-                // decoded preview pixbuf kept on the entry.
-                const actor = this._actorFromPixbuf(entry.previewPixbuf, boxWidth, boxHeight);
+                // stored PNG preview bytes directly.
+                const actor = this._thumbActorFromBytes(entry.previewBytes, boxHeight);
                 if (actor) {
                     thumbBin.set_child(actor);
                 }
@@ -620,7 +518,7 @@ class GemmiferaApplet extends Applet.IconApplet {
         });
         pinButton.connect("clicked", () => {
             if (this._history && this._history.togglePinned(entry)) {
-                this._rebuildMenu();
+                pinButton.label = entry.pinned ? _("Unpin") : _("Pin");
             }
         });
         item.addActor(pinButton, { span: 0 });
@@ -642,29 +540,20 @@ class GemmiferaApplet extends Applet.IconApplet {
         this._items.push(item);
     }
 
-    // Builds a fitted Clutter actor from a decoded preview pixbuf for
-    // memory-only entries, which have no preview file for TextureCache.
-    // The actor is sized to the fitted rectangle, so the image content
-    // never stretches.
-    _actorFromPixbuf(pixbuf, boxWidth, boxHeight) {
-        if (!pixbuf) {
+    // Builds an icon actor from PNG preview bytes for memory-only entries,
+    // which have no preview file for TextureCache. St.Icon fits the image
+    // inside the square icon box without stretching it.
+    _thumbActorFromBytes(bytes, size) {
+        if (!bytes || bytes.length === 0) {
             return null;
         }
-        const width = pixbuf.get_width();
-        const height = pixbuf.get_height();
-        if (!(width > 0) || !(height > 0)) {
-            return null;
-        }
-        const scale = Math.min(boxWidth / width, boxHeight / height);
-        const content = new Clutter.Image();
-        content.set_bytes(pixbuf);
-        return new Clutter.Actor({
-            content: content,
-            width: Math.max(1, Math.round(width * scale)),
-            height: Math.max(1, Math.round(height * scale)),
-            x_align: Clutter.ActorAlign.CENTER,
-            y_align: Clutter.ActorAlign.CENTER,
+        const icon = new St.Icon({
+            gicon: new Gio.BytesIcon({ bytes: GLib.Bytes.new(bytes) }),
+            icon_size: size,
         });
+        icon.x_align = Clutter.ActorAlign.CENTER;
+        icon.y_align = Clutter.ActorAlign.CENTER;
+        return icon;
     }
 
     _showPreview(entry, item) {
@@ -673,8 +562,8 @@ class GemmiferaApplet extends Applet.IconApplet {
         }
         this._hidePreview();
         this._previewOwner = item;
-        if (entry.previewPixbuf) {
-            const actor = this._actorFromPixbuf(entry.previewPixbuf, PREVIEW_WIDTH, PREVIEW_HEIGHT);
+        if (entry.previewBytes && entry.previewBytes.length > 0) {
+            const actor = this._thumbActorFromBytes(entry.previewBytes, PREVIEW_HEIGHT);
             if (actor) {
                 this._previewImage.set_child(actor);
                 this._positionPreview(item);
@@ -757,8 +646,6 @@ class GemmiferaApplet extends Applet.IconApplet {
             Clipboard.writeFiles(mime, uris, this._watcher, (error) => {
                 if (error) {
                     this._restoreFailed(error);
-                } else {
-                    Main.notify(_("Clipboard entry restored"));
                 }
             });
             return;
@@ -785,15 +672,13 @@ class GemmiferaApplet extends Applet.IconApplet {
             Clipboard.writeFiles(mime, restored, this._watcher, (error) => {
                 if (error) {
                     this._restoreFailed(error);
-                } else {
-                    Main.notify(_("Clipboard entry restored"));
                 }
             });
         };
         for (const uri of fileUris) {
             try {
                 Gio.File.new_for_uri(uri).query_info_async(
-                    "standard::type", Gio.FileQueryInfoFlags.NONE, GLib.PRIORITY_DEFAULT, null,
+                    "standard::type", Gio.FileQueryInfoFlags.NONE, GLib.PRIORITY_DEFAULT_IDLE, null,
                     (file, result) => {
                         try {
                             file.query_info_finish(result);
@@ -840,8 +725,6 @@ class GemmiferaApplet extends Applet.IconApplet {
                 Clipboard.writeTextBytes(bytes, this._watcher, (error) => {
                     if (error) {
                         this._restoreFailed(error);
-                    } else {
-                        Main.notify(_("Clipboard entry restored"));
                     }
                 });
             });
@@ -873,8 +756,6 @@ class GemmiferaApplet extends Applet.IconApplet {
                 Clipboard.writeContentBytes(entry.mime, bytes, this._watcher, (writeError) => {
                     if (writeError) {
                         this._restoreFailed(writeError);
-                    } else {
-                        Main.notify(_("Clipboard entry restored"));
                     }
                 });
             });
@@ -894,8 +775,6 @@ class GemmiferaApplet extends Applet.IconApplet {
             Clipboard.writeImageAsPng(entry.mime, bytes, this._watcher, (writeError) => {
                 if (writeError) {
                     this._restoreFailed(writeError);
-                } else {
-                    Main.notify(_("Clipboard entry restored"));
                 }
             });
         });
@@ -969,6 +848,34 @@ class GemmiferaApplet extends Applet.IconApplet {
     }
 }
 
+// Imports the helper modules from the applet lib directory. The directory
+// is added to imports.searchPath only for the two imports and removed again
+// immediately, so the global search path of other Cinnamon code is unchanged.
+function _loadLib(metadata) {
+    const basePath = metadata && metadata.path;
+    if (!basePath) {
+        global.logError("Gemmifera: applet metadata has no path; cannot load libraries");
+        return false;
+    }
+    const libPath = GLib.build_filenamev([basePath, "lib"]);
+    const added = imports.searchPath.indexOf(libPath) === -1;
+    if (added) {
+        imports.searchPath.unshift(libPath);
+    }
+    try {
+        Clipboard = imports.gemmiferaClipboard;
+        HistoryStore = imports.gemmiferaHistory;
+    } finally {
+        if (added) {
+            const index = imports.searchPath.indexOf(libPath);
+            if (index !== -1) {
+                imports.searchPath.splice(index, 1);
+            }
+        }
+    }
+    return !!(Clipboard && HistoryStore);
+}
+
 function main(metadata, orientation, panel_height, instance_id) {
     const uuid = metadata.uuid;
     Gettext.bindtextdomain(uuid, GLib.get_home_dir() + "/.local/share/locale");
@@ -976,13 +883,8 @@ function main(metadata, orientation, panel_height, instance_id) {
         return Gettext.dgettext(uuid, str);
     };
 
-    const appletPath = AppletManager.appletMeta[uuid].path;
-    const libPath = GLib.build_filenamev([appletPath, "lib"]);
-    if (imports.searchPath.indexOf(libPath) === -1) {
-        imports.searchPath.unshift(libPath);
+    if (!_loadLib(metadata)) {
+        throw new Error("Gemmifera: helper modules are not available");
     }
-    Clipboard = imports.gemmiferaClipboard;
-    HistoryStore = imports.gemmiferaHistory;
-
     return new GemmiferaApplet(metadata, orientation, panel_height, instance_id);
 }
