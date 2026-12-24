@@ -34,6 +34,11 @@ gemmifera@SirafimsBrain/
         ├── metadata.json      uuid, name, description, version, max-instances,
         │                      cinnamon-version; no author/url/icon/dangerous
         ├── applet.js          applet UI, menu, settings binding, restore flow
+        ├── stylesheet.css     theme-aware styles (neutral overlays only)
+        ├── icons/
+        │   ├── gemmifera-pin-symbolic.svg
+        │   ├── gemmifera-unpin-symbolic.svg
+        │   └── gemmifera-delete-symbolic.svg
         ├── settings-schema.json
         ├── ClearHistory.py    custom settings button widget
         ├── AboutIcon.py       custom About page icon widget
@@ -165,21 +170,37 @@ Memory-only image entries keep PNG preview bytes and are drawn with
 - One `St.ScrollView` with one `St.BoxLayout` is built in the constructor
   (`_buildMenuStructure()` is called once; an earlier duplicate call left
   an empty scroll view above the list).
-- History rows are `PopupBaseMenuItem`s. For a text, files or opaque row the
-  row is `label` with `span: 1`; for an image row it is `thumbBin` with
-  `span: 0` plus `label` with `span: 1`. The action buttons (`Pin`/`Unpin`,
-  `Delete`) are placed in a horizontal `St.BoxLayout` inside an
+- History rows are `PopupBaseMenuItem`s. Each row starts with a fixed
+  16 px indicator slot (`St.Bin`, `span: 1`) holding a `gemmifera-pin`
+  symbolic icon that is shown only for pinned rows; the slot keeps its
+  width for unpinned rows so pinning in place does not shift the content.
+  For a text, files or opaque row the row then has `label` with `span: 1`;
+  for an image row it has `thumbBin` with `span: 0` plus `label` with
+  `span: 1`. The icon action buttons (pin/unpin and delete) are placed in a
+  horizontal `St.BoxLayout` (`gemmifera-actions`, 6 px spacing) inside an
   `St.Bin(x_align: END)` which is added **last** with
   `span: -1, align: END`. `PopupBaseMenuItem` lays children out left to
   right and gives a `span: -1` child all remaining width (clipping later
   children to zero width), so the `span: -1` child must always be last.
+- Action buttons are icon-only (`_createActionButton`): a 16 px symbolic
+  `St.Icon` inside `St.Button` with class `gemmifera-action-button`, an
+  accessible name and a standard Cinnamon tooltip carrying the localized
+  `Pin` / `Unpin` / `Delete` text. The icons are bundled SVGs in `icons/`
+  (`gemmifera-pin-symbolic.svg`, `gemmifera-unpin-symbolic.svg`,
+  `gemmifera-delete-symbolic.svg`) discovered through Cinnamon's applet
+  `icons/` directory; `St.Icon` recolours them with the theme foreground
+  colour and renders them from vector at any scale, including HiDPI.
 - Pinned entries are shown first in the menu; only the display array is
   sorted (stable sort on a copy), the stored order is unchanged. A pinned
-  row has the `gemmifera-pinned` style class.
+  row has the `gemmifera-pinned` style class (theme-independent neutral
+  translucent left-to-right background tint), its left indicator icon is
+  visible, and its pin button shows the unpin icon with the
+  `gemmifera-action-pinned` class.
 - Pin button checks the free slot limit (`pinnedCount() < maxPinned()`) and
   shows `No free slots left for pinned entries` when full; otherwise it
-  toggles the flag, updates its own label and the row style class in place
-  and does not rebuild the open menu.
+  toggles the flag and updates its icon, tooltip/accessible name, pinned
+  style class, row style class and left indicator in place; it does not
+  rebuild the open menu.
 - Delete keeps the menu open (same as pin), hides the row in place and
   marks the menu dirty; the row is destroyed on the next rebuild, so no
   stale item stays clickable.
@@ -195,6 +216,8 @@ Memory-only image entries keep PNG preview bytes and are drawn with
   the applet's own clipboard write through `runOwnChange()`.
 - Preview panel is an actor in `Main.uiGroup`, repositioned next to the
   active row, removed and destroyed in `on_applet_removed_from_panel()`.
+  It uses the `menu popup-menu-content gemmifera-preview` theme classes;
+  its geometry (padding/min-width/border-radius) is in `stylesheet.css`.
 - Count badges are plain `St.Label`s over the panel icon (text-like entries
   top-left, images top-right), drawn with theme-independent inline style,
   font size scaled to the icon; colors from settings.
@@ -326,6 +349,26 @@ context -> history; clicking "Settings..." opens the settings window with
 both menus closed and the grab released. The restored guard was re-checked
 on the 1.0.1 build; results are in section 10.
 
+### 6.2 Theme handling
+
+Cinnamon loads `stylesheet.css` from the applet directory into the active
+Cinnamon theme (and reloads it on `theme-set`), so theme classes such as
+`menu`, `popup-menu-content` and `popup-menu-item` and the inherited theme
+text colour stay in effect. The applet rules define only layout and neutral
+translucent grey overlays (`rgba(127, 127, 127, ...)`): action buttons have
+a subtle translucent background and a stronger hover/pressed state, and a
+pinned row gets a translucent neutral left-to-right background tint that
+leaves the theme row background and hover highlight visible under it. No
+light- or dark-only palette
+colour is hardcoded; the row background itself is left to the theme so its
+hover and active highlight stay unchanged. The bundled action icons are
+symbolic SVGs recoloured with the theme foreground colour. Count badges
+keep their own user-selected digit colours over a dark translucent backing
+because they are drawn on top of the panel icon, independently of the menu
+theme. Runtime theme switching updates colours and reloads the stylesheet;
+the visual check on light and coloured Cinnamon themes remains a manual
+step (only Mint-Y-Dark was checked on this computer).
+
 ## 7. Settings and localization
 
 - `settings-schema.json` pages: Settings (history, thumbnails, shortcuts),
@@ -356,7 +399,7 @@ on the 1.0.1 build; results are in section 10.
   `text/plain;charset=utf-8`, images as PNG, files as a copy file list);
   legacy clients that understand only `STRING` cannot paste restored
   text.
-- Cinnamon 6.8 / Wayland is not tested and is not claimed for 1.0.0.
+- Cinnamon 6.8 / Wayland is not tested and is not claimed for 1.0.1.
 
 ## 9. Review and release compliance summary
 
@@ -376,6 +419,10 @@ Checked against `linuxmint/cinnamon-spices-applets` README,
 - no niche live-memory migration code; mode switch clears history;
 - hard limits for pinned entries and memory-only payloads;
 - consistent menu rebuild policy (dirty flag, rebuild only while closed);
+- theme-aware presentation: `stylesheet.css` uses standard theme classes,
+  inherited theme colours and neutral translucent overlays; bundled
+  symbolic SVG icons in `icons/` scale for HiDPI and are recoloured by
+  `St.Icon`; no hardcoded theme palette;
 - success notifications removed; MIME precedence documented and tested;
 - reviewed translations only (`ru` + English fallback);
 - package is self-contained: no network, no shell commands, no external
@@ -395,6 +442,7 @@ node --check gemmifera@SirafimsBrain/files/gemmifera@SirafimsBrain/applet.js
 node --check gemmifera@SirafimsBrain/files/gemmifera@SirafimsBrain/lib/gemmiferaClipboard.js
 node --check gemmifera@SirafimsBrain/files/gemmifera@SirafimsBrain/lib/gemmiferaHistory.js
 python3 -m py_compile gemmifera@SirafimsBrain/files/gemmifera@SirafimsBrain/ClearHistory.py gemmifera@SirafimsBrain/files/gemmifera@SirafimsBrain/AboutIcon.py
+python3 -c 'import sys, xml.etree.ElementTree as ET; [ET.parse(p) for p in sys.argv[1:]]' gemmifera@SirafimsBrain/files/gemmifera@SirafimsBrain/icons/*.svg
 msgfmt -c -o /dev/null gemmifera@SirafimsBrain/files/gemmifera@SirafimsBrain/po/ru.po
 # remove __pycache__ created by py_compile
 ./validate-spice gemmifera@SirafimsBrain   # from cinnamon-spices-applets clone
@@ -436,6 +484,31 @@ Synthetic checks (2026-12-24, local cjs 6.6.9):
   - right click while history is open switches to context only (modal 1);
     left click while context is open switches to history only (modal 1);
     Escape closes everything (modal 0), no menu remained open or grabbed.
+- 1.0.1 icon and theme check on Cinnamon 6.6.9/X11 against Mint-Y-Dark:
+  - the three bundled SVG icons resolve from the applet `icons/` directory
+    (Cinnamon icon theme search path) and are rendered by `St.Icon` as
+    theme-coloured symbolic icons; `node --check` and XML parsing are clean;
+  - in the open menu every row reserves a 16 px pin-indicator slot; the
+    action buttons are 26x26 px icon buttons with 6 px spacing (pin icon
+    and trash icon, Russian tooltips/accessible names `Закрепить` and
+    `Удалить`); the long text row shows label 672 px and reduced action bin
+    instead of glued text buttons;
+  - pin state applied in place through the button's real `clicked` handler
+    (history pin methods stubbed in memory, no history or clipboard data
+    changed): row gets `gemmifera-pinned`, 14x14 pin indicator becomes
+    visible at the left, pin button switches to the unpin icon with
+    `gemmifera-action-pinned`, tooltip/accessible name becomes `Открепить`;
+    a second click restores the unpinned row and all classes/icons;
+  - logged warning for the local test only: the running Cinnamon process
+    still had the pre-1.0.1 `gemmiferaHistory` module cached from before
+    this edit, so the live session needs a Cinnamon restart before the
+    manual pin/delete/limit checks. A fresh Cinnamon load takes the current
+    library from `lib/`.
+
+Manual theme check still required: view the menu on a light Cinnamon theme
+(for example Mint-Y) and a coloured/dark theme to confirm the neutral
+translucent buttons, pinned tint and symbolic icons stay readable and
+that the theme's row hover highlight is unchanged.
 
 Full manual verification on the real computer (menu click/hover, pin and
 pin-limit notification, delete keeping the menu open, restore of

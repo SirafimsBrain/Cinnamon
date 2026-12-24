@@ -62,8 +62,11 @@ clipboard with one click.
   Memory-only history has a 64 MiB payload budget and evicts the oldest
   entries when it is reached
 - Each entry can be pinned so normal rotation never removes it, or deleted
-  individually from the menu; the buttons are on the right of each row and
-  pinned entries are listed first in the menu. At most history size - 1
+  individually from the menu; the action buttons on the right of each row
+  are icon buttons (a pin, an unpin pin with a slash and a trash can) with
+  tooltips. Pinned entries are listed first in the menu and are marked by a
+  pin icon at the left of the row and a subtle tinted background, so their
+  state is visible at a glance. At most history size - 1
   entries can be pinned (at least one free slot stays for new copies), so
   a fully pinned history still accepts new copies and the newest copy is
   never rotated out. Pinned entries are removed only by the hard ceiling
@@ -97,7 +100,11 @@ clipboard with one click.
 - Tabbed settings window: Settings (history, thumbnails, shortcuts),
   Display (count colours) and About (application icon and description)
 - Configurable keyboard shortcut to open or close the history
-- Uses the active Cinnamon theme for the menu, entries and preview panel
+- Uses the active Cinnamon theme for the menu, entries, preview panel and
+  action buttons; the bundled symbolic SVG action icons scale with the
+  interface (including HiDPI) and take the theme text colour, and the
+  applet styles use neutral translucent overlays so light, dark and
+  coloured Cinnamon themes stay readable
 - Localized interface: English (source and fallback) and Russian; other
   languages can be added by translators in the official Cinnamon Spices
   repository
