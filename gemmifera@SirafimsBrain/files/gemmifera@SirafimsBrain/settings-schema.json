@@ -83,7 +83,7 @@
         "type": "checkbox",
         "default": false,
         "description": "Keep history only in memory",
-        "tooltip": "Do not write the clipboard history to disk. Entries are kept in RAM only and are lost when Cinnamon closes. Switching this option clears the clipboard history."
+        "tooltip": "Do not write the clipboard history to disk. Entries are kept in RAM only and are lost when Cinnamon closes. Switching this option clears the clipboard history, including pinned entries."
     },
     "clear-history": {
         "type": "custom",
@@ -91,7 +91,7 @@
         "widget": "ClearHistory",
         "default": 0,
         "description": "Clear history",
-        "tooltip": "Remove all clipboard history entries, including stored originals and thumbnails."
+        "tooltip": "Remove all clipboard history entries, including pinned entries, stored originals and thumbnails."
     },
     "thumbnail-height": {
         "type": "spinbutton",

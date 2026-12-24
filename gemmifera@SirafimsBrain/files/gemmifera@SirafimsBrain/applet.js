@@ -68,13 +68,58 @@ class GemmiferaApplet extends Applet.IconApplet {
         this._watcher = null;
         this._destroyed = false;
         this._menuDirty = false;
+        this._toggleBusy = false;
+        this._lastToggleAt = -1000000;
 
         this._createBadges();
 
         this.menu = new Applet.AppletPopupMenu(this, orientation);
         this._menuManager.addMenu(this.menu);
+        // Both menus share this applet actor as their source actor and the
+        // same PopupMenuManager. While one of them holds the modal grab, the
+        // manager's enter-event/key-focus-in handler on the source actor calls
+        // _changeMenu() for the other menu. Any pointer motion over the icon
+        // (for example the jitter right after a right-click over RDP) then
+        // closes the context menu and opens this history menu instead, and
+        // both menus compete for the modal grab, which can block Cinnamon.
+        // The deliberate use of manager internals below, its rationales and
+        // the residual risk are documented in __doc.md section 6.1; it is a
+        // workaround until PopupMenuManager ignores enter events from a menu
+        // that has the same source actor as the active menu.
+        const manager = this._menuManager;
+        if (manager) {
+            try {
+                const managerSignals = manager._signals;
+                if (managerSignals && typeof managerSignals.disconnect === "function") {
+                    managerSignals.disconnect("enter-event", this.actor);
+                    managerSignals.disconnect("key-focus-in", this.actor);
+                } else {
+                    global.logError("Gemmifera: menu manager signal store is missing; relying on the _changeMenu guard");
+                }
+            } catch (e) {
+                global.logError("Gemmifera: could not disconnect menu hover-switching handlers: " + e.message);
+            }
+            try {
+                if (typeof manager._changeMenu === "function") {
+                    manager._changeMenu = function() {
+                        return false;
+                    };
+                }
+            } catch (e) {
+                global.logError("Gemmifera: could not disable menu switching: " + e.message);
+            }
+        }
         this.menu.connect("open-state-changed", (menu, open) => {
             if (open) {
+                // Mutual exclusion with the applet context menu: opening one
+                // menu directly does not close the other one in
+                // PopupMenuManager, so both could stay open over one grab.
+                // The manager's own open-state handler runs before this one
+                // (it was connected by addMenu() above), so the opening menu
+                // is already active and closing the other one keeps the grab.
+                if (this._applet_context_menu && this._applet_context_menu.isOpen) {
+                    this._applet_context_menu.close(true);
+                }
                 if (this._menuDirty) {
                     this._rebuildMenu();
                 }
@@ -82,7 +127,14 @@ class GemmiferaApplet extends Applet.IconApplet {
                 this._hidePreview();
             }
         });
-        this._buildMenuStructure();        this._buildMenuStructure();
+        if (this._applet_context_menu) {
+            this._applet_context_menu.connect("open-state-changed", (menu, open) => {
+                if (open && this.menu && this.menu.isOpen) {
+                    this.menu.close(true);
+                }
+            });
+        }
+        this._buildMenuStructure();
         this._createPreview();
 
         this._settings = new Settings.AppletSettings(this, metadata.uuid, instance_id);
@@ -105,7 +157,8 @@ class GemmiferaApplet extends Applet.IconApplet {
         // History store is shared between applet objects in this process.
         this._historyChangedBound = () => this._onHistoryChanged();
         this._history = HistoryStore.acquireHistory(
-            this._historySize(), this._historyChangedBound, this.memoryOnly === true);
+            this._historySize(), this._historyChangedBound, this.memoryOnly === true,
+            (reason) => this._onPinnedEvicted(reason));
         this._updateBadges();
 
         this._watcher = new Clipboard.ClipboardWatcher(
@@ -348,15 +401,62 @@ class GemmiferaApplet extends Applet.IconApplet {
         }
     }
 
-    _toggleMenu() {
-        if (this.menu.isOpen) {
-            this.menu.close(true);
+    _onPinnedEvicted(reason) {
+        if (this._destroyed) {
             return;
         }
-        // Rebuild while the menu is closed, so items are never replaced
-        // under the pointer or an active keyboard grab.
-        this._rebuildMenu();
-        this.menu.open(true);
+        if (reason === "memory") {
+            Main.notify(_("Pinned entry removed: memory limit reached"));
+        } else {
+            Main.notify(_("Pinned entry removed: history is full"));
+        }
+    }
+
+    _toggleMenu() {
+        // Serialize toggles. A left click and a right click landing within
+        // a few hundred milliseconds toggle two different Cinnamon menus
+        // (this history popup and the applet context menu) in the same
+        // event dispatch; both menus compete for the pointer grab held by
+        // PopupMenuManager, which can leave Cinnamon hung. The base class
+        // closes the context menu before a left click reaches us, but the
+        // hotkey path and a right click during our own open/close still
+        // race. Ignore re-entrant and too-fast repeat toggles instead. (The
+        // hover-switch half of this race is fixed in the constructor; see
+        // __doc.md section 6.1.)
+        const now = GLib.get_monotonic_time() / 1000;
+        if (this._toggleBusy || now - this._lastToggleAt < 250) {
+            return;
+        }
+        this._toggleBusy = true;
+        this._lastToggleAt = now;
+        try {
+            if (this._applet_context_menu && this._applet_context_menu.isOpen) {
+                this._applet_context_menu.close(true);
+            }
+            if (this.menu.isOpen) {
+                this.menu.close(true);
+            } else {
+                // Rebuild while the menu is closed, so items are never
+                // replaced under the pointer or an active keyboard grab.
+                this._menuDirty = false;
+                this._rebuildMenu();
+                this.menu.open(true);
+            }
+        } finally {
+            this._toggleBusy = false;
+        }
+    }
+
+    // Right-clicks arriving while our menu is still opening/closing are
+    // swallowed for a short window instead of opening the applet context
+    // menu on top of the history popup grab (see _toggleMenu). Every other
+    // button event goes through the base class unchanged.
+    _onButtonPressEvent(actor, event) {
+        if (event.get_button() === 3 &&
+            GLib.get_monotonic_time() / 1000 - this._lastToggleAt < 300) {
+            return true;
+        }
+        return super._onButtonPressEvent(actor, event);
     }
 
     _onClipboardContent(content) {
@@ -382,7 +482,11 @@ class GemmiferaApplet extends Applet.IconApplet {
         }
         this._items = [];
 
-        const entries = this._history.entries();
+        // Pinned entries are shown first without changing the stored order;
+        // Array.prototype.sort is stable, so the relative order inside both
+        // groups stays the same as in the history.
+        const entries = this._history.entries().slice()
+            .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
         if (entries.length === 0) {
             const empty = new PopupMenu.PopupMenuItem(_("Clipboard history is empty"), { reactive: false });
             empty.actor.add_style_class_name("popup-inactive-menu-item");
@@ -428,7 +532,10 @@ class GemmiferaApplet extends Applet.IconApplet {
             });
             label.set_style("max-width: 36em;");
             label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
-            item.addActor(label, { span: -1, expand: true });
+            // span: 1 (not -1): a child with span -1 takes all remaining
+            // width, so the action buttons must come after it as the last
+            // child with span -1.
+            item.addActor(label, { span: 1 });
             item.connect("active-changed", (menuItem, active) => {
                 // Standard Cinnamon menu dot marks the active entry on the
                 // left without becoming part of the stored clipboard text.
@@ -453,7 +560,7 @@ class GemmiferaApplet extends Applet.IconApplet {
             });
             label.set_style("max-width: 36em;");
             label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
-            item.addActor(label, { span: -1, expand: true });
+            item.addActor(label, { span: 1 });
             item.connect("active-changed", (menuItem, active) => {
                 menuItem.setShowDot(active);
                 if (!active && this._previewOwner === menuItem) {
@@ -475,7 +582,7 @@ class GemmiferaApplet extends Applet.IconApplet {
                 text: _("Image %d x %d").format(entry.width, entry.height),
                 y_align: Clutter.ActorAlign.CENTER,
             });
-            item.addActor(label, { span: -1, expand: true });
+            item.addActor(label, { span: 1 });
 
             if (entry.previewBytes && entry.previewBytes.length > 0) {
                 // Memory-only entry: no preview file exists, draw the
@@ -511,17 +618,31 @@ class GemmiferaApplet extends Applet.IconApplet {
         }
 
         // Per-entry actions. The buttons handle their own press events, so
-        // clicking one does not activate (restore) the item underneath.
+        // clicking one does not activate (restore) the item underneath. The
+        // action box is the last actor with span -1: PopupBaseMenuItem lays
+        // children out left to right, and a span -1 child takes all the
+        // remaining width, so anything added after it gets no width at all.
         const pinButton = new St.Button({
             label: entry.pinned ? _("Unpin") : _("Pin"),
             style_class: "button",
         });
         pinButton.connect("clicked", () => {
-            if (this._history && this._history.togglePinned(entry)) {
+            if (!this._history) {
+                return;
+            }
+            if (!entry.pinned && this._history.pinnedCount() >= this._history.maxPinned()) {
+                Main.notify(_("No free slots left for pinned entries"));
+                return;
+            }
+            if (this._history.togglePinned(entry)) {
                 pinButton.label = entry.pinned ? _("Unpin") : _("Pin");
+                if (entry.pinned) {
+                    item.actor.add_style_class_name("gemmifera-pinned");
+                } else {
+                    item.actor.remove_style_class_name("gemmifera-pinned");
+                }
             }
         });
-        item.addActor(pinButton, { span: 0 });
 
         const deleteButton = new St.Button({
             label: _("Delete"),
@@ -531,9 +652,22 @@ class GemmiferaApplet extends Applet.IconApplet {
             if (this._history && this._history.removeEntry(entry)) {
                 global.log("Gemmifera: clipboard entry deleted from the history menu");
             }
-            this.menu.close(true);
+            // Keep the menu open like the pin button does. The row is hidden
+            // in place and destroyed on the next rebuild, so the menu is not
+            // rebuilt under the pointer.
+            item.actor.hide();
+            this._markMenuDirty();
         });
-        item.addActor(deleteButton, { span: 0 });
+
+        const actions = new St.BoxLayout({ style_class: "gemmifera-actions" });
+        actions.add_actor(pinButton);
+        actions.add_actor(deleteButton);
+        const actionsBin = new St.Bin({ x_align: St.Align.END, child: actions });
+        item.addActor(actionsBin, { span: -1, expand: true, align: St.Align.END });
+
+        if (entry.pinned) {
+            item.actor.add_style_class_name("gemmifera-pinned");
+        }
 
         item.connect("activate", () => this._restoreEntry(entry));
         this._itemsBox.add_child(item.actor);

@@ -449,6 +449,8 @@ var History = class History {
         this._saveCancellable = null;
         this._destroyed = false;
         this._listeners = [];
+        this._onPinnedEvicted = (options && typeof options.onPinnedEvicted === "function") ?
+            options.onPinnedEvicted : null;
         if (onChanged) {
             this._listeners.push(onChanged);
         }
@@ -494,6 +496,23 @@ var History = class History {
         const index = this._listeners.indexOf(callback);
         if (index !== -1) {
             this._listeners.splice(index, 1);
+        }
+    }
+
+    // Called with "full" or "memory" when a pinned entry is evicted by the
+    // hard entry ceiling or the memory-only byte budget. The applet shows a
+    // notification, so a pinned entry never disappears silently.
+    setOnPinnedEvicted(callback) {
+        this._onPinnedEvicted = typeof callback === "function" ? callback : null;
+    }
+
+    _notifyPinnedEvicted(reason) {
+        if (this._onPinnedEvicted) {
+            try {
+                this._onPinnedEvicted(reason);
+            } catch (e) {
+                global.logError("Gemmifera: pinned eviction callback failed: " + e.message);
+            }
         }
     }
 
@@ -610,15 +629,35 @@ var History = class History {
         this._notifyChanged();
     }
 
-    // Pins or unpins an entry. Pinned entries are never removed by _trim(),
-    // so the history can exceed the configured limit when every entry is
-    // pinned. The flag is stored in the index (disk mode only).
+    pinnedCount() {
+        let count = 0;
+        for (const entry of this._items) {
+            if (entry.pinned) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    // Always keep at least one free slot (also when the history size is 1),
+    // so new copies still enter the history while entries are pinned.
+    maxPinned() {
+        return Math.max(1, this._limit - 1);
+    }
+
+    // Pins or unpins an entry. Pinned entries are never removed by the
+    // configured limit, but at most maxPinned() entries can be pinned so a
+    // new copy always has a free slot. The flag is stored in the index (disk
+    // mode only).
     setPinned(entry, pinned) {
         if (this._destroyed || !this.contains(entry)) {
             return false;
         }
         const value = pinned === true;
         if (!!entry.pinned === value) {
+            return false;
+        }
+        if (value && this.pinnedCount() >= this.maxPinned()) {
             return false;
         }
         entry.pinned = value;
@@ -1616,6 +1655,10 @@ var History = class History {
     // Inserts a finished async add at the position that matches the order in
     // which clipboard items arrived. Entries loaded from disk have no _order
     // and stay below new ones.
+    // Conservative memory estimate: text is counted at 2 bytes per code
+    // unit (ASCII strings may take 1 byte in SpiderMonkey), and the short
+    // preview string is not counted at all. Overestimating is intentional:
+    // the budget triggers earlier instead of letting RAM grow unnoticed.
     _entryMemBytes(entry) {
         let total = 0;
         if (typeof entry.text === "string") {
@@ -2069,7 +2112,11 @@ var History = class History {
     // memory-only byte budget. Pinned entries are never removed by the
     // configured limit, but the hard ceiling and the memory budget also
     // evict the oldest pinned entry when nothing else is left, so the index
-    // and RAM can never grow without bound.
+    // and RAM can never grow without bound; such an eviction is reported to
+    // the applet (notification) instead of happening silently.
+    // The newest entry at index 0 is never removed: otherwise a fully pinned
+    // history at the configured limit would delete every new copy at once
+    // and the applet would look broken.
     _trim() {
         let changed = false;
         const removeAt = (index) => {
@@ -2078,7 +2125,7 @@ var History = class History {
         };
         while (this._items.length > this._limit) {
             let removed = false;
-            for (let i = this._items.length - 1; i >= 0; i--) {
+            for (let i = this._items.length - 1; i >= 1; i--) {
                 if (!this._items[i].pinned) {
                     removeAt(i);
                     removed = true;
@@ -2091,7 +2138,7 @@ var History = class History {
         }
         while (this._items.length > MAX_LIMIT) {
             let removed = false;
-            for (let i = this._items.length - 1; i >= 0; i--) {
+            for (let i = this._items.length - 1; i >= 1; i--) {
                 if (!this._items[i].pinned) {
                     removeAt(i);
                     removed = true;
@@ -2101,6 +2148,7 @@ var History = class History {
             if (!removed) {
                 global.logWarning("Gemmifera: more than " + MAX_LIMIT +
                     " pinned entries; the oldest pinned entry was removed");
+                this._notifyPinnedEvicted("full");
                 removeAt(this._items.length - 1);
             }
         }
@@ -2109,9 +2157,10 @@ var History = class History {
             for (const entry of this._items) {
                 total += entry._memBytes || 0;
             }
-            while (total > MAX_MEMORY_BYTES && this._items.length > 0) {
+            while (total > MAX_MEMORY_BYTES && this._items.length > 1) {
                 let index = -1;
-                for (let i = this._items.length - 1; i >= 0; i--) {
+                let pinnedEvicted = false;
+                for (let i = this._items.length - 1; i >= 1; i--) {
                     if (!this._items[i].pinned) {
                         index = i;
                         break;
@@ -2119,6 +2168,11 @@ var History = class History {
                 }
                 if (index === -1) {
                     index = this._items.length - 1;
+                    pinnedEvicted = true;
+                }
+                if (pinnedEvicted) {
+                    global.logWarning("Gemmifera: memory budget reached with only pinned entries; the oldest pinned entry was removed");
+                    this._notifyPinnedEvicted("memory");
                 }
                 total -= this._items[index]._memBytes || 0;
                 removeAt(index);
@@ -2280,14 +2334,18 @@ var History = class History {
 let _sharedHistory = null;
 let _sharedRefs = 0;
 
-function acquireHistory(limit, onChanged, memoryOnly) {
+function acquireHistory(limit, onChanged, memoryOnly, onPinnedEvicted) {
     if (!_sharedHistory) {
-        _sharedHistory = new History(limit, null, { memoryOnly: memoryOnly === true });
+        _sharedHistory = new History(limit, null, {
+            memoryOnly: memoryOnly === true,
+            onPinnedEvicted: onPinnedEvicted,
+        });
     } else {
         _sharedHistory.setLimit(limit);
         if (memoryOnly === true || memoryOnly === false) {
             _sharedHistory.setMemoryOnly(memoryOnly);
         }
+        _sharedHistory.setOnPinnedEvicted(onPinnedEvicted);
     }
     _sharedRefs++;
     if (onChanged) {
