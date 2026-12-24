@@ -1,0 +1,43 @@
+/* Gemmifera applet styles. Cinnamon loads this file into the active theme,
+ * so standard theme colours and classes stay in effect. Only neutral
+ * translucent grey overlays are used here: they work on light, dark and
+ * coloured Cinnamon themes without hardcoding a theme palette. */
+
+.gemmifera-preview {
+    padding: 4px;
+    min-width: 0;
+    border-radius: 8px;
+}
+
+.gemmifera-actions {
+    spacing: 6px;
+}
+
+.gemmifera-action-button {
+    padding: 4px;
+    border-radius: 4px;
+    border: 1px solid rgba(127, 127, 127, 0.22);
+    background-color: rgba(127, 127, 127, 0.12);
+}
+
+.gemmifera-action-button:hover {
+    background-color: rgba(127, 127, 127, 0.26);
+}
+
+.gemmifera-action-button:active {
+    background-color: rgba(127, 127, 127, 0.38);
+}
+
+.gemmifera-action-button.gemmifera-action-pinned {
+    background-color: rgba(127, 127, 127, 0.28);
+}
+
+/* Pinned row: besides the symbolic pin marker in theme text colour, a
+ * subtle neutral tint fades from left to right. It is translucent, so the
+ * theme row background and its hover/active highlight stay visible under
+ * it. */
+.popup-menu-item.gemmifera-pinned {
+    background-gradient-direction: horizontal;
+    background-gradient-start: rgba(127, 127, 127, 0.30);
+    background-gradient-end: rgba(127, 127, 127, 0.0);
+}

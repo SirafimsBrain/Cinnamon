@@ -13,7 +13,9 @@ const GLib = imports.gi.GLib;
 const St = imports.gi.St;
 const Clutter = imports.gi.Clutter;
 const Pango = imports.gi.Pango;
+const Atk = imports.gi.Atk;
 const Main = imports.ui.main;
+const Tooltips = imports.ui.tooltips;
 
 let _ = function(str) {
     return str;
@@ -228,11 +230,10 @@ class GemmiferaApplet extends Applet.IconApplet {
 
     _createPreview() {
         // Theme classes menu/popup-menu-content provide the active theme
-        // background, text colour, border and shadow. Inline style keeps the
-        // panel compact and independent of the theme's menu padding/min-width.
+        // background, text colour, border and shadow. The compact geometry
+        // (padding/min-width/border-radius) is in stylesheet.css.
         this._preview = new St.Bin({
             style_class: "menu popup-menu-content gemmifera-preview",
-            style: "padding: 4px; min-width: 0; border-radius: 8px;",
             reactive: false,
             visible: false,
         });
@@ -512,6 +513,33 @@ class GemmiferaApplet extends Applet.IconApplet {
         }
     }
 
+    // Icon-only action button. The icon is a bundled symbolic SVG (see
+    // icons/), recoloured by St.Icon with the current theme foreground
+    // colour; the accessible name and tooltip carry the localized action
+    // text. The button handles its own press events, so clicking it does
+    // not activate the history row underneath.
+    _createActionButton(iconName, label, onClick) {
+        const icon = new St.Icon({
+            icon_name: iconName,
+            icon_type: St.IconType.SYMBOLIC,
+            icon_size: 16,
+            style_class: "gemmifera-action-icon",
+        });
+        const button = new St.Button({
+            style_class: "gemmifera-action-button",
+            child: icon,
+            reactive: true,
+            can_focus: true,
+            track_hover: true,
+            accessible_role: Atk.Role.BUTTON,
+        });
+        button.set_accessible_name(label);
+        button._icon = icon;
+        button._tooltip = new Tooltips.Tooltip(button, label);
+        button.connect("clicked", onClick);
+        return button;
+    }
+
     _addEntryItem(entry) {
         const item = new PopupMenu.PopupBaseMenuItem({ focusOnHover: true });
         item._destroyed = false;
@@ -521,6 +549,25 @@ class GemmiferaApplet extends Applet.IconApplet {
                 this._hidePreview();
             }
         });
+
+        // Pinned state indicator: a symbolic pin at the left of the row in a
+        // reserved 16 px slot. The slot keeps its width for unpinned rows, so
+        // pinning an entry in place does not shift the row content.
+        const pinIndicatorIcon = new St.Icon({
+            icon_name: "gemmifera-pin",
+            icon_type: St.IconType.SYMBOLIC,
+            icon_size: 14,
+            visible: entry.pinned === true,
+        });
+        const pinIndicator = new St.Bin({
+            width: 16,
+            height: 16,
+            x_align: St.Align.MIDDLE,
+            y_align: St.Align.MIDDLE,
+            style_class: "gemmifera-pin-indicator",
+            child: pinIndicatorIcon,
+        });
+        item.addActor(pinIndicator, { span: 1 });
 
         if (entry.kind === "text") {
             const label = new St.Label({
@@ -622,42 +669,55 @@ class GemmiferaApplet extends Applet.IconApplet {
         // action box is the last actor with span -1: PopupBaseMenuItem lays
         // children out left to right, and a span -1 child takes all the
         // remaining width, so anything added after it gets no width at all.
-        const pinButton = new St.Button({
-            label: entry.pinned ? _("Unpin") : _("Pin"),
-            style_class: "button",
-        });
-        pinButton.connect("clicked", () => {
-            if (!this._history) {
-                return;
-            }
-            if (!entry.pinned && this._history.pinnedCount() >= this._history.maxPinned()) {
-                Main.notify(_("No free slots left for pinned entries"));
-                return;
-            }
-            if (this._history.togglePinned(entry)) {
-                pinButton.label = entry.pinned ? _("Unpin") : _("Pin");
-                if (entry.pinned) {
-                    item.actor.add_style_class_name("gemmifera-pinned");
-                } else {
-                    item.actor.remove_style_class_name("gemmifera-pinned");
+        // The action buttons are icon-only symbolic SVGs; their localized
+        // names live in the tooltip and accessible name.
+        const pinButton = this._createActionButton(
+            entry.pinned ? "gemmifera-unpin" : "gemmifera-pin",
+            entry.pinned ? _("Unpin") : _("Pin"),
+            () => {
+                if (!this._history) {
+                    return;
                 }
-            }
-        });
+                if (!entry.pinned && this._history.pinnedCount() >= this._history.maxPinned()) {
+                    Main.notify(_("No free slots left for pinned entries"));
+                    return;
+                }
+                if (this._history.togglePinned(entry)) {
+                    const pinned = entry.pinned === true;
+                    const label = pinned ? _("Unpin") : _("Pin");
+                    pinButton.set_accessible_name(label);
+                    if (pinButton._tooltip) {
+                        pinButton._tooltip.set_text(label);
+                    }
+                    pinButton._icon.set_icon_name(pinned ? "gemmifera-unpin" : "gemmifera-pin");
+                    if (pinned) {
+                        pinButton.add_style_class_name("gemmifera-action-pinned");
+                        item.actor.add_style_class_name("gemmifera-pinned");
+                        pinIndicatorIcon.show();
+                    } else {
+                        pinButton.remove_style_class_name("gemmifera-action-pinned");
+                        item.actor.remove_style_class_name("gemmifera-pinned");
+                        pinIndicatorIcon.hide();
+                    }
+                }
+            });
+        if (entry.pinned) {
+            pinButton.add_style_class_name("gemmifera-action-pinned");
+        }
 
-        const deleteButton = new St.Button({
-            label: _("Delete"),
-            style_class: "button",
-        });
-        deleteButton.connect("clicked", () => {
-            if (this._history && this._history.removeEntry(entry)) {
-                global.log("Gemmifera: clipboard entry deleted from the history menu");
-            }
-            // Keep the menu open like the pin button does. The row is hidden
-            // in place and destroyed on the next rebuild, so the menu is not
-            // rebuilt under the pointer.
-            item.actor.hide();
-            this._markMenuDirty();
-        });
+        const deleteButton = this._createActionButton(
+            "gemmifera-delete",
+            _("Delete"),
+            () => {
+                if (this._history && this._history.removeEntry(entry)) {
+                    global.log("Gemmifera: clipboard entry deleted from the history menu");
+                }
+                // Keep the menu open like the pin button does. The row is
+                // hidden in place and destroyed on the next rebuild, so the
+                // menu is not rebuilt under the pointer.
+                item.actor.hide();
+                this._markMenuDirty();
+            });
 
         const actions = new St.BoxLayout({ style_class: "gemmifera-actions" });
         actions.add_actor(pinButton);
