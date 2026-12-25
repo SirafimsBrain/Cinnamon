@@ -8,11 +8,11 @@ of the applet package and is not sent to Cinnamon Spices.
 
 - UUID: `gemmifera@SirafimsBrain`
 - Name: Gemmifera
-- Version: 1.0.2 (bugfix release after 1.0.0 review: fixes review defects
-  B1-B7, removes the `_changeMenu` override; upstream fix proposed in
-  `linuxmint/cinnamon#14306` / PR #14307). Version 1.0.1 was a development
-  review build only: it was never tagged or published, and its fixes are
-  included in 1.0.2.
+- Version: 1.0.3 (visual cleanup of the history menu on top of 1.0.2).
+  Version 1.0.2 fixed review defects B1-B7, removed the `_changeMenu`
+  override and proposed the upstream fix in `linuxmint/cinnamon#14306` /
+  PR #14307. Version 1.0.1 was a development review build only: it was never
+  tagged or published, and its fixes are included in 1.0.2.
 - License: GPL-3.0 (`info.json` and `files/<UUID>/LICENSE`)
 - Type: Cinnamon applet, `max-instances: 1`
 - Tested target: LMDE 7, Cinnamon 6.6.9, X11
@@ -185,14 +185,20 @@ Memory-only image entries keep PNG preview bytes and are drawn with
   max-height: `PopupMenu.setMaxHeight()` bounds the menu actor from the
   monitor and panel height, and the scroll view uses `y_expand`/`y_fill`
   so it fills that height and scrolls only when the rows exceed it.
-- History rows are `PopupBaseMenuItem`s. Each row starts with a fixed
-  16 px indicator slot (`St.Bin`, `span: 1`) holding a `gemmifera-pin`
-  symbolic icon that is shown only for pinned rows; the slot keeps its
-  width for unpinned rows so pinning in place does not shift the content.
-  For a text, files or opaque row the row then has `label` with `span: 1`;
-  for an image row it has `thumbBin` with `span: 0` plus `label` with
-  `span: 1`. The icon action buttons (pin/unpin and delete) are placed in a
-  horizontal `St.BoxLayout` (`gemmifera-actions`, 6 px spacing) inside an
+- History rows are `PopupBaseMenuItem`s. Each row starts with one
+  fixed-width `St.Bin` (`span: 0`) of width `round(thumbnailHeight * 16 / 9)`,
+  so every label starts at the same column regardless of kind. Image rows
+  give that bin the full thumbnail height and load the thumbnail; text,
+  files and opaque rows keep it compact (24 px) and put a centred theme
+  symbolic icon in it (`insert-text-symbolic`, `folder-symbolic` or
+  `text-x-generic-symbolic`, 16-24 px by thumbnail height). Text and
+  type-labelled rows share one label branch (`span: 1`, `x_expand: true`,
+  `max-width: 22em`, ellipsized); this bounded width keeps the menu compact
+  instead of letting a single long URL or paragraph stretch it across the
+  screen. Image dimensions use the `gemmifera-meta` style class
+  (`font-size: 0.9em; opacity: 0.75`, inherited theme colour). The icon
+  action buttons (pin/unpin and delete) are placed in a horizontal
+  `St.BoxLayout` (`gemmifera-actions`, 4 px spacing) inside an
   `St.Bin(x_align: END)` which is added **last** with
   `span: -1, align: END`. `PopupBaseMenuItem` lays children out left to
   right and gives a `span: -1` child all remaining width (clipping later
@@ -200,7 +206,11 @@ Memory-only image entries keep PNG preview bytes and are drawn with
 - Action buttons are icon-only (`_createActionButton`): a 16 px symbolic
   `St.Icon` inside `St.Button` with class `gemmifera-action-button`, an
   accessible name and a standard Cinnamon tooltip carrying the localized
-  `Pin` / `Unpin` / `Delete` text. Tooltips are created lazily on the first
+  `Pin` / `Unpin` / `Delete` text. In `stylesheet.css` the button is
+  transparent with a transparent border at rest and shows a neutral
+  translucent overlay only on hover/press (and a subtle tint while pinned),
+  so a long menu does not display two boxed buttons per row. Tooltips are
+  created lazily on the first
   hover (`notify::hover`), so a 100-entry menu does not allocate 200
   `Gio.Settings` instances on every rebuild; an existing tooltip text is
   updated in place when the pin state changes. The icons are bundled SVGs in
@@ -211,14 +221,13 @@ Memory-only image entries keep PNG preview bytes and are drawn with
 - Pinned entries are shown first in the menu; only the display array is
   sorted (stable sort on a copy), the stored order is unchanged. A pinned
   row has the `gemmifera-pinned` style class (theme-independent neutral
-  translucent left-to-right background tint), its left indicator icon is
-  visible, and its pin button shows the unpin icon with the
-  `gemmifera-action-pinned` class.
+  translucent left-to-right background tint), and its pin button shows the
+  slashed unpin icon with the `gemmifera-action-pinned` class. The former
+  duplicate left pin indicator was removed in 1.0.3.
 - Pin button checks the free slot limit (`pinnedCount() < maxPinned()`) and
   shows `No free slots left for pinned entries` when full; otherwise it
   toggles the flag and updates its icon, tooltip/accessible name, pinned
-  style class, row style class and left indicator in place; it does not
-  rebuild the open menu.
+  style class and row style class in place; it does not rebuild the open menu.
 - Delete keeps the menu open (same as pin), removes the row from `_items`
   immediately and destroys its actor in an idle callback (after the
   button's signal handler returns), so the row leaves `_itemsBox`/
@@ -449,7 +458,7 @@ step (only Mint-Y-Dark was checked on this computer).
   `text/plain;charset=utf-8`, images as PNG, files as a copy file list);
   legacy clients that understand only `STRING` cannot paste restored
   text.
-- Cinnamon 6.8 / Wayland is not tested and is not claimed for 1.0.2.
+- Cinnamon 6.8 / Wayland is not tested and is not claimed for 1.0.3.
 
 ## 9. Review and release compliance summary
 
@@ -595,6 +604,21 @@ Synthetic checks (2026-12-24, local cjs 6.6.9):
     filed with the stack trace and the 4-line guard for
     `PopupMenuManager._onMenuSourceEnter()`; rejected alternatives recorded
     in section 6.1.
+- Visual cleanup (2026-12-25, 1.0.3) on Cinnamon 6.6.9/X11:
+  - `.gemmifera-action-button` is now transparent at rest (transparent
+    border, hover/press/pinned overlays only); removed the duplicate left
+    pin indicator, added a fixed-width 16:9 icon slot on every row with a
+    centred theme symbolic type icon for text/files/opaque rows, kept full
+    thumbnail height on image rows only, reduced label `max-width` from
+    36em to 22em, added `.gemmifera-meta` for the image dimensions label
+    and reduced `.gemmifera-preview` padding from 4px to 3px;
+  - measured on the live menu before/after through LookingGlass `Eval`:
+    width 871 px -> 677 px, all label left edges aligned at x=137, text
+    rows stayed 40 px and image rows 62 px; hover tooltip and button
+    overlay, pin/unpin in place (no duplicate left pin) and unpin back to
+    0 pinned verified with XTest; no applet errors;
+  - `node --check`, `git diff --check` and `validate-spice` clean; no new
+    translated strings, so `po/` needed no updates.
 
 Manual theme check still required: view the menu on a light Cinnamon theme
 (for example Mint-Y) and a coloured/dark theme to confirm the neutral
@@ -612,7 +636,7 @@ are cleared), and start Cinnamon with an index holding 20 pinned entries
 at limit 10 (11 oldest pinned flags are cleared with one warning and the
 index is rewritten). After the manual test the gemmifera commits are
 cherry-picked from `dev` to `main`, a release commit and annotated tag
-`gemmifera@1.0.2` are created on `main`, and the old tag
+`gemmifera@1.0.3` are created on `main`, and the old tag
 `gemmifera@1.0.0` must not be moved silently. Version 1.0.1 was a
 development review build only: it was never tagged or published, and its
 fixes are part of 1.0.2.
