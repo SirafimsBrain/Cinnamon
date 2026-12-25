@@ -9,7 +9,7 @@
 // rebuilds and index saves never touch large clipboard payloads.
 // When the "Keep history only in memory" setting is enabled, no payloads or
 // index are written to disk at all: entries keep their full text, image bytes
-// and preview pixbuf in RAM and are lost when the Cinnamon process ends.
+// and preview PNG bytes in RAM and are lost when the Cinnamon process ends.
 // All file content reads, writes and deletes are asynchronous through the
 // GLib main loop, large payload checksums are computed in small idle chunks,
 // and clipboard items are processed one at a time from a queue. The Cinnamon
@@ -432,11 +432,8 @@ var History = class History {
     constructor(limit, onChanged, options) {
         this._limit = _clampLimit(limit);
         this._items = [];
-        this._counter = 0;
         this._order = 0;
         this._generation = 0;
-        this._storageGeneration = 0;
-        this._converting = false;
         this._memoryOnly = !!(options && options.memoryOnly);
         this._jobs = [];
         this._jobRunning = false;
@@ -703,7 +700,6 @@ var History = class History {
             return false;
         }
         this._generation++;
-        this._storageGeneration++;
         this._jobs = [];
         if (this._saveTimer) {
             GLib.source_remove(this._saveTimer);
@@ -746,16 +742,14 @@ var History = class History {
             return false;
         }
         limit = _clampLimit(limit);
-        if (limit === this._limit) {
-            return false;
-        }
+        const changed = limit !== this._limit;
         this._limit = limit;
-        if (!this._trim()) {
-            return false;
+        this._trim();
+        if (changed) {
+            this._scheduleSave();
+            this._notifyChanged();
         }
-        this._scheduleSave();
-        this._notifyChanged();
-        return true;
+        return changed;
     }
 
     clear() {
@@ -763,7 +757,6 @@ var History = class History {
             return;
         }
         this._generation++;
-        this._storageGeneration++;
         this._jobs = [];
         for (const entry of this._items) {
             this._unlink(entry);
@@ -774,45 +767,6 @@ var History = class History {
         this._cleanDirectoryAsync(this._textsDir, null);
         this._scheduleSave();
         this._notifyChanged();
-    }
-
-    // Reads the full text of an entry for restoring it: from the in-memory
-    // payload when present, otherwise from its texts/ file. The callback
-    // receives null when the entry is no longer in the history (removed by
-    // rotation or a clear while the menu was open), so callers must not
-    // promote a stale entry afterwards.
-    readText(entry, callback) {
-        if (this._destroyed || !this.contains(entry)) {
-            callback(null);
-            return;
-        }
-        if (typeof entry.text === "string") {
-            callback(entry.text);
-            return;
-        }
-        if (!_isSafeName(entry.textName)) {
-            callback(null);
-            return;
-        }
-        const path = GLib.build_filenamev([this._textsDir, entry.textName]);
-        if (!_isUnderDir(this._textsDir, path)) {
-            callback(null);
-            return;
-        }
-        _readContentsAsync(path, (error, contents) => {
-            if (this._destroyed) {
-                callback(null);
-                return;
-            }
-            if (error) {
-                if (!_isNotFound(error)) {
-                    global.logError("Gemmifera: could not read the stored text: " + error.message);
-                }
-                callback(null);
-                return;
-            }
-            callback(_decodeTextBytes(contents));
-        });
     }
 
     // Reads the stored text payload bytes verbatim for restoring through
@@ -967,23 +921,6 @@ var History = class History {
         });
     }
 
-    // Starts the pending index write now instead of waiting for the debounce
-    // timer. The write itself is asynchronous.
-    flush() {
-        if (this._saveTimer) {
-            GLib.source_remove(this._saveTimer);
-            this._saveTimer = 0;
-        }
-        if (this._memoryOnly || !this._loaded || !this._dirty) {
-            return;
-        }
-        if (this._saving) {
-            this._saveAgain = true;
-            return;
-        }
-        this._saveNow();
-    }
-
     // Stops all pending work and starts the last pending index write. The
     // write completes asynchronously while Cinnamon keeps running; no
     // synchronous file I/O is done on the main loop.
@@ -1010,6 +947,7 @@ var History = class History {
                 }
             });
         }
+        this.setOnPinnedEvicted(null);
         this._destroyed = true;
         this._generation++;
         this._jobs = [];
@@ -1021,7 +959,7 @@ var History = class History {
             return false;
         }
         if (this._jobs.length >= MAX_PENDING_JOBS) {
-            global.logError("Gemmifera: clipboard history queue is full; item skipped");
+            global.logWarning("Gemmifera: clipboard history queue is full; item skipped");
             return false;
         }
         this._jobs.push(job);
@@ -1878,6 +1816,29 @@ var History = class History {
             }
             this._loaded = true;
             this._trim();
+            // The index is user-editable data: enforce the same pin limit
+            // on load as setPinned() does at runtime. Clear the oldest extra
+            // pinned flags first, then trim the now-unpinned entries.
+            let pinned = 0;
+            for (const entry of this._items) {
+                if (entry.pinned) {
+                    pinned++;
+                }
+            }
+            const allowedPinned = this.maxPinned();
+            if (pinned > allowedPinned) {
+                let excess = pinned - allowedPinned;
+                for (let i = this._items.length - 1; i >= 0 && excess > 0; i--) {
+                    if (this._items[i].pinned) {
+                        this._items[i].pinned = false;
+                        excess--;
+                    }
+                }
+                global.logWarning("Gemmifera: " + (pinned - allowedPinned) +
+                    " pinned entries exceed the history size; extra pinned flags were cleared");
+                needsSave = true;
+                this._trim();
+            }
 
             const keepOriginals = Object.create(null);
             const keepThumbnails = Object.create(null);

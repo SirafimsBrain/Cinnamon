@@ -10,7 +10,7 @@
 // and some apps offer both when an image is copied. Comparison for classification uses the normalized base
 // MIME (before ';', trimmed, lower-cased), so "text/plain; charset=utf-8"
 // and "TEXT/PLAIN" match; transfer_async() always receives the original
-// MIME string returned by get_mimetypes(). See ../../__doc.md section 4.8.
+// MIME string returned by get_mimetypes().
 
 const Gio = imports.gi.Gio;
 const GLib = imports.gi.GLib;

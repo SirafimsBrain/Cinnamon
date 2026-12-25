@@ -2,7 +2,7 @@
 // Tracks clipboard changes through Meta.Selection, keeps a persistent
 // text and image history, shows it in a left-click popup menu and restores
 // a chosen entry. Counts of text and image entries are drawn over the
-// panel icon. See ../../__doc.md for the technical description.
+// panel icon.
 
 const Applet = imports.ui.applet;
 const PopupMenu = imports.ui.popupMenu;
@@ -44,7 +44,7 @@ function _clampHistorySize(value) {
 
 function _cssColor(value, fallback) {
     const color = String(value || "").trim();
-    if (/^#[0-9a-fA-F]{3,8}$/.test(color)) {
+    if (/^#[0-9a-fA-F]{6}$/.test(color)) {
         return color;
     }
     if (/^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(\s*,\s*(0|1|0?\.\d+))?\s*\)$/.test(color)) {
@@ -84,10 +84,11 @@ class GemmiferaApplet extends Applet.IconApplet {
         // (for example the jitter right after a right-click over RDP) then
         // closes the context menu and opens this history menu instead, and
         // both menus compete for the modal grab, which can block Cinnamon.
-        // The deliberate use of manager internals below, its rationales and
-        // the residual risk are documented in __doc.md section 6.1; it is a
-        // workaround until PopupMenuManager ignores enter events from a menu
-        // that has the same source actor as the active menu.
+        // Disconnecting only these two handlers on this applet's own manager
+        // removes the hover-switch path without overriding any core method.
+        // This workaround can be removed once Cinnamon's PopupMenuManager
+        // ignores enter events from a menu that shares the active menu's
+        // source actor (proposed upstream).
         const manager = this._menuManager;
         if (manager) {
             try {
@@ -96,19 +97,10 @@ class GemmiferaApplet extends Applet.IconApplet {
                     managerSignals.disconnect("enter-event", this.actor);
                     managerSignals.disconnect("key-focus-in", this.actor);
                 } else {
-                    global.logError("Gemmifera: menu manager signal store is missing; relying on the _changeMenu guard");
+                    global.logError("Gemmifera: menu manager signal store is missing; hover-switching guard inactive");
                 }
             } catch (e) {
                 global.logError("Gemmifera: could not disconnect menu hover-switching handlers: " + e.message);
-            }
-            try {
-                if (typeof manager._changeMenu === "function") {
-                    manager._changeMenu = function() {
-                        return false;
-                    };
-                }
-            } catch (e) {
-                global.logError("Gemmifera: could not disable menu switching: " + e.message);
             }
         }
         this.menu.connect("open-state-changed", (menu, open) => {
@@ -180,9 +172,14 @@ class GemmiferaApplet extends Applet.IconApplet {
     }
 
     _buildMenuStructure() {
+        // No fixed max-height is set here: PopupMenu.setMaxHeight() bounds
+        // the menu actor from the monitor and panel height, and the scroll
+        // view fills the remaining menu height (y_expand/y_fill) only when
+        // the rows exceed it.
         this._scrollBox = new St.ScrollView({
             x_fill: true,
-            y_fill: false,
+            y_fill: true,
+            y_expand: true,
             y_align: St.Align.START,
             style_class: "vfade",
         });
@@ -420,10 +417,11 @@ class GemmiferaApplet extends Applet.IconApplet {
         // event dispatch; both menus compete for the pointer grab held by
         // PopupMenuManager, which can leave Cinnamon hung. The base class
         // closes the context menu before a left click reaches us, but the
-        // hotkey path and a right click during our own open/close still
-        // race. Ignore re-entrant and too-fast repeat toggles instead. (The
-        // hover-switch half of this race is fixed in the constructor; see
-        // __doc.md section 6.1.)
+        // hotkey path and re-entrant helper calls still race. Ignore
+        // re-entrant and too-fast repeat toggles instead. A right click while
+        // this menu is open closes it synchronously in _onButtonPressEvent()
+        // before the base class opens the context menu. (The hover-switch
+        // half of this race is fixed in the constructor.)
         const now = GLib.get_monotonic_time() / 1000;
         if (this._toggleBusy || now - this._lastToggleAt < 250) {
             return;
@@ -448,14 +446,14 @@ class GemmiferaApplet extends Applet.IconApplet {
         }
     }
 
-    // Right-clicks arriving while our menu is still opening/closing are
-    // swallowed for a short window instead of opening the applet context
-    // menu on top of the history popup grab (see _toggleMenu). Every other
-    // button event goes through the base class unchanged.
+    // A right-click on the panel icon while the history menu is open closes
+    // the history menu synchronously (no animation, so the grab is released
+    // before the base class runs) and then lets the base class open the
+    // standard applet context menu. Without this, both menus could stay open
+    // over one pointer grab. Other button events go through unchanged.
     _onButtonPressEvent(actor, event) {
-        if (event.get_button() === 3 &&
-            GLib.get_monotonic_time() / 1000 - this._lastToggleAt < 300) {
-            return true;
+        if (event.get_button() === 3 && this.menu && this.menu.isOpen) {
+            this.menu.close(false);
         }
         return super._onButtonPressEvent(actor, event);
     }
@@ -476,6 +474,9 @@ class GemmiferaApplet extends Applet.IconApplet {
     }
 
     _rebuildMenu() {
+        if (!this._history) {
+            return;
+        }
         this._menuDirty = false;
         this._hidePreview();
         for (const item of this._items) {
@@ -503,11 +504,8 @@ class GemmiferaApplet extends Applet.IconApplet {
             return;
         }
 
-        // Keep the scrollable history within the monitor height.
-        const monitor = Main.layoutManager.findMonitorForActor(this.actor);
-        const maxHeight = Math.floor((monitor.height - 140) / global.ui_scale);
-        this._scrollBox.style = "max-height: " + Math.max(120, maxHeight) + "px;";
-
+        // The menu's own max-height (PopupMenu.setMaxHeight) bounds the
+        // list; the scroll view expands into that height and scrolls.
         for (const entry of entries) {
             this._addEntryItem(entry);
         }
@@ -535,7 +533,16 @@ class GemmiferaApplet extends Applet.IconApplet {
         });
         button.set_accessible_name(label);
         button._icon = icon;
-        button._tooltip = new Tooltips.Tooltip(button, label);
+        button._tooltip = null;
+        button._tooltipText = label;
+        // Create the tooltip on first hover: each Tooltips.Tooltip creates a
+        // Gio.Settings instance, and a full menu can have up to 200 buttons
+        // that would otherwise recreate those settings on every rebuild.
+        button.connect("notify::hover", () => {
+            if (!button._tooltip) {
+                button._tooltip = new Tooltips.Tooltip(button, button._tooltipText);
+            }
+        });
         button.connect("clicked", onClick);
         return button;
     }
@@ -686,6 +693,7 @@ class GemmiferaApplet extends Applet.IconApplet {
                     const pinned = entry.pinned === true;
                     const label = pinned ? _("Unpin") : _("Pin");
                     pinButton.set_accessible_name(label);
+                    pinButton._tooltipText = label;
                     if (pinButton._tooltip) {
                         pinButton._tooltip.set_text(label);
                     }
@@ -712,10 +720,21 @@ class GemmiferaApplet extends Applet.IconApplet {
                 if (this._history && this._history.removeEntry(entry)) {
                     global.log("Gemmifera: clipboard entry deleted from the history menu");
                 }
-                // Keep the menu open like the pin button does. The row is
-                // hidden in place and destroyed on the next rebuild, so the
-                // menu is not rebuilt under the pointer.
-                item.actor.hide();
+                // Keep the menu open like the pin button does. Remove the
+                // row from the bookkeeping now and destroy its actor from an
+                // idle callback (after the button's signal handler returns),
+                // so the row no longer takes part in the menu column widths
+                // and the menu is not rebuilt under the pointer.
+                const index = this._items.indexOf(item);
+                if (index !== -1) {
+                    this._items.splice(index, 1);
+                }
+                GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+                    if (!this._destroyed && !item._destroyed) {
+                        item.destroy();
+                    }
+                    return GLib.SOURCE_REMOVE;
+                });
                 this._markMenuDirty();
             });
 
@@ -1031,8 +1050,9 @@ class GemmiferaApplet extends Applet.IconApplet {
             this.menu = null;
         }
         // The history stays on disk between Cinnamon sessions. Releasing the
-        // shared store flushes the pending index synchronously and cancels
-        // queued work when the last applet object in the process is gone.
+        // shared store starts the last pending index write asynchronously and
+        // cancels queued work when the last applet object in the process is
+        // gone.
         if (this._history) {
             HistoryStore.releaseHistory(this._history, this._historyChangedBound);
             this._history = null;
