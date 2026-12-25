@@ -557,34 +557,44 @@ class GemmiferaApplet extends Applet.IconApplet {
             }
         });
 
-        // Pinned state indicator: a symbolic pin at the left of the row in a
-        // reserved 16 px slot. The slot keeps its width for unpinned rows, so
-        // pinning an entry in place does not shift the row content.
-        const pinIndicatorIcon = new St.Icon({
-            icon_name: "gemmifera-pin",
-            icon_type: St.IconType.SYMBOLIC,
-            icon_size: 14,
-            visible: entry.pinned === true,
-        });
-        const pinIndicator = new St.Bin({
-            width: 16,
-            height: 16,
+        // One fixed-width icon slot at the left of every row keeps the label
+        // column aligned for all entry kinds: thumbnails for images, a small
+        // symbolic type icon for the other kinds. Only image rows use the full
+        // thumbnail height, so text rows stay compact. Pinned state is shown
+        // by the row tint and the unpin button, with no second pin ornament.
+        const boxHeight = this._thumbnailHeight();
+        const boxWidth = Math.round(boxHeight * 16 / 9);
+        const iconBin = new St.Bin({
+            width: boxWidth,
             x_align: St.Align.MIDDLE,
             y_align: St.Align.MIDDLE,
-            style_class: "gemmifera-pin-indicator",
-            child: pinIndicatorIcon,
         });
-        item.addActor(pinIndicator, { span: 1 });
+        item.addActor(iconBin, { span: 0 });
 
-        if (entry.kind === "text") {
+        if (entry.kind === "text" || entry.kind === "files" || entry.kind === "opaque") {
+            iconBin.set_child(new St.Icon({
+                icon_name: entry.kind === "text" ? "insert-text-symbolic" :
+                    (entry.kind === "files" ? "folder-symbolic" : "text-x-generic-symbolic"),
+                icon_type: St.IconType.SYMBOLIC,
+                icon_size: Math.min(24, Math.max(16, Math.round(boxHeight / 2))),
+            }));
+            const labelText = entry.kind === "text" ?
+                (entry.preview || "") :
+                (entry.kind === "files" ?
+                    _("%d files: %s").format(entry.length || 0, entry.preview || "") :
+                    (entry.preview ? _("%s — %s").format(entry.mime || "", entry.preview) :
+                        (entry.mime || "")));
             const label = new St.Label({
-                text: entry.preview || "",
+                text: labelText,
                 style_class: "gemmifera-text",
                 x_expand: true,
                 y_expand: true,
                 y_align: Clutter.ActorAlign.CENTER,
             });
-            label.set_style("max-width: 36em;");
+            // A bounded label width keeps the menu compact and prevents a
+            // single long URL or paragraph from stretching it across the
+            // screen; the full entry is restored on click.
+            label.set_style("max-width: 22em;");
             label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
             // span: 1 (not -1): a child with span -1 takes all remaining
             // width, so the action buttons must come after it as the last
@@ -598,42 +608,11 @@ class GemmiferaApplet extends Applet.IconApplet {
                     this._hidePreview();
                 }
             });
-        } else if (entry.kind === "files" || entry.kind === "opaque") {
-            // Type-labelled rows: the MIME/count prefix is display-only
-            // text in a plain St.Label (never markup), so copied content
-            // cannot disguise the row it is shown in.
-            const labelText = entry.kind === "files" ?
-                _("%d files: %s").format(entry.length || 0, entry.preview || "") :
-                (entry.preview ? _("%s — %s").format(entry.mime || "", entry.preview) : (entry.mime || ""));
-            const label = new St.Label({
-                text: labelText,
-                style_class: "gemmifera-text",
-                x_expand: true,
-                y_expand: true,
-                y_align: Clutter.ActorAlign.CENTER,
-            });
-            label.set_style("max-width: 36em;");
-            label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
-            item.addActor(label, { span: 1 });
-            item.connect("active-changed", (menuItem, active) => {
-                menuItem.setShowDot(active);
-                if (!active && this._previewOwner === menuItem) {
-                    this._hidePreview();
-                }
-            });
         } else {
-            const boxHeight = this._thumbnailHeight();
-            const boxWidth = Math.round(boxHeight * 16 / 9);
-            const thumbBin = new St.Bin({
-                width: boxWidth,
-                height: boxHeight,
-                x_align: St.Align.MIDDLE,
-                y_align: St.Align.MIDDLE,
-            });
-            item.addActor(thumbBin, { span: 0 });
-
+            iconBin.set_height(boxHeight);
             const label = new St.Label({
                 text: _("Image %d x %d").format(entry.width, entry.height),
+                style_class: "gemmifera-meta",
                 y_align: Clutter.ActorAlign.CENTER,
             });
             item.addActor(label, { span: 1 });
@@ -643,7 +622,7 @@ class GemmiferaApplet extends Applet.IconApplet {
                 // stored PNG preview bytes directly.
                 const actor = this._thumbActorFromBytes(entry.previewBytes, boxHeight);
                 if (actor) {
-                    thumbBin.set_child(actor);
+                    iconBin.set_child(actor);
                 }
             } else if (entry.previewPath) {
                 item._thumbHandle = St.TextureCache.get_default().load_image_from_file_async(
@@ -657,7 +636,7 @@ class GemmiferaApplet extends Applet.IconApplet {
                         }
                         actor.x_align = Clutter.ActorAlign.CENTER;
                         actor.y_align = Clutter.ActorAlign.CENTER;
-                        thumbBin.set_child(actor);
+                        iconBin.set_child(actor);
                     });
             }
 
@@ -701,11 +680,9 @@ class GemmiferaApplet extends Applet.IconApplet {
                     if (pinned) {
                         pinButton.add_style_class_name("gemmifera-action-pinned");
                         item.actor.add_style_class_name("gemmifera-pinned");
-                        pinIndicatorIcon.show();
                     } else {
                         pinButton.remove_style_class_name("gemmifera-action-pinned");
                         item.actor.remove_style_class_name("gemmifera-pinned");
-                        pinIndicatorIcon.hide();
                     }
                 }
             });

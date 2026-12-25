@@ -34,8 +34,8 @@ is listed in `metadata.json`.
 | Right-click the panel icon | Open the standard Cinnamon applet context menu (Configure, Remove, etc.) |
 | Press `Alt+Super+V` | Toggle the history menu (default shortcut, configurable in the settings) |
 
-Pinned entries are shown first in the menu, with a pin icon in a reserved slot
-on the left of the row and a subtle tinted background. The active entry is
+Pinned entries are shown first in the menu, with a subtle tinted row
+background and the slashed pushpin button on the right. The active entry is
 marked with the standard Cinnamon menu dot. Moving the pointer over the panel
 icon does not switch between the history menu and the context menu.
 
@@ -118,9 +118,10 @@ thumbnails after a confirmation prompt.
 - **Thumbnails** — image rows show a fitted 16:9 thumbnail with a configurable
   height (64 px by default, 24–160 px); width follows the 16:9 ratio.
 - **Hover preview** — a 178 × 100 px 16:9 panel with the image fitted inside.
-- **Themes** — uses the active Cinnamon theme and neutral translucent overlays
-  for pinned rows and action buttons; no light-only or dark-only palette
-  colours are hardcoded. Bundled symbolic SVG action icons take the theme
+- **Themes** — uses the active Cinnamon theme, neutral translucent overlays for
+  pinned rows and hovered action buttons, and bare symbolic action buttons at
+  rest; no light-only or dark-only palette colours are hardcoded. Bundled
+  symbolic SVG action icons take the theme
   foreground colour and stay sharp at any scale, including HiDPI.
 - **Localization** — English (source and fallback) and Russian, following the
   user's Cinnamon locale.

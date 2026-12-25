@@ -2,7 +2,7 @@
     "uuid": "gemmifera@SirafimsBrain",
     "name": "Gemmifera",
     "description": "Clipboard history manager with text, image and file previews.",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "max-instances": 1,
     "cinnamon-version": ["6.6"]
 }
