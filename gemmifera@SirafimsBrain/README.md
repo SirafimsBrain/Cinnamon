@@ -1,187 +1,194 @@
 # Gemmifera
 
 Clipboard history applet for the Cinnamon desktop (Linux Mint / LMDE).
-Gemmifera watches the clipboard, keeps a history of copied text,
-images, copied files/links and (opt-in) other formats (persistent across
-Cinnamon sessions by default, or in memory
-only if you enable that option), and lets you put any entry back on the
-clipboard with one click.
 
-> **Version 1.0.1.** Developed and tested on Cinnamon 6.6.9 / X11
-> (LMDE 7). Cinnamon 6.8 / Wayland compatibility is designed in through
-> Cinnamon's own selection API, but has not been tested on a 6.8 system
-> and is not claimed for this release.
+Gemmifera monitors the clipboard through Cinnamon's own selection API, keeps a
+bounded history of copied text, images, files/links and optional
+self-contained formats, and restores any entry with one click. Image entries
+get 16:9 thumbnails and a hover preview, while two count badges on the panel
+icon show how many text-like and image entries are available.
+
+Gemmifera uses [Semantic Versioning](https://semver.org/); the current version
+is listed in `metadata.json`.
+
+| Item | Details |
+| --- | --- |
+| **UUID** | `gemmifera@SirafimsBrain` |
+| **Supported Cinnamon** | 6.6 (tested on LMDE 7, Cinnamon 6.6.9, X11) |
+| **External dependencies** | None beyond a standard Cinnamon installation |
+| **History storage** | Private user directory by default, or memory-only |
+| **Interface languages** | English (source and fallback), Russian |
+| **License** | GPL-3.0 |
+
+---
+
+## Usage
+
+| Action | Result |
+| --- | --- |
+| Left-click the panel icon | Open or close the clipboard history menu |
+| Click an entry | Restore it to the clipboard; it immediately becomes the first entry in the history |
+| Hover an image entry | Show a 16:9 preview panel beside the menu (to the left when the menu is near the screen edge) |
+| Click the pushpin button | Pin or unpin that entry (icon-only button with tooltip and accessible name) |
+| Click the trash button | Delete that entry and its stored files; the menu stays open |
+| Right-click the panel icon | Open the standard Cinnamon applet context menu (Configure, Remove, etc.) |
+| Press `Alt+Super+V` | Toggle the history menu (default shortcut, configurable in the settings) |
+
+Pinned entries are shown first in the menu, with a pin icon in a reserved slot
+on the left of the row and a subtle tinted background. The active entry is
+marked with the standard Cinnamon menu dot. Moving the pointer over the panel
+icon does not switch between the history menu and the context menu.
+
+A successful restore is silent; failed restores, missing copied files, a full
+pin limit and pinned-entry evictions show a desktop notification.
 
 ## Features
 
-- Tracks clipboard changes natively through Cinnamon/Muffin `Meta.Selection`
-- Left click on the panel icon opens the clipboard history
-- Left click opens the clipboard history menu; right click opens the
-  standard Cinnamon applet menu
-- Click an entry to put it back on the clipboard; it becomes the first entry
-  in the history immediately
-- Text entries, image entries, copied files/links entries and (with the
-  opt-in setting) other-format entries are kept; duplicates move to the top
-  instead of repeating
-- Copied files (from Nemo or other file managers) and link lists are
-  restored as files/links again, always as a copy - never as the remembered
-  cut - and missing files are reported and skipped instead of failing
-- Restored images are put back as PNG (the stored original stays untouched),
-  so targets that accept only PNG work with jpeg/webp/tiff copies too
-- Optional capture of other self-contained formats (HTML, SVG, JSON, CSV)
-  kept verbatim and restored under the same format; application-private
-  formats are ignored because they are meaningless after the source app
-  closes
-- Persistent history: the index (`history.json`, with short text previews
-  and image metadata only) is kept in
-  `~/.local/share/gemmifera@SirafimsBrain/` and restored when Cinnamon
-  starts again
-- Full-size text originals are stored in `texts/`, full-size image originals
-  in `originals/` and their small 16:9 preview files in `thumbnails/`, in the
-  same data directory; rotating the history or clearing it removes the
-  matching files. History files from 0.2.0 are converted automatically on
-  first start
-- Storage work is asynchronous: file reads and writes, deletions, image
-  decoding and checksums of large clipboard payloads do not block the
-  Cinnamon main loop, so copying or restoring large images and texts does
-  not freeze the desktop. Original image bytes are stored untouched and
-  images are decoded directly at thumbnail size; only known raster image
-  formats are accepted, image dimensions and pixel count are checked from
-  the header before decoding, and oversized clipboard items are skipped
-  instead of being stored truncated
-- Stored files are created readable only by the current user (mode 0600)
-  inside a private (mode 0700) data directory
-- Secrets marked by password managers (MIME hints such as
-  `x-kde-passwordManagerHint` with value `secret`) are ignored by default
-  and can be allowed with the "Exclude secrets from history" setting
-- Optional memory-only mode ("Keep history only in memory" setting, off by
-  default): entries are then kept in RAM only, nothing is written to disk,
-  and the history is lost when Cinnamon closes. Switching this option
-  clears the clipboard history, including pinned entries, so one storage
-  mode is active at a time.
-  Memory-only history has a 64 MiB payload budget and evicts the oldest
-  entries when it is reached
-- Each entry can be pinned so normal rotation never removes it, or deleted
-  individually from the menu; the action buttons on the right of each row
-  are icon buttons (a pin, an unpin pin with a slash and a trash can) with
-  tooltips. Pinned entries are listed first in the menu and are marked by a
-  pin icon at the left of the row and a subtle tinted background, so their
-  state is visible at a glance. At most history size - 1
-  entries can be pinned (at least one free slot stays for new copies), so
-  a fully pinned history still accepts new copies and the newest copy is
-  never rotated out. Pinned entries are removed only by the hard ceiling
-  of 100 entries or the memory-only budget, and both show a notification
-  when that happens. A failed restore shows a notification; a successful
-  restore is silent
-- History size is configurable in the applet settings (default 10 entries,
-  maximum 100); the oldest unpinned entries are removed when the limit is
-  reached. The on-disk index never holds more than 100 entries and rejects
-  an oversized index file
-- "Clear history" button in the settings with a confirmation dialog ("Are
-  you sure you want to clear the history? Pinned entries are removed
-  too."); it removes all history entries, including pinned entries, stored
-  originals and thumbnails
-- Image entries show 16:9 thumbnails with the image fitted inside; the
-  thumbnail height is set in the applet settings (default 64 pixels,
-  range 24-160 pixels)
-- Hovering an image entry opens a preview panel to the right of the entry
-  (left when the menu is at the screen edge): 16:9 area, 100 pixels high and
-  178 pixels wide, with the image fitted inside
-- The active entry in the open history menu is marked with a Cinnamon menu
-  dot on the left; the dot is a separate visual element and never becomes
-  part of the copied or stored clipboard text
-- The panel icon shows the number of entries at the top left (text, copied
-  files and other captured formats) and the number of image entries at the
-  top right; these counts are drawn with
-  standard Cinnamon widgets, and the digit colour for each count is chosen
-  on the Display tab of the settings. The digit font size targets half the
-  icon height and shrinks only when both counts would overlap on a small
-  icon
-- Tabbed settings window: Settings (history, thumbnails, shortcuts),
-  Display (count colours) and About (application icon and description)
-- Configurable keyboard shortcut to open or close the history
-- Uses the active Cinnamon theme for the menu, entries, preview panel and
-  action buttons; the bundled symbolic SVG action icons scale with the
-  interface (including HiDPI) and take the theme text colour, and the
-  applet styles use neutral translucent overlays so light, dark and
-  coloured Cinnamon themes stay readable
-- Localized interface: English (source and fallback) and Russian; other
-  languages can be added by translators in the official Cinnamon Spices
-  repository
+### What is captured
 
-## Settings
+Each clipboard change is classified into one kind. Duplicate content is
+promoted to the top instead of creating a second row.
 
-- **History size** - maximum number of entries kept in the clipboard
-  history (default 10, range 1-100).
-- **Exclude secrets from history** - when enabled (default), clipboard
-  content marked as secret by password managers is not saved. Turn it off
-  if you want secret items in the history.
-- **Capture text / images / copied files and links** - per-type capture
-  toggles (on by default); turn one off to stop storing that type.
-- **Capture other formats (HTML, SVG, JSON, CSV)** - off by default; when
-  enabled, those formats are stored verbatim and restored as-is.
-- **Keep history only in memory** - when enabled, nothing is written to
-  disk: the history lives in RAM (up to a 64 MiB payload budget) and is lost
-  when Cinnamon closes. Switching this option clears the clipboard history,
-  including pinned entries, and removes the previously stored history
-  files. Off by default (history is stored on disk).
-- **Clear history** - button that asks for confirmation and removes all
-  history entries, including pinned entries, image originals and
-  thumbnails.
-- **Thumbnail height** - height of image thumbnails in the history, in
-  pixels. Width follows the 16:9 aspect ratio.
-- **Open clipboard history** - key combination that opens or closes the
-  history menu (default `Alt+Super+V`).
-- **Text count color** / **Image count color** (Display tab) - colour of the
-  numbers shown at the top left and top right of the panel icon.
-- **About** tab - icon and description.
+| Kind | Captured from | Restored as | Default |
+| --- | --- | --- | --- |
+| **Text** | `text/plain`, `UTF8_STRING` (UTF-8, with a windows-1252 fallback for legacy X11 sources), byte-for-byte including embedded NUL bytes | `text/plain;charset=utf-8` | On |
+| **Images** | Raster images offered as PNG, JPEG, WebP, BMP, TIFF or GIF, limited to formats with an installed gdk-pixbuf loader | PNG (PNG entries verbatim; other raster formats converted asynchronously, with fallback to the original bytes if conversion fails) | On |
+| **Copied files and links** | `x-special/gnome-copied-files` (for example from Nemo) and `text/uri-list` | A copy file list, never a remembered cut; missing files are reported and skipped, and the restore is aborted if all files are gone | On |
+| **Other formats** | Self-contained `text/html`, `application/xhtml+xml`, `image/svg+xml`, `application/json`, `text/csv` and `text/calendar` | Verbatim under the same MIME type | Off |
+
+Copied images take priority over `text/uri-list` because browsers offer both
+for a copied image. Application-private clipboard formats (which only make
+sense while the source application is running) and unsupported format sets are
+ignored and logged once per distinct format set.
+
+### Limits and pinning
+
+| Item | Limit / behaviour |
+| --- | --- |
+| **History size** | 10 entries by default, configurable from 1 to 100; oldest unpinned entries are removed first |
+| **Pinned entries** | At most `history size - 1` (one entry when the history size is 1), so a new copy always enters the history; the newest entry is never removed by normal rotation |
+| **Hard ceiling** | 100 entries including pinned ones; above it the oldest pinned entry is removed with a notification |
+| **Memory-only budget** | 64 MiB of payloads; oldest unpinned entries are evicted, and if only pinned entries remain the oldest pinned entry is removed with a notification |
+| **Text, file lists, other formats** | 4 MiB per item |
+| **Images** | 32 MiB and 40 million pixels per item |
+| **Index file** | At most 100 entries and 2 MiB; an oversized index is rejected on load |
+
+Oversized items are skipped with a log message, never stored truncated. When
+the history size is lowered below the number of pinned entries, excess pin
+flags are cleared and the new limit is saved; the same check runs again when
+the index is loaded after a restart.
+
+Pin and unpin update the row marker, row tint, button icon, tooltip and
+accessible name in place, without rebuilding the open menu. Deleting an entry
+keeps the menu open and removes both the row and its stored files.
+
+### Storage and privacy
+
+| Path (relative to `~/.local/share/gemmifera@SirafimsBrain/`) | Contents |
+| --- | --- |
+| `history.json` | Index with short previews, metadata, checksums and pin flags |
+| `texts/` | Full text, copied-file lists and other-format payloads |
+| `originals/` | Full-size original image bytes, left untouched |
+| `thumbnails/` | Small 16:9 PNG preview images |
+
+The data directory is created with mode `0700` and stored files with mode
+`0600`, so clipboard contents are readable only by the current user. All
+content I/O (reads, writes, deletions, image decoding and checksums) is
+asynchronous and does not block the Cinnamon main loop. History indexes from
+older versions are converted automatically; rotation and deletion remove the
+matching files.
+
+Clips marked as secrets by password managers (`x-kde-passwordmanagerhint`,
+`application/x-kde-passwordmanagerhint`, `org.nspasteboard.concealedtype` and
+`org.nspasteboard.transienttype`) are skipped by default. In persistent mode,
+pinned entries are saved in the index and survive a Cinnamon restart.
+
+**Memory-only mode** ("Keep history only in memory", off by default) keeps all
+entries in RAM and writes nothing to disk; the history is lost when Cinnamon
+closes. Switching this option clears the current history, including pinned
+entries, and removes previously stored files, so only one storage mode is
+active at a time. **Clear history** also removes pinned entries, originals and
+thumbnails after a confirmation prompt.
+
+### Panel icon, previews and appearance
+
+- **Top-left badge** — number of text-like entries (text, copied files and
+  other captured formats); **top-right badge** — number of image entries.
+  Both colours are configurable, and the digit size adapts to the icon size.
+- **Thumbnails** — image rows show a fitted 16:9 thumbnail with a configurable
+  height (64 px by default, 24–160 px); width follows the 16:9 ratio.
+- **Hover preview** — a 178 × 100 px 16:9 panel with the image fitted inside.
+- **Themes** — uses the active Cinnamon theme and neutral translucent overlays
+  for pinned rows and action buttons; no light-only or dark-only palette
+  colours are hardcoded. Bundled symbolic SVG action icons take the theme
+  foreground colour and stay sharp at any scale, including HiDPI.
+- **Localization** — English (source and fallback) and Russian, following the
+  user's Cinnamon locale.
+
+## Configuration
+
+Right-click the panel icon and choose **Configure**. The settings window has
+three tabs:
+
+| Tab | Section | Setting | Default | Description |
+| --- | --- | --- | --- | --- |
+| **Settings** | History | History size | `10` (1–100 items) | Maximum number of entries kept in the history |
+| **Settings** | History | Exclude secrets from history | On | Ignore clipboard content marked as secret by password managers |
+| **Settings** | History | Capture text | On | Store plain text clips |
+| **Settings** | History | Capture images | On | Store raster image clips |
+| **Settings** | History | Capture copied files and links | On | Store file and URI-list clips |
+| **Settings** | History | Capture other formats (HTML, SVG, JSON, CSV) | Off | Store the opt-in self-contained formats verbatim, including XHTML and iCalendar |
+| **Settings** | History | Keep history only in memory | Off | Stay in RAM only; clears the history and stored files when toggled |
+| **Settings** | History | Clear history | — | Button with confirmation; removes all entries, including pinned ones |
+| **Settings** | Thumbnails | Thumbnail height | `64` px (24–160, step 8) | Height of image thumbnails; width follows 16:9 |
+| **Settings** | Shortcuts | Open clipboard history | `Alt+Super+V` | Key combination that opens or closes the history menu |
+| **Display** | Counts on the panel icon | Text count color / Image count color | `#ffffff` / `#ffffff` | Colours of the two numbers on the panel icon |
+| **About** | About | Gemmifera icon / description | — | Application icon and summary |
 
 ## Requirements
 
-- Cinnamon 6.6, tested on Cinnamon 6.6.9 with LMDE 7 in an X11 session.
-  Cinnamon 6.8 / Wayland is not tested and is not claimed for 1.0.1.
-- No external tools or third-party libraries are required. Everything
-  used is part of a standard Cinnamon installation: Cinnamon/Muffin's
-  `Meta.Selection`, `St.Clipboard`, `GdkPixbuf`, GIO/GLib, and `python3` +
-  PyGObject Gtk 3.0 for the Clear history button and About icon settings
-  widgets.
-- The clipboard code uses Cinnamon's session-independent selection API;
-  only X11 has been tested so far.
+- **Cinnamon 6.6** (tested on LMDE 7 with Cinnamon 6.6.9 in an X11 session).
+- No external tools, daemons or third-party libraries are required. The applet
+  uses Cinnamon/Muffin's `Meta.Selection`, `St.Clipboard`, `GdkPixbuf`,
+  GIO/GLib, and `python3` with PyGObject Gtk 3.0 for the *Clear history* and
+  *About* settings widgets — all part of a standard Cinnamon installation.
 
-## Limitations
+## Known limitations
 
-- History persists between Cinnamon sessions in
-  `~/.local/share/gemmifera@SirafimsBrain/`; text originals, image
-  originals and thumbnails are stored in separate subdirectories and are
-  deleted when their entry is rotated out or the history is cleared.
-  Clipboard content is therefore stored on disk (in a private user
-  directory, files mode 0600) until it is cleared, or never stored when
-  memory-only mode is enabled.
-- Accepted image formats are limited to raster formats with an installed
-  gdk-pixbuf loader (PNG, JPEG, WebP, BMP, TIFF and GIF are the candidates).
-  SVG and formats without a loader are ignored instead of being stored and
-  lost later while decoding the preview.
-- Secret filtering depends on the MIME hints set by the source
-  application. Password managers set them; browser extensions usually do
-  not. Disable "Exclude secrets from history" to keep secrets in the
-  history.
-- Clipboard items larger than 4 MiB (text, file lists, other formats) or
-  32 MiB (image) are skipped
-  with a log message; they are never stored truncated. Images with more
-  than 40 million pixels are rejected.
-- The history keeps the configured number of entries (default 10, maximum
-  100), with a hard ceiling of 100 entries including pinned entries. At
-  most history size - 1 entries can be pinned, and the newest copy is
-  never removed by rotation; pinned entries do not survive "Clear
-  history" or switching the memory-only option.
-  Clipboard items that offer only unsupported formats (including
-  application-private formats) are ignored and logged once per format set.
-  Restored entries are offered in a single format (text as
-  `text/plain;charset=utf-8`, images as PNG, files as a copy file list);
-  clients that only understand the legacy `STRING` text format cannot
-  paste restored text. Copied images are preferred over `text/uri-list`
-  when a source offers both, because browsers offer both for copied images.
+- Only Cinnamon 6.6 on X11 (LMDE 7, Cinnamon 6.6.9) has been tested; other
+  Cinnamon versions and session types are unverified.
+- In persistent mode, clipboard content is stored on disk in a private user
+  directory until rotated out or cleared. Use memory-only mode if you do not
+  want clipboard history written to disk.
+- Secret filtering relies on MIME hints set by the source application.
+  Password managers usually set them; browser extensions usually do not.
+- Only raster formats with an installed gdk-pixbuf loader are captured as
+  images. SVG and formats without a loader are ignored as images (SVG can be
+  captured verbatim as an opt-in "other format").
+- Items larger than the limits above are skipped with a log message; images
+  with more than 40 million pixels are rejected.
+- Restored entries are offered in a single format (text as
+  `text/plain;charset=utf-8`, images as PNG, files as a copy file list).
+  Applications that only understand the legacy `STRING` text target cannot
+  paste restored text.
+- Pinned entries do not survive *Clear history*, switching the memory-only
+  option, or closing Cinnamon while in memory-only mode.
+
+## Reporting issues
+
+Please report bugs in the [cinnamon-spices-applets issue tracker](https://github.com/linuxmint/cinnamon-spices-applets/issues)
+with a title starting with `gemmifera@SirafimsBrain:`. Include your Cinnamon
+version, distribution, session type, reproduction steps, expected and actual
+behaviour, and relevant messages from `~/.cinnamon/glass.log` or
+`~/.xsession-errors`.
+
+## Translations
+
+Translations are welcome in the official
+[cinnamon-spices-applets](https://github.com/linuxmint/cinnamon-spices-applets)
+repository. The translation template and existing `.po` files live in
+`files/gemmifera@SirafimsBrain/po/`.
 
 ## License
 
-GPLv3 - see the `LICENSE` file included in the applet package.
+GPL-3.0 — see the `LICENSE` file included in the applet package.
