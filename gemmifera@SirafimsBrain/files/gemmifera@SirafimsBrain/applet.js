@@ -42,6 +42,20 @@ function _clampHistorySize(value) {
     return Math.min(MAX_HISTORY_SIZE, size);
 }
 
+// Short format name shown on image rows instead of a translated word:
+// PNG, JPEG, WebP and so on, taken from the stored image MIME type.
+function _imageFormatLabel(mime) {
+    const base = String(mime || "").split(";")[0].trim().toLowerCase();
+    const subtype = base.indexOf("image/") === 0 ? base.slice(6).replace(/^x-/, "") : "";
+    if (!subtype) {
+        return "IMG";
+    }
+    if (subtype === "jpeg" || subtype === "jpg") {
+        return "JPEG";
+    }
+    return subtype.toUpperCase();
+}
+
 function _cssColor(value, fallback) {
     const color = String(value || "").trim();
     if (/^#[0-9a-fA-F]{6}$/.test(color)) {
@@ -141,6 +155,7 @@ class GemmiferaApplet extends Applet.IconApplet {
         this._settings.bind("capture-other", "captureOther", () => this._onCaptureOptionsChanged());
         this._settings.bind("memory-only", "memoryOnly", () => this._onMemoryOnlyChanged());
         this._settings.bind("key-toggle", "keyToggle", () => this._bindHotkey());
+        this._settings.bind("show-counts", "showCounts", () => this._updateBadges());
         this._settings.bind("count-text-color", "countTextColor", () => this._updateBadges());
         this._settings.bind("count-image-color", "countImageColor", () => this._updateBadges());
         this._settings.connect("changed::clear-history", (settings, key, oldValue, newValue) => this._onClearHistoryRequested(newValue));
@@ -331,6 +346,11 @@ class GemmiferaApplet extends Applet.IconApplet {
 
     _updateBadges() {
         if (this._destroyed || !this._textCountLabel || !this._imageCountLabel) {
+            return;
+        }
+        if (this.showCounts === false) {
+            this._textCountLabel.hide();
+            this._imageCountLabel.hide();
             return;
         }
         let textCount = 0;
@@ -603,7 +623,7 @@ class GemmiferaApplet extends Applet.IconApplet {
             iconBin.set_height(boxHeight);
             item.addActor(iconBin, { span: 0 });
             const label = new St.Label({
-                text: _("Image %d x %d").format(entry.width, entry.height),
+                text: _("%s %d x %d").format(_imageFormatLabel(entry.mime), entry.width, entry.height),
                 style_class: "gemmifera-meta",
                 y_align: Clutter.ActorAlign.CENTER,
             });

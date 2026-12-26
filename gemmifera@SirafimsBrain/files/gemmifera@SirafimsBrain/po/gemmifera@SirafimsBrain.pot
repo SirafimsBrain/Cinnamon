@@ -4,7 +4,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: gemmifera@SirafimsBrain 1.0.5\n"
+"Project-Id-Version: gemmifera@SirafimsBrain 1.0.6\n"
 "Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
 "POT-Creation-Date: 2026-12-24 21:30+0000\n"
 "MIME-Version: 1.0\n"
@@ -29,7 +29,7 @@ msgid "%s — %s"
 msgstr ""
 
 #, javascript-format
-msgid "Image %d x %d"
+msgid "%s %d x %d"
 msgstr ""
 
 msgid "Unpin"
@@ -141,6 +141,12 @@ msgstr ""
 msgid "Key combination that opens or closes the clipboard history menu."
 msgstr ""
 
+msgid "Show item counts on the icon"
+msgstr ""
+
+msgid "Show the number of text-like and image entries over the panel icon."
+msgstr ""
+
 msgid "Text count color"
 msgstr ""
 
@@ -156,5 +162,5 @@ msgstr ""
 msgid "Gemmifera icon"
 msgstr ""
 
-msgid "Gemmifera is a clipboard history applet for the Cinnamon desktop. It keeps copied text, images, files and links in a history (persistent on disk by default, or in memory only when that option is enabled), shows image thumbnails and hover previews, restores a chosen entry to the clipboard and displays the number of text and image entries on the panel icon."
+msgid "Gemmifera is a clipboard history applet for the Cinnamon desktop. It keeps copied text, images, files and links in a history (persistent on disk by default, or in memory only when that option is enabled), shows image thumbnails and hover previews, restores a chosen entry to the clipboard and optionally displays the number of text and image entries on the panel icon."
 msgstr ""

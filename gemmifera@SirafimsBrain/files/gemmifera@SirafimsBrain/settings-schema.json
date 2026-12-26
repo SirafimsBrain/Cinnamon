@@ -35,7 +35,7 @@
         "section-counts": {
             "type": "section",
             "title": "Counts on the panel icon",
-            "keys": ["count-text-color", "count-image-color"]
+            "keys": ["show-counts", "count-text-color", "count-image-color"]
         },
         "section-about": {
             "type": "section",
@@ -109,6 +109,12 @@
         "description": "Open clipboard history",
         "tooltip": "Key combination that opens or closes the clipboard history menu."
     },
+    "show-counts": {
+        "type": "checkbox",
+        "default": true,
+        "description": "Show item counts on the icon",
+        "tooltip": "Show the number of text-like and image entries over the panel icon."
+    },
     "count-text-color": {
         "type": "colorchooser",
         "default": "#ffffff",
@@ -130,6 +136,6 @@
     },
     "about-description": {
         "type": "label",
-        "description": "Gemmifera is a clipboard history applet for the Cinnamon desktop. It keeps copied text, images, files and links in a history (persistent on disk by default, or in memory only when that option is enabled), shows image thumbnails and hover previews, restores a chosen entry to the clipboard and displays the number of text and image entries on the panel icon."
+        "description": "Gemmifera is a clipboard history applet for the Cinnamon desktop. It keeps copied text, images, files and links in a history (persistent on disk by default, or in memory only when that option is enabled), shows image thumbnails and hover previews, restores a chosen entry to the clipboard and optionally displays the number of text and image entries on the panel icon."
     }
 }
