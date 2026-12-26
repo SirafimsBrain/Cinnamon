@@ -4,7 +4,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: gemmifera@SirafimsBrain 1.0.6\n"
+"Project-Id-Version: gemmifera@SirafimsBrain 1.1.6\n"
 "Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
 "POT-Creation-Date: 2026-12-24 21:30+0000\n"
 "MIME-Version: 1.0\n"
@@ -87,6 +87,9 @@ msgstr ""
 msgid "Counts on the panel icon"
 msgstr ""
 
+msgid "Transformation"
+msgstr ""
+
 msgid "items"
 msgstr ""
 
@@ -157,6 +160,12 @@ msgid "Image count color"
 msgstr ""
 
 msgid "Color of the number of image entries shown at the top right of the panel icon."
+msgstr ""
+
+msgid "Convert \\uXXXX Unicode escapes"
+msgstr ""
+
+msgid "When enabled, literal \\uXXXX sequences in copied text are stored as the characters they denote, so restored text differs from what was copied. Leave disabled to keep copied text byte for byte. Entries copied while this option is enabled stay converted."
 msgstr ""
 
 msgid "Gemmifera icon"

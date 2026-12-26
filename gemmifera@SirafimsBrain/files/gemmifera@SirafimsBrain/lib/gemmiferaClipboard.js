@@ -78,8 +78,14 @@ const MAX_OPAQUE_BYTES = 4 * 1024 * 1024;
 // Image MIME types accepted for this clipboard change. The static list is
 // intersected with the formats the installed gdk-pixbuf loaders really
 // understand, so a system without a webp loader never accepts a webp entry
-// it would only lose while decoding the preview later.
+// it would only lose while decoding the preview later. The loader set
+// cannot change during a Cinnamon session, so the result is computed once
+// and cached for the lifetime of the process.
+let _imageMimesCache = null;
 function _availableImageMimes() {
+    if (_imageMimesCache) {
+        return _imageMimesCache;
+    }
     let available = null;
     try {
         const formats = GdkPixbuf.Pixbuf.get_formats();
@@ -99,7 +105,8 @@ function _availableImageMimes() {
     // undecodable data before any preview decode.
     const mimes = IMAGE_MIME_CANDIDATES.filter((mime) =>
         !available || Object.keys(available).length === 0 || available[mime.toLowerCase()]);
-    return mimes.length > 0 ? mimes : IMAGE_MIME_CANDIDATES.slice();
+    _imageMimesCache = mimes.length > 0 ? mimes : IMAGE_MIME_CANDIDATES.slice();
+    return _imageMimesCache;
 }
 
 // Normalized base MIME for classification only; never used for transfer.
@@ -223,9 +230,13 @@ function _decodeTextBytes(bytes) {
 }
 
 // Decodes literal \uXXXX escape sequences (JSON-style text copied from
-// some websites) into real characters. Surrogate pairs are combined, an
-// escaped backslash (\\) is kept as is, and text without valid escapes is
-// returned unchanged.
+// some websites) into real characters. This is an opt-in transformation
+// only (see the decode-unicode-escapes setting): copied text is otherwise
+// stored byte for byte. Surrogate pairs are combined, an escaped
+// backslash (\\) is kept as is, and text without valid escapes is returned
+// unchanged. A lone surrogate escape is left literal: it has no character
+// to denote, and String.fromCharCode() would produce an unpaired surrogate
+// that ByteArray.fromString() can only corrupt or reject.
 function _decodeUnicodeEscapes(text) {
     if (typeof text !== "string" || text.indexOf("\\u") === -1) {
         return text;
@@ -255,6 +266,12 @@ function _decodeUnicodeEscapes(text) {
                     changed = true;
                     continue;
                 }
+            }
+            if (code >= 0xD800 && code <= 0xDFFF) {
+                // Lone surrogate: keep the escape sequence as copied.
+                out += text.substr(i, 6);
+                i += 5;
+                continue;
             }
             out += String.fromCharCode(code);
             i += 5;
@@ -317,12 +334,22 @@ var ClipboardWatcher = class ClipboardWatcher {
         this._captureFiles = opts.captureFiles !== false;
         // Opaque (unknown self-contained) formats are opt-in.
         this._captureOther = opts.captureOther === true;
+        // Converting literal \uXXXX escapes in copied text is opt-in too:
+        // by default the payload is stored byte for byte.
+        this._decodeUnicodeEscapes = opts.decodeUnicodeEscapes === true;
         this._skippedLogged = Object.create(null);
     }
 
     // Enables or disables skipping clipboard content marked as secret.
     setExcludeSecrets(value) {
         this._excludeSecrets = value !== false;
+    }
+
+    // Enables or disables converting literal \uXXXX escapes in copied
+    // text. Applies to later captures only; entries already stored keep
+    // the form they were captured in.
+    setDecodeUnicodeEscapes(value) {
+        this._decodeUnicodeEscapes = value === true;
     }
 
     // Applies capture-* settings to the running watcher.
@@ -455,7 +482,7 @@ var ClipboardWatcher = class ClipboardWatcher {
                     return;
                 }
                 if (bytes.length > MAX_LIST_BYTES) {
-                    global.logError("Gemmifera: clipboard file list exceeds the 4 MiB limit; item skipped");
+                    global.logWarning("Gemmifera: clipboard file list exceeds the 4 MiB limit; item skipped");
                     return;
                 }
                 const text = _decodeTextBytes(bytes);
@@ -480,7 +507,7 @@ var ClipboardWatcher = class ClipboardWatcher {
                     return;
                 }
                 if (bytes.length > MAX_IMAGE_BYTES) {
-                    global.logError("Gemmifera: clipboard image exceeds the 32 MiB limit; item skipped");
+                    global.logWarning("Gemmifera: clipboard image exceeds the 32 MiB limit; item skipped");
                     return;
                 }
                 this._onContent({ kind: "image", mime: mime, bytes: bytes });
@@ -494,7 +521,7 @@ var ClipboardWatcher = class ClipboardWatcher {
                     return;
                 }
                 if (bytes.length > MAX_OPAQUE_BYTES) {
-                    global.logError("Gemmifera: clipboard item exceeds the 4 MiB limit; item skipped");
+                    global.logWarning("Gemmifera: clipboard item exceeds the 4 MiB limit; item skipped");
                     return;
                 }
                 this._onContent({ kind: "opaque", mime: mime, bytes: bytes });
@@ -508,7 +535,7 @@ var ClipboardWatcher = class ClipboardWatcher {
                 return;
             }
             if (bytes.length > MAX_TEXT_BYTES) {
-                global.logError("Gemmifera: clipboard text exceeds the 4 MiB limit; item skipped");
+                global.logWarning("Gemmifera: clipboard text exceeds the 4 MiB limit; item skipped");
                 return;
             }
             const decoded = _decodeTextBytesWithFallback(bytes);
@@ -519,7 +546,10 @@ var ClipboardWatcher = class ClipboardWatcher {
             // Keep the original bytes for valid UTF-8 so the stored text
             // matches the clipboard (including any embedded NUL); store
             // the UTF-8 re-encoding for transcoded legacy payloads.
-            const text = _decodeUnicodeEscapes(decoded.text);
+            // Literal \uXXXX escapes are converted only when the user
+            // opted in (decode-unicode-escapes, off by default).
+            const text = this._decodeUnicodeEscapes ?
+                _decodeUnicodeEscapes(decoded.text) : decoded.text;
             const dataBytes = (decoded.transcoded || text !== decoded.text) ?
                 ByteArray.fromString(text) : bytes;
             this._onContent({ kind: "text", text: text, bytes: dataBytes });
@@ -597,11 +627,6 @@ function writeContentBytes(mime, bytes, watcher, callback) {
 // restored text; that is a St.Clipboard platform limitation.
 function writeTextBytes(bytes, watcher, callback) {
     writeContentBytes("text/plain;charset=utf-8", bytes, watcher, callback);
-}
-
-// Writes restored text back to the clipboard.
-function writeText(text, watcher, callback) {
-    writeTextBytes(ByteArray.fromString(text), watcher, callback);
 }
 
 // Writes a copied-files / uri-list entry back, always as "copy".
@@ -691,23 +716,6 @@ function writeImageAsPng(mime, bytes, watcher, callback) {
         });
     } catch (e) {
         fallback(e);
-    }
-}
-
-// Reads a stored file asynchronously. The callback receives error or the
-// file contents as GLib.Bytes.
-function readFileAsync(path, callback) {
-    try {
-        Gio.File.new_for_path(path).load_bytes_async(null, (file, result) => {
-            try {
-                const [contents] = file.load_bytes_finish(result);
-                callback(null, contents || null);
-            } catch (e) {
-                callback(e);
-            }
-        });
-    } catch (e) {
-        callback(e);
     }
 }
 

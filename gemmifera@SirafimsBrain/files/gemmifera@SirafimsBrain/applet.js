@@ -102,7 +102,7 @@ class GemmiferaApplet extends Applet.IconApplet {
         // removes the hover-switch path without overriding any core method.
         // This workaround can be removed once Cinnamon's PopupMenuManager
         // ignores enter events from a menu that shares the active menu's
-        // source actor (proposed upstream).
+        // source actor (upstream linuxmint/cinnamon#14306, PR #14307).
         const manager = this._menuManager;
         if (manager) {
             try {
@@ -158,6 +158,7 @@ class GemmiferaApplet extends Applet.IconApplet {
         this._settings.bind("show-counts", "showCounts", () => this._updateBadges());
         this._settings.bind("count-text-color", "countTextColor", () => this._updateBadges());
         this._settings.bind("count-image-color", "countImageColor", () => this._updateBadges());
+        this._settings.bind("decode-unicode-escapes", "decodeUnicodeEscapes", () => this._onDecodeUnicodeEscapesChanged());
         this._settings.connect("changed::clear-history", (settings, key, oldValue, newValue) => this._onClearHistoryRequested(newValue));
         this._bindHotkey();
 
@@ -178,6 +179,7 @@ class GemmiferaApplet extends Applet.IconApplet {
                 captureImages: this.captureImages !== false,
                 captureFiles: this.captureFiles !== false,
                 captureOther: this.captureOther === true,
+                decodeUnicodeEscapes: this.decodeUnicodeEscapes === true,
             });
         if (!this._watcher.start()) {
             global.logError("Gemmifera: clipboard monitoring is not available in this session");
@@ -290,6 +292,12 @@ class GemmiferaApplet extends Applet.IconApplet {
     _onExcludeSecretsChanged() {
         if (this._watcher) {
             this._watcher.setExcludeSecrets(this.excludeSecrets !== false);
+        }
+    }
+
+    _onDecodeUnicodeEscapesChanged() {
+        if (this._watcher) {
+            this._watcher.setDecodeUnicodeEscapes(this.decodeUnicodeEscapes === true);
         }
     }
 
@@ -586,7 +594,10 @@ class GemmiferaApplet extends Applet.IconApplet {
         const boxWidth = Math.round(boxHeight * 16 / 9);
 
         if (entry.kind === "text" || entry.kind === "files" || entry.kind === "opaque") {
-            const preview = Clipboard.decodeUnicodeEscapes(entry.preview || "");
+            // The preview shows the stored entry as captured. The opt-in
+            // \uXXXX conversion happens once, at capture time, so it is
+            // never applied a second time here.
+            const preview = entry.preview || "";
             const labelText = entry.kind === "text" ?
                 preview :
                 (entry.kind === "files" ?
