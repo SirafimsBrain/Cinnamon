@@ -8,9 +8,12 @@ of the applet package and is not sent to Cinnamon Spices.
 
 - UUID: `gemmifera@SirafimsBrain`
 - Name: Gemmifera
-- Version: 1.0.5 (menu cleanup: no active-entry dot column, no leading
+- Version: 1.0.6 (counts on the panel icon can be turned off from the
+  Display tab, default on; image rows show the image format name such as
+  PNG or JPEG with the dimensions instead of the translated word "Image").
+  Version 1.0.5 cleaned up the menu: no active-entry dot column, no leading
   type icons on text/files/opaque rows, literal `\uXXXX` escapes decoded in
-  copied text and previews). Version 1.0.4 fixed a Cinnamon crash when
+  copied text and previews. Version 1.0.4 fixed a Cinnamon crash when
   checksumming large clipboard payloads; 1.0.3 was a visual cleanup of the
   history menu on top of 1.0.2.
   Version 1.0.2 fixed review defects B1-B7, removed the `_changeMenu`
@@ -26,8 +29,9 @@ of the applet package and is not sent to Cinnamon Spices.
 
 Gemmifera watches the clipboard, keeps a bounded history of text, images,
 copied files/links and (opt-in) self-contained formats, shows the history in
-a popup menu and restores a chosen entry to the clipboard. Two count badges
-on the panel icon show the number of text-like and image entries.
+a popup menu and restores a chosen entry to the clipboard. When enabled,
+two count badges on the panel icon show the number of text-like and image
+entries.
 
 ## 2. Package layout
 
@@ -201,8 +205,12 @@ Memory-only image entries keep PNG preview bytes and are drawn with
   ellipsized); this bounded width keeps the menu compact
   instead of letting a single long URL or paragraph stretch it across the
   screen. `setShowDot()` is not called on any row, so the menu shows no
-  active-entry dot column. Image dimensions use the `gemmifera-meta` style class
-  (`font-size: 0.9em; opacity: 0.75`, inherited theme colour). The icon
+  active-entry dot column. Image rows show the image format name from
+  `_imageFormatLabel(entry.mime)` (`PNG`, `JPEG`, `WEBP`, `BMP`, `TIFF`, `GIF`,
+  other `image/*` subtypes uppercased without `x-`, fallback `IMG`) and the
+  dimensions with one `%s %d x %d` template and the `gemmifera-meta` style
+  class (`font-size: 0.9em; opacity: 0.75`, inherited theme colour); the
+  word "Image" is not shown, so no extra translation is needed. The icon
   action buttons (pin/unpin and delete) are placed in a horizontal
   `St.BoxLayout` (`gemmifera-actions`, 4 px spacing) inside an
   `St.Bin(x_align: END)` which is added **last** with
@@ -257,7 +265,9 @@ Memory-only image entries keep PNG preview bytes and are drawn with
   its geometry (padding/min-width/border-radius) is in `stylesheet.css`.
 - Count badges are plain `St.Label`s over the panel icon (text-like entries
   top-left, images top-right), drawn with theme-independent inline style,
-  font size scaled to the icon; colors from settings.
+  font size scaled to the icon; colors from settings. The `show-counts`
+  checkbox (Display tab, default on) hides both labels when off; both
+  `_updateBadges()` and the bind callback check it.
 - Hotkey, watcher, preview, menu items, menu, settings and shared history
   store are all released in `on_applet_removed_from_panel()`.
 
@@ -437,7 +447,7 @@ step (only Mint-Y-Dark was checked on this computer).
 ## 7. Settings and localization
 
 - `settings-schema.json` pages: Settings (history, thumbnails, shortcuts),
-  Display (count colors), About (icon and description). All values are read
+  Display (count toggle and count colors), About (icon and description). All values are read
   through the xlet settings API; schema is never modified at runtime.
 - `ClearHistory.py` writes a positive timestamp to `clear-history` after a
   confirmation dialog; the applet clears the history on change.
@@ -464,7 +474,7 @@ step (only Mint-Y-Dark was checked on this computer).
   `text/plain;charset=utf-8`, images as PNG, files as a copy file list);
   legacy clients that understand only `STRING` cannot paste restored
   text.
-- Cinnamon 6.8 / Wayland is not tested and is not claimed for 1.0.5.
+- Cinnamon 6.8 / Wayland is not tested and is not claimed for 1.0.6.
 
 ## 9. Review and release compliance summary
 
@@ -625,6 +635,15 @@ Synthetic checks (2026-12-24, local cjs 6.6.9):
     0 pinned verified with XTest; no applet errors;
   - `node --check`, `git diff --check` and `validate-spice` clean; no new
     translated strings, so `po/` needed no updates.
+- Count toggle and image format label (2026-12-26, 1.0.6) on Cinnamon 6.6.9/X11:
+  - added `show-counts` (Display tab, default on, label "Show item counts on
+    the icon"); when off, `_updateBadges()` hides both badge labels;
+  - image rows show `PNG 640 x 480` style text via `_imageFormatLabel()` and
+    the `%s %d x %d` template; the `Image %d x %d` string was replaced in the
+    code, pot and ru.po, so the extra Russian word "Изображение" is gone;
+    the About description now says the counts are optional;
+  - `node --check`, JSON validation, `msgfmt -c ru.po`, `git diff --check`
+    clean; live visual check on the real desktop is still required.
 - Menu cleanup (2026-12-26, 1.0.5) on Cinnamon 6.6.9/X11:
   - removed `setShowDot()` from active rows, so the active-entry dot
     column is gone;

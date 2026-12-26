@@ -5,8 +5,8 @@ Clipboard history applet for the Cinnamon desktop (Linux Mint / LMDE).
 Gemmifera monitors the clipboard through Cinnamon's own selection API, keeps a
 bounded history of copied text, images, files/links and optional
 self-contained formats, and restores any entry with one click. Image entries
-get 16:9 thumbnails and a hover preview, while two count badges on the panel
-icon show how many text-like and image entries are available.
+get 16:9 thumbnails and a hover preview, while two optional count badges on
+the panel icon show how many text-like and image entries are available.
 
 Gemmifera uses [Semantic Versioning](https://semver.org/); the current version
 is listed in `metadata.json`.
@@ -35,9 +35,11 @@ is listed in `metadata.json`.
 | Press `Alt+Super+V` | Toggle the history menu (default shortcut, configurable in the settings) |
 
 Pinned entries are shown first in the menu, with a subtle tinted row
-background and the slashed pushpin button on the right. The active entry is
-marked with the standard Cinnamon menu dot. Moving the pointer over the panel
-icon does not switch between the history menu and the context menu.
+background and the slashed pushpin button on the right. The menu shows no
+active-entry dot and no type icons: only image rows have a leading thumbnail,
+with the image format and dimensions in the label (for example
+`PNG 640 x 480`). Moving the pointer over the panel icon does not switch
+between the history menu and the context menu.
 
 A successful restore is silent; failed restores, missing copied files, a full
 pin limit and pinned-entry evictions show a desktop notification.
@@ -114,7 +116,9 @@ thumbnails after a confirmation prompt.
 
 - **Top-left badge** — number of text-like entries (text, copied files and
   other captured formats); **top-right badge** — number of image entries.
-  Both colours are configurable, and the digit size adapts to the icon size.
+  The badges are shown by default and can be turned off with
+  **Show item counts on the icon** on the **Display** tab. Both colours are
+  configurable, and the digit size adapts to the icon size.
 - **Thumbnails** — image rows show a fitted 16:9 thumbnail with a configurable
   height (64 px by default, 24–160 px); width follows the 16:9 ratio.
 - **Hover preview** — a 178 × 100 px 16:9 panel with the image fitted inside.
@@ -143,6 +147,7 @@ three tabs:
 | **Settings** | History | Clear history | — | Button with confirmation; removes all entries, including pinned ones |
 | **Settings** | Thumbnails | Thumbnail height | `64` px (24–160, step 8) | Height of image thumbnails; width follows 16:9 |
 | **Settings** | Shortcuts | Open clipboard history | `Alt+Super+V` | Key combination that opens or closes the history menu |
+| **Display** | Counts on the panel icon | Show item counts on the icon | On | Show the text-like and image counts over the panel icon |
 | **Display** | Counts on the panel icon | Text count color / Image count color | `#ffffff` / `#ffffff` | Colours of the two numbers on the panel icon |
 | **About** | About | Gemmifera icon / description | — | Application icon and summary |
 
