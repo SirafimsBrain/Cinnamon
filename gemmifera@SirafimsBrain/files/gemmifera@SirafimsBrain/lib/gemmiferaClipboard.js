@@ -19,12 +19,10 @@ const Meta = imports.gi.Meta;
 const St = imports.gi.St;
 const ByteArray = imports.byteArray;
 
-const TEXT_MIMES = [
-    "text/plain;charset=utf-8",
-    "text/plain;charset=UTF-8",
-    "UTF8_STRING",
-    "text/plain",
-];
+// Plain-text targets recognized by the classifier. The actual target is
+// chosen by _findTextMime(): explicit UTF-8 targets win over bare
+// text/plain, whose payload can differ (some sites/apps put escaped JSON
+// text there while UTF8_STRING holds the real UTF-8 text).
 // Raster image candidates. The effective list is intersected with the
 // formats the installed gdk-pixbuf loaders really understand (see
 // _availableImageMimes), so a system without a webp loader never accepts
@@ -142,6 +140,30 @@ function _isSecretContent(mimes) {
     return false;
 }
 
+// Picks the best plain-text target. Explicit UTF-8 offers (UTF8_STRING or
+// text/plain with charset=utf-8) win regardless of the order returned by
+// Meta.Selection; bare text/plain is used only when no UTF-8 target exists.
+function _findTextMime(mimes) {
+    let fallback = null;
+    for (const mime of mimes) {
+        if (typeof mime !== "string") {
+            continue;
+        }
+        const base = _baseMime(mime);
+        if (base !== "text/plain" && base !== "utf8_string") {
+            continue;
+        }
+        const normalized = String(mime).toLowerCase().replace(/[\s"]/g, "");
+        if (normalized === "utf8_string" || normalized.indexOf("charset=utf-8") !== -1) {
+            return mime;
+        }
+        if (fallback === null) {
+            fallback = mime;
+        }
+    }
+    return fallback;
+}
+
 // Classifies a MIME list. Returns {kind, mime} where mime is the original
 // string to pass to transfer_async(), or null for service-only/empty and
 // unsupported content. `options` mirrors the capture-* settings.
@@ -176,7 +198,7 @@ function _classifyMimes(mimes, options) {
         }
     }
     if (want("captureText")) {
-        const textMime = _findMime(mimes, TEXT_MIMES.map(_baseMime));
+        const textMime = _findTextMime(mimes);
         if (textMime) {
             return { kind: "text", mime: textMime };
         }

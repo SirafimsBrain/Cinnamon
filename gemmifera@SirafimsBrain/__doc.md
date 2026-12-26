@@ -8,8 +8,10 @@ of the applet package and is not sent to Cinnamon Spices.
 
 - UUID: `gemmifera@SirafimsBrain`
 - Name: Gemmifera
-- Version: 1.1.7 (the optional `\uXXXX` conversion now applies only to
-  display and restore while the storage stays verbatim). Version 1.0.6 made
+- Version: 1.1.8 (plain text capture prefers explicit UTF-8 targets such as
+  `UTF8_STRING` and `text/plain;charset=utf-8` over bare `text/plain`).
+  Version 1.1.7 moved the optional `\uXXXX` conversion to display and
+  restore while storage stays verbatim. Version 1.0.6 made
   counts on the panel icon toggleable from the Display tab (default on) and
   image rows show the image format name such as PNG or JPEG with the
   dimensions instead of the translated word "Image".
@@ -107,7 +109,10 @@ only):
    BMP, TIFF, GIF candidates) - checked before `text/uri-list` because
    browsers offer both for copied images;
 4. `text/uri-list` - links/file lists;
-5. `text/plain*` / `UTF8_STRING` - text;
+5. `text/plain*` / `UTF8_STRING` - text; `_findTextMime()` prefers an
+   explicit UTF-8 target (`UTF8_STRING` or `text/plain;charset=utf-8`)
+   regardless of the order returned by `get_mimetypes()`, and falls back to
+   bare `text/plain` only when no UTF-8 target exists;
 6. opt-in self-contained formats (`text/html`, `application/xhtml+xml`,
    `image/svg+xml`, `application/json`, `text/csv`, `text/calendar`);
 7. otherwise ignored with one log line per distinct MIME set.
@@ -699,6 +704,21 @@ Synthetic checks (2026-12-24, local cjs 6.6.9):
     `cinnamon-xlet-makepot` (6.6) drops the `ClearHistory.py` dialog
     string, so the complete manually maintained `.pot` (53 msgids, same
     set as `ru.po`) is kept instead of the regenerated 52-msgid template.
+- Prefer explicit UTF-8 text targets (2026-12-26, 1.1.8):
+  - Firefox on some pages offers several text targets at once: `UTF8_STRING`
+    and `text/plain;charset=utf-8` with the real UTF-8 text, but bare
+    `text/plain` with literal `\uXXXX` sequences. `_classifyMimes()` used
+    `_findMime()` with base MIME matching, so the order of `get_mimetypes()`
+    could pick bare `text/plain` first and store the escaped text;
+  - added `_findTextMime()`: explicit UTF-8 targets win over bare
+    `text/plain` regardless of target order; bare `text/plain` remains the
+    fallback when no UTF-8 target exists;
+  - verified from the live X11 clipboard: `UTF8_STRING` and
+    `text/plain;charset=utf-8` held the correct UTF-8 bytes while
+    `text/plain` held `\uXXXX`; no new translatable strings;
+  - `node --check`, JSON validation, `msgfmt -c ru.po`, pot/po parity and
+    `git diff --check` clean; live applet check after reload is still
+    required.
 - Move `\uXXXX` conversion from capture to display/restore (2026-12-26, 1.1.7):
   - storing converted text irreversibly changed entries, broke dedup
     checksums and could not be reverted by turning the option off;
