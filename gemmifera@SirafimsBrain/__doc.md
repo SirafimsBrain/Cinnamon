@@ -8,7 +8,9 @@ of the applet package and is not sent to Cinnamon Spices.
 
 - UUID: `gemmifera@SirafimsBrain`
 - Name: Gemmifera
-- Version: 1.0.3 (visual cleanup of the history menu on top of 1.0.2).
+- Version: 1.0.4 (fix for a Cinnamon crash when checksumming large
+  clipboard payloads). Version 1.0.3 was a visual cleanup of the history
+  menu on top of 1.0.2.
   Version 1.0.2 fixed review defects B1-B7, removed the `_changeMenu`
   override and proposed the upstream fix in `linuxmint/cinnamon#14306` /
   PR #14307. Version 1.0.1 was a development review build only: it was never
@@ -458,7 +460,7 @@ step (only Mint-Y-Dark was checked on this computer).
   `text/plain;charset=utf-8`, images as PNG, files as a copy file list);
   legacy clients that understand only `STRING` cannot paste restored
   text.
-- Cinnamon 6.8 / Wayland is not tested and is not claimed for 1.0.3.
+- Cinnamon 6.8 / Wayland is not tested and is not claimed for 1.0.4.
 
 ## 9. Review and release compliance summary
 
@@ -619,6 +621,20 @@ Synthetic checks (2026-12-24, local cjs 6.6.9):
     0 pinned verified with XTest; no applet errors;
   - `node --check`, `git diff --check` and `validate-spice` clean; no new
     translated strings, so `po/` needed no updates.
+- Crash fix (2026-12-26, 1.0.4) on Cinnamon 6.6.9/X11:
+  - a Sabauda screenshot copied to the clipboard made Cinnamon abort with
+    `double free or corruption (!prev)` (core backtrace: `BoxedInstance`
+    destructor in `libcjs` freeing a `GChecksum` during GC). Cause: the
+    chunked SHA-256 path in `_checksumBytesAsync()` called
+    `checksum.free()` on a boxed `GLib.Checksum` that GJS owns and frees
+    itself; payloads larger than 256 KiB (screenshots, images) hit this
+    path whenever the clipboard changed;
+  - fix: removed `checksum.free()` and the `freeChecksum()` helper; the
+    function only drops its reference and lets GJS free the boxed value.
+    No visible strings changed, `po/` headers updated to 1.0.4;
+  - `node --check` for all JS files, JSON validation, `msgfmt -c ru.po`
+    and `git diff --check` clean; live verification after a Cinnamon
+    restart is still required.
 
 Manual theme check still required: view the menu on a light Cinnamon theme
 (for example Mint-Y) and a coloured/dark theme to confirm the neutral

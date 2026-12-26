@@ -215,20 +215,14 @@ function _checksumBytesAsync(bytes, callback, cancelled) {
         callback(e);
         return;
     }
-    const freeChecksum = () => {
-        if (checksum) {
-            try {
-                checksum.free();
-            } catch (e) {
-                // Ignore a second free.
-            }
-            checksum = null;
-        }
-    };
+    // GLib.Checksum is a boxed type: GJS owns this instance and frees it
+    // on garbage collection. Do not call checksum.free() here: that frees
+    // the boxed memory early, and the GJS finalizer frees it again (double
+    // free, aborts Cinnamon). Only drop the reference.
     let offset = 0;
     const step = () => {
         if (isCancelled()) {
-            freeChecksum();
+            checksum = null;
             callback(null, null);
             return;
         }
@@ -237,7 +231,7 @@ function _checksumBytesAsync(bytes, callback, cancelled) {
             checksum.update(bytes.subarray(offset, end));
             offset = end;
         } catch (e) {
-            freeChecksum();
+            checksum = null;
             callback(e);
             return;
         }
@@ -250,10 +244,10 @@ function _checksumBytesAsync(bytes, callback, cancelled) {
         }
         try {
             const value = checksum.get_string();
-            freeChecksum();
+            checksum = null;
             callback(null, value);
         } catch (e) {
-            freeChecksum();
+            checksum = null;
             callback(e);
         }
     };
