@@ -557,32 +557,21 @@ class GemmiferaApplet extends Applet.IconApplet {
             }
         });
 
-        // One fixed-width icon slot at the left of every row keeps the label
-        // column aligned for all entry kinds: thumbnails for images, a small
-        // symbolic type icon for the other kinds. Only image rows use the full
-        // thumbnail height, so text rows stay compact. Pinned state is shown
-        // by the row tint and the unpin button, with no second pin ornament.
+        // Only image rows have a leading thumbnail slot. Text, files and
+        // opaque rows show no leading icon: the row starts with its label,
+        // so no meaningless empty or symbolic column appears in the menu.
+        // Pinned state is shown by the row tint and the unpin button, with no
+        // second pin ornament.
         const boxHeight = this._thumbnailHeight();
         const boxWidth = Math.round(boxHeight * 16 / 9);
-        const iconBin = new St.Bin({
-            width: boxWidth,
-            x_align: St.Align.MIDDLE,
-            y_align: St.Align.MIDDLE,
-        });
-        item.addActor(iconBin, { span: 0 });
 
         if (entry.kind === "text" || entry.kind === "files" || entry.kind === "opaque") {
-            iconBin.set_child(new St.Icon({
-                icon_name: entry.kind === "text" ? "insert-text-symbolic" :
-                    (entry.kind === "files" ? "folder-symbolic" : "text-x-generic-symbolic"),
-                icon_type: St.IconType.SYMBOLIC,
-                icon_size: Math.min(24, Math.max(16, Math.round(boxHeight / 2))),
-            }));
+            const preview = Clipboard.decodeUnicodeEscapes(entry.preview || "");
             const labelText = entry.kind === "text" ?
-                (entry.preview || "") :
+                preview :
                 (entry.kind === "files" ?
-                    _("%d files: %s").format(entry.length || 0, entry.preview || "") :
-                    (entry.preview ? _("%s — %s").format(entry.mime || "", entry.preview) :
+                    _("%d files: %s").format(entry.length || 0, preview) :
+                    (preview ? _("%s — %s").format(entry.mime || "", preview) :
                         (entry.mime || "")));
             const label = new St.Label({
                 text: labelText,
@@ -601,15 +590,18 @@ class GemmiferaApplet extends Applet.IconApplet {
             // child with span -1.
             item.addActor(label, { span: 1 });
             item.connect("active-changed", (menuItem, active) => {
-                // Standard Cinnamon menu dot marks the active entry on the
-                // left without becoming part of the stored clipboard text.
-                menuItem.setShowDot(active);
                 if (!active && this._previewOwner === menuItem) {
                     this._hidePreview();
                 }
             });
         } else {
+            const iconBin = new St.Bin({
+                width: boxWidth,
+                x_align: St.Align.MIDDLE,
+                y_align: St.Align.MIDDLE,
+            });
             iconBin.set_height(boxHeight);
+            item.addActor(iconBin, { span: 0 });
             const label = new St.Label({
                 text: _("Image %d x %d").format(entry.width, entry.height),
                 style_class: "gemmifera-meta",
@@ -641,7 +633,6 @@ class GemmiferaApplet extends Applet.IconApplet {
             }
 
             item.connect("active-changed", (menuItem, active) => {
-                menuItem.setShowDot(active);
                 if (active) {
                     this._showPreview(entry, menuItem);
                 } else if (this._previewOwner === menuItem) {
