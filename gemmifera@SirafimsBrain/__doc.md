@@ -673,12 +673,25 @@ Synthetic checks (2026-12-24, local cjs 6.6.9):
     the right-click path is already resolved synchronously in
     `_onButtonPressEvent()`. Narrowing it without a live double-press test
     would trade a known-safe guard for an untested one;
-  - still requires a live visual check: ScrollView height with 1 and with
-    100 entries (including a vertical panel), active-row highlighting
-    (mouse hover and keyboard arrows, Mint-Y-Dark and the default theme,
-    after `setShowDot` removal) and mixed text/image/file rows;
+  - live visual check partly done on the real session (2026-12-26,
+    Cinnamon 6.6.9/X11, dual monitor): menu opened by the Super+Alt+V
+    hotkey, mixed text/image rows render aligned (thumbnails in the
+    leading slot, `PNG <w> x <h>` labels, pin/trash buttons), keyboard
+    Down navigation shows a visible active-row highlight and the image
+    hover preview appears; no Gemmifera errors in `~/.xsession-errors`
+    after reload. Still unchecked by the agent: ScrollView height with
+    1 and with 100 entries (including a vertical panel), highlighting
+    in a light theme, and remove/re-add of the applet;
+  - `screenshot.png` refreshed from that live session (real menu with
+    mixed rows and panel badges, 1280x720);
   - `node --check`, JSON validation, decoder round-trip harness,
-    `msgfmt -c ru.po` and `git diff --check` clean (run before commit).
+    `msgfmt -c ru.po` and `git diff --check` clean (run before commit);
+    upstream `validate-spice` passes on a clean copy (only `info.json`,
+    `README.md`, `screenshot.png`, `files/`); official
+    `cinnamon-spices-makepot` was run on this system, but the installed
+    `cinnamon-xlet-makepot` (6.6) drops the `ClearHistory.py` dialog
+    string, so the complete manually maintained `.pot` (53 msgids, same
+    set as `ru.po`) is kept instead of the regenerated 52-msgid template.
 - Count toggle and image format label (2026-12-26, 1.0.6) on Cinnamon 6.6.9/X11:
   - added `show-counts` (Display tab, default on, label "Show item counts on
     the icon"); when off, `_updateBadges()` hides both badge labels;
