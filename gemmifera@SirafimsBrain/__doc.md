@@ -8,9 +8,11 @@ of the applet package and is not sent to Cinnamon Spices.
 
 - UUID: `gemmifera@SirafimsBrain`
 - Name: Gemmifera
-- Version: 1.0.4 (fix for a Cinnamon crash when checksumming large
-  clipboard payloads). Version 1.0.3 was a visual cleanup of the history
-  menu on top of 1.0.2.
+- Version: 1.0.5 (menu cleanup: no active-entry dot column, no leading
+  type icons on text/files/opaque rows, literal `\uXXXX` escapes decoded in
+  copied text and previews). Version 1.0.4 fixed a Cinnamon crash when
+  checksumming large clipboard payloads; 1.0.3 was a visual cleanup of the
+  history menu on top of 1.0.2.
   Version 1.0.2 fixed review defects B1-B7, removed the `_changeMenu`
   override and proposed the upstream fix in `linuxmint/cinnamon#14306` /
   PR #14307. Version 1.0.1 was a development review build only: it was never
@@ -108,6 +110,10 @@ Size limits: text, file lists and opaque payloads 4 MiB; images 32 MiB and
 40 million pixels. Oversized items are skipped, never truncated. Text is
 decoded as strict UTF-8 first, then windows-1252 for legacy X11 sources,
 lossy UTF-8 only as last resort; stored bytes match the decoded string.
+Literal JSON-style `\uXXXX` escapes in copied text (common on some
+websites) are decoded into real characters (surrogate pairs combined,
+escaped `\\` kept) before storage; the rewritten UTF-8 bytes are stored
+and the menu preview of existing entries is decoded on display too.
 
 Writers use `St.Clipboard.set_content` through `writeContentBytes()` so
 embedded NUL bytes in text and opaque data survive. `writeImageAsPng()`
@@ -187,17 +193,15 @@ Memory-only image entries keep PNG preview bytes and are drawn with
   max-height: `PopupMenu.setMaxHeight()` bounds the menu actor from the
   monitor and panel height, and the scroll view uses `y_expand`/`y_fill`
   so it fills that height and scrolls only when the rows exceed it.
-- History rows are `PopupBaseMenuItem`s. Each row starts with one
-  fixed-width `St.Bin` (`span: 0`) of width `round(thumbnailHeight * 16 / 9)`,
-  so every label starts at the same column regardless of kind. Image rows
-  give that bin the full thumbnail height and load the thumbnail; text,
-  files and opaque rows keep it compact (24 px) and put a centred theme
-  symbolic icon in it (`insert-text-symbolic`, `folder-symbolic` or
-  `text-x-generic-symbolic`, 16-24 px by thumbnail height). Text and
-  type-labelled rows share one label branch (`span: 1`, `x_expand: true`,
-  `max-width: 22em`, ellipsized); this bounded width keeps the menu compact
+- History rows are `PopupBaseMenuItem`s. Only image rows have a leading
+  fixed-width `St.Bin` (`span: 0`) of width `round(thumbnailHeight * 16 / 9)`
+  with the full thumbnail height, which loads the image thumbnail. Text,
+  files and opaque rows have no leading icon slot and start directly with
+  their label (`span: 1`, `x_expand: true`, `max-width: 22em`,
+  ellipsized); this bounded width keeps the menu compact
   instead of letting a single long URL or paragraph stretch it across the
-  screen. Image dimensions use the `gemmifera-meta` style class
+  screen. `setShowDot()` is not called on any row, so the menu shows no
+  active-entry dot column. Image dimensions use the `gemmifera-meta` style class
   (`font-size: 0.9em; opacity: 0.75`, inherited theme colour). The icon
   action buttons (pin/unpin and delete) are placed in a horizontal
   `St.BoxLayout` (`gemmifera-actions`, 4 px spacing) inside an
@@ -460,7 +464,7 @@ step (only Mint-Y-Dark was checked on this computer).
   `text/plain;charset=utf-8`, images as PNG, files as a copy file list);
   legacy clients that understand only `STRING` cannot paste restored
   text.
-- Cinnamon 6.8 / Wayland is not tested and is not claimed for 1.0.4.
+- Cinnamon 6.8 / Wayland is not tested and is not claimed for 1.0.5.
 
 ## 9. Review and release compliance summary
 
@@ -621,6 +625,18 @@ Synthetic checks (2026-12-24, local cjs 6.6.9):
     0 pinned verified with XTest; no applet errors;
   - `node --check`, `git diff --check` and `validate-spice` clean; no new
     translated strings, so `po/` needed no updates.
+- Menu cleanup (2026-12-26, 1.0.5) on Cinnamon 6.6.9/X11:
+  - removed `setShowDot()` from active rows, so the active-entry dot
+    column is gone;
+  - removed the leading icon slot and symbolic type icons for text, files
+    and opaque rows; only image rows keep a leading thumbnail;
+  - added `decodeUnicodeEscapes()` to `gemmiferaClipboard.js`: literal
+    `\uXXXX` escapes in copied text are decoded (surrogate pairs combined,
+    escaped `\\` kept) before storage, and stored previews are decoded on
+    display; no new translated strings;
+  - `node --check`, JSON validation, `msgfmt -c ru.po`,
+    `git diff --check` clean; live visual check on the real desktop is
+    still required.
 - Crash fix (2026-12-26, 1.0.4) on Cinnamon 6.6.9/X11:
   - a Sabauda screenshot copied to the clipboard made Cinnamon abort with
     `double free or corruption (!prev)` (core backtrace: `BoxedInstance`

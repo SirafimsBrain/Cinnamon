@@ -4,7 +4,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: gemmifera@SirafimsBrain 1.0.4\n"
+"Project-Id-Version: gemmifera@SirafimsBrain 1.0.5\n"
 "Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
 "POT-Creation-Date: 2026-12-24 21:30+0000\n"
 "MIME-Version: 1.0\n"

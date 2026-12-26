@@ -222,6 +222,50 @@ function _decodeTextBytes(bytes) {
     return _decodeTextBytesWithFallback(bytes).text;
 }
 
+// Decodes literal \uXXXX escape sequences (JSON-style text copied from
+// some websites) into real characters. Surrogate pairs are combined, an
+// escaped backslash (\\) is kept as is, and text without valid escapes is
+// returned unchanged.
+function _decodeUnicodeEscapes(text) {
+    if (typeof text !== "string" || text.indexOf("\\u") === -1) {
+        return text;
+    }
+    let out = "";
+    let changed = false;
+    const hex4 = /^[0-9a-fA-F]{4}$/;
+    for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (ch !== "\\") {
+            out += ch;
+            continue;
+        }
+        if (text[i + 1] === "\\") {
+            out += "\\\\";
+            i++;
+            continue;
+        }
+        if (text[i + 1] === "u" && hex4.test(text.substr(i + 2, 4))) {
+            const code = parseInt(text.substr(i + 2, 4), 16);
+            if (code >= 0xD800 && code <= 0xDBFF && text[i + 6] === "\\" &&
+                text[i + 7] === "u" && hex4.test(text.substr(i + 8, 4))) {
+                const low = parseInt(text.substr(i + 8, 4), 16);
+                if (low >= 0xDC00 && low <= 0xDFFF) {
+                    out += String.fromCharCode(code, low);
+                    i += 11;
+                    changed = true;
+                    continue;
+                }
+            }
+            out += String.fromCharCode(code);
+            i += 5;
+            changed = true;
+            continue;
+        }
+        out += ch;
+    }
+    return changed ? out : text;
+}
+
 // Parses an x-special/gnome-copied-files payload: first line is "copy" or
 // "cut", the remaining non-empty lines are URIs.
 function _parseCopiedFiles(text) {
@@ -475,9 +519,10 @@ var ClipboardWatcher = class ClipboardWatcher {
             // Keep the original bytes for valid UTF-8 so the stored text
             // matches the clipboard (including any embedded NUL); store
             // the UTF-8 re-encoding for transcoded legacy payloads.
-            const dataBytes = decoded.transcoded ?
-                ByteArray.fromString(decoded.text) : bytes;
-            this._onContent({ kind: "text", text: decoded.text, bytes: dataBytes });
+            const text = _decodeUnicodeEscapes(decoded.text);
+            const dataBytes = (decoded.transcoded || text !== decoded.text) ?
+                ByteArray.fromString(text) : bytes;
+            this._onContent({ kind: "text", text: text, bytes: dataBytes });
         });
     }
 
@@ -667,6 +712,7 @@ function readFileAsync(path, callback) {
 }
 
 // Exported for standalone tests.
+var decodeUnicodeEscapes = _decodeUnicodeEscapes;
 var classifyMimes = _classifyMimes;
 var parseCopiedFiles = _parseCopiedFiles;
 var parseUriList = _parseUriList;
