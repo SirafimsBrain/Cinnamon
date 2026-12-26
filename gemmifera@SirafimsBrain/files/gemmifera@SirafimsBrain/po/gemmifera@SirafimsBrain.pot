@@ -4,9 +4,9 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: gemmifera@SirafimsBrain 1.1.6\n"
+"Project-Id-Version: gemmifera@SirafimsBrain 1.1.7\n"
 "Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
-"POT-Creation-Date: 2026-12-24 21:30+0000\n"
+"POT-Creation-Date: 2026-12-26 18:40+0000\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -165,7 +165,7 @@ msgstr ""
 msgid "Convert \\uXXXX Unicode escapes"
 msgstr ""
 
-msgid "When enabled, literal \\uXXXX sequences in copied text are stored as the characters they denote, so restored text differs from what was copied. Leave disabled to keep copied text byte for byte. Entries copied while this option is enabled stay converted."
+msgid "When enabled, literal \\uXXXX sequences are shown in the history menu and restored to the clipboard as the characters they denote. Stored entries are not changed; when disabled, the original text is shown and restored."
 msgstr ""
 
 msgid "Gemmifera icon"

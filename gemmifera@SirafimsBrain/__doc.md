@@ -8,9 +8,11 @@ of the applet package and is not sent to Cinnamon Spices.
 
 - UUID: `gemmifera@SirafimsBrain`
 - Name: Gemmifera
-- Version: 1.0.6 (counts on the panel icon can be turned off from the
-  Display tab, default on; image rows show the image format name such as
-  PNG or JPEG with the dimensions instead of the translated word "Image").
+- Version: 1.1.7 (the optional `\uXXXX` conversion now applies only to
+  display and restore while the storage stays verbatim). Version 1.0.6 made
+  counts on the panel icon toggleable from the Display tab (default on) and
+  image rows show the image format name such as PNG or JPEG with the
+  dimensions instead of the translated word "Image".
   Version 1.0.5 cleaned up the menu: no active-entry dot column, no leading
   type icons on text/files/opaque rows, literal `\uXXXX` escapes decoded in
   copied text and previews. Version 1.0.4 fixed a Cinnamon crash when
@@ -114,10 +116,15 @@ Size limits: text, file lists and opaque payloads 4 MiB; images 32 MiB and
 40 million pixels. Oversized items are skipped, never truncated. Text is
 decoded as strict UTF-8 first, then windows-1252 for legacy X11 sources,
 lossy UTF-8 only as last resort; stored bytes match the decoded string.
-Literal JSON-style `\uXXXX` escapes in copied text (common on some
-websites) are decoded into real characters (surrogate pairs combined,
-escaped `\\` kept) before storage; the rewritten UTF-8 bytes are stored
-and the menu preview of existing entries is decoded on display too.
+Text is always stored verbatim: literal JSON-style `\uXXXX` escapes
+(common on some websites) stay in storage byte for byte. When the opt-in
+`decode-unicode-escapes` setting is enabled, text previews are decoded for
+display and restored text is decoded when written to the clipboard
+(surrogate pairs combined, escaped `\\` kept); disabling the setting shows
+and restores the original text again. Stored entries are never modified.
+`writeTextBytes(bytes, watcher, callback, decodeEscapes)` applies the
+conversion only to the clipboard offer and writes the original bytes when
+no escape is present.
 
 Writers use `St.Clipboard.set_content` through `writeContentBytes()` so
 embedded NUL bytes in text and opaque data survive. `writeImageAsPng()`
@@ -692,6 +699,21 @@ Synthetic checks (2026-12-24, local cjs 6.6.9):
     `cinnamon-xlet-makepot` (6.6) drops the `ClearHistory.py` dialog
     string, so the complete manually maintained `.pot` (53 msgids, same
     set as `ru.po`) is kept instead of the regenerated 52-msgid template.
+- Move `\uXXXX` conversion from capture to display/restore (2026-12-26, 1.1.7):
+  - storing converted text irreversibly changed entries, broke dedup
+    checksums and could not be reverted by turning the option off;
+  - `ClipboardWatcher` now always stores text verbatim (no
+    `decodeUnicodeEscapes` option or `setDecodeUnicodeEscapes()`);
+  - `writeTextBytes(..., decodeEscapes)` decodes escapes only when writing
+    restored text to the clipboard, and `_addEntryItem()` decodes text
+    previews for display when the setting is on; stored entries stay as
+    copied and turning the option off restores the original view;
+  - `_onDecodeUnicodeEscapesChanged()` only marks the menu dirty and hides
+    any open preview; the setting tooltip in schema, `.pot` and `ru.po` now
+    says that stored entries are not changed;
+  - `node --check`, JSON validation, `msgfmt -c ru.po`, pot/po parity and
+    `git diff --check` clean; live check on the real desktop is still
+    required.
 - Count toggle and image format label (2026-12-26, 1.0.6) on Cinnamon 6.6.9/X11:
   - added `show-counts` (Display tab, default on, label "Show item counts on
     the icon"); when off, `_updateBadges()` hides both badge labels;

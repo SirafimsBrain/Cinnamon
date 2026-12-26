@@ -53,7 +53,7 @@ promoted to the top instead of creating a second row.
 
 | Kind | Captured from | Restored as | Default |
 | --- | --- | --- | --- |
-| **Text** | `text/plain`, `UTF8_STRING` (UTF-8, with a windows-1252 fallback for legacy X11 sources), byte-for-byte including embedded NUL bytes; literal `\uXXXX` escapes are converted only when that opt-in Display option is enabled | `text/plain;charset=utf-8` | On |
+| **Text** | `text/plain`, `UTF8_STRING` (UTF-8, with a windows-1252 fallback for legacy X11 sources), stored byte-for-byte including embedded NUL bytes; literal `\uXXXX` escapes are converted only when that opt-in Display option is enabled | `text/plain;charset=utf-8` | On |
 | **Images** | Raster images offered as PNG, JPEG, WebP, BMP, TIFF or GIF, limited to formats with an installed gdk-pixbuf loader | PNG (PNG entries verbatim; other raster formats converted asynchronously, with fallback to the original bytes if conversion fails) | On |
 | **Copied files and links** | `x-special/gnome-copied-files` (for example from Nemo) and `text/uri-list` | A copy file list, never a remembered cut; missing files are reported and skipped, and the restore is aborted if all files are gone | On |
 | **Other formats** | Self-contained `text/html`, `application/xhtml+xml`, `image/svg+xml`, `application/json`, `text/csv` and `text/calendar` | Verbatim under the same MIME type | Off |
@@ -149,7 +149,7 @@ three tabs:
 | **Settings** | Shortcuts | Open clipboard history | `Alt+Super+V` | Key combination that opens or closes the history menu |
 | **Display** | Counts on the panel icon | Show item counts on the icon | On | Show the text-like and image counts over the panel icon |
 | **Display** | Counts on the panel icon | Text count color / Image count color | `#ffffff` / `#ffffff` | Colours of the two numbers on the panel icon |
-| **Display** | Transformation | Convert `\uXXXX` Unicode escapes | Off | Store literal `\uXXXX` sequences in copied text as the characters they denote; restored text then differs from what was copied. Off keeps copied text byte for byte |
+| **Display** | Transformation | Convert `\uXXXX` Unicode escapes | Off | Show and restore literal `\uXXXX` sequences in copied text as the characters they denote. Stored entries are not changed; off shows and restores the original text |
 | **About** | About | Gemmifera icon / description | — | Application icon and summary |
 
 ## Requirements

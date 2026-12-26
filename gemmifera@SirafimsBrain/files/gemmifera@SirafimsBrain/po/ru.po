@@ -4,10 +4,10 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: gemmifera@SirafimsBrain 1.1.6\n"
+"Project-Id-Version: gemmifera@SirafimsBrain 1.1.7\n"
 "Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
-"POT-Creation-Date: 2026-12-24 21:30+0000\n"
-"PO-Revision-Date: 2026-12-24 21:30+0000\n"
+"POT-Creation-Date: 2026-12-26 18:40+0000\n"
+"PO-Revision-Date: 2026-12-26 18:40+0000\n"
 "Last-Translator: SirafimsBrain\n"
 "Language-Team: Russian\n"
 "Language: ru\n"
@@ -170,8 +170,8 @@ msgstr "Цвет числа изображений, отображаемого �
 msgid "Convert \\uXXXX Unicode escapes"
 msgstr "Преобразовывать последовательности \\uXXXX"
 
-msgid "When enabled, literal \\uXXXX sequences in copied text are stored as the characters they denote, so restored text differs from what was copied. Leave disabled to keep copied text byte for byte. Entries copied while this option is enabled stay converted."
-msgstr "Если включено, литеральные последовательности \\uXXXX в скопированном тексте сохраняются как обозначаемые ими символы, поэтому восстановленный текст отличается от скопированного. Оставьте параметр выключенным, чтобы скопированный текст сохранялся байт-в-байт. Записи, скопированные при включённом параметре, остаются преобразованными."
+msgid "When enabled, literal \\uXXXX sequences are shown in the history menu and restored to the clipboard as the characters they denote. Stored entries are not changed; when disabled, the original text is shown and restored."
+msgstr "Если включено, литеральные последовательности \\uXXXX показываются в меню истории и вставляются в буфер обмена как обозначаемые ими символы. Сохранённые записи не изменяются; если выключено, показывается и вставляется исходный текст."
 
 msgid "Gemmifera icon"
 msgstr "Иконка Gemmifera"

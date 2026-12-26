@@ -179,7 +179,6 @@ class GemmiferaApplet extends Applet.IconApplet {
                 captureImages: this.captureImages !== false,
                 captureFiles: this.captureFiles !== false,
                 captureOther: this.captureOther === true,
-                decodeUnicodeEscapes: this.decodeUnicodeEscapes === true,
             });
         if (!this._watcher.start()) {
             global.logError("Gemmifera: clipboard monitoring is not available in this session");
@@ -295,10 +294,12 @@ class GemmiferaApplet extends Applet.IconApplet {
         }
     }
 
+    // Showing and restoring decoded escapes is decided when the menu is
+    // built and when an entry is restored, so a change only needs the next
+    // menu open to rebuild rows. Stored entries are never modified.
     _onDecodeUnicodeEscapesChanged() {
-        if (this._watcher) {
-            this._watcher.setDecodeUnicodeEscapes(this.decodeUnicodeEscapes === true);
-        }
+        this._hidePreview();
+        this._markMenuDirty();
     }
 
     _onCaptureOptionsChanged() {
@@ -594,10 +595,12 @@ class GemmiferaApplet extends Applet.IconApplet {
         const boxWidth = Math.round(boxHeight * 16 / 9);
 
         if (entry.kind === "text" || entry.kind === "files" || entry.kind === "opaque") {
-            // The preview shows the stored entry as captured. The opt-in
-            // \uXXXX conversion happens once, at capture time, so it is
-            // never applied a second time here.
-            const preview = entry.preview || "";
+            // The preview shows the stored entry; text previews are decoded
+            // for display only when the user enabled the opt-in \uXXXX
+            // conversion. Stored text stays verbatim.
+            const rawPreview = entry.preview || "";
+            const preview = entry.kind === "text" && this.decodeUnicodeEscapes === true ?
+                Clipboard.decodeUnicodeEscapes(rawPreview) : rawPreview;
             const labelText = entry.kind === "text" ?
                 preview :
                 (entry.kind === "files" ?
@@ -938,7 +941,7 @@ class GemmiferaApplet extends Applet.IconApplet {
                     if (error) {
                         this._restoreFailed(error);
                     }
-                });
+                }, this.decodeUnicodeEscapes === true);
             });
             return;
         }
