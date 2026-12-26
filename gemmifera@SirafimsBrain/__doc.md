@@ -635,6 +635,50 @@ Synthetic checks (2026-12-24, local cjs 6.6.9):
     0 pinned verified with XTest; no applet errors;
   - `node --check`, `git diff --check` and `validate-spice` clean; no new
     translated strings, so `po/` needed no updates.
+- Optional `\uXXXX` conversion and review minors (2026-12-26, 1.1.6) on
+  Cinnamon 6.6.9/X11:
+  - reviewing the `\uXXXX` decoding added in 1.0.5 flagged it as a payload
+    corruption: converting escapes at capture time breaks the clipboard
+    round trip byte for byte (`const s = "\u0410";` was stored and restored
+    as `const s = "А";`, passwords containing `\u`+hex changed). Captured
+    text is now stored verbatim by default, and the menu preview shows the
+    stored entry as captured (the display-side decode in `_addEntryItem()`
+    was removed, so the conversion also cannot run twice);
+  - the conversion is kept as an opt-in setting instead: `decode-unicode-escapes`
+    (Display tab, section "Transformation" below "Counts on the panel icon",
+    default off), bound in `applet.js` and passed to `ClipboardWatcher` as
+    `decodeUnicodeEscapes` with `setDecodeUnicodeEscapes()` for later
+    changes. When enabled, the watcher converts literal `\uXXXX` escapes
+    (surrogate pairs combined, `\\` kept) at capture time, so stored bytes
+    and preview agree; entries captured while enabled stay converted and
+    switching the option never rewrites existing entries. The setting
+    tooltip states that restored text then differs from what was copied;
+  - `_decodeUnicodeEscapes()` no longer decodes lone surrogates: an
+    unpaired surrogate escape (`\uD800`–`\uDFFF`) stays literal instead of producing
+    an unpaired surrogate that `ByteArray.fromString()` would corrupt to
+    U+FFFD or throw on;
+  - `_availableImageMimes()` is cached at module level again (the gdk-pixbuf
+    loader set cannot change within a session), so `_classifyMimes()` no
+    longer re-enumerates all loaders on every clipboard change;
+  - size-limit skips (text/files/image/opaque) now log via
+    `global.logWarning` instead of `global.logError`: exceeding a limit is
+    expected behaviour, not an applet error;
+  - removed the uncalled `writeText()` and `readFileAsync()` from
+    `gemmiferaClipboard.js`;
+  - the hover-switch race workaround comment now cites the concrete
+    upstream issue linuxmint/cinnamon#14306 and PR #14307 instead of
+    "proposed upstream";
+  - the 250 ms toggle debounce in `_toggleMenu()` is kept unchanged: it
+    only guards re-entrant/too-fast toggles (hotkey repeat, helper calls);
+    the right-click path is already resolved synchronously in
+    `_onButtonPressEvent()`. Narrowing it without a live double-press test
+    would trade a known-safe guard for an untested one;
+  - still requires a live visual check: ScrollView height with 1 and with
+    100 entries (including a vertical panel), active-row highlighting
+    (mouse hover and keyboard arrows, Mint-Y-Dark and the default theme,
+    after `setShowDot` removal) and mixed text/image/file rows;
+  - `node --check`, JSON validation, decoder round-trip harness,
+    `msgfmt -c ru.po` and `git diff --check` clean (run before commit).
 - Count toggle and image format label (2026-12-26, 1.0.6) on Cinnamon 6.6.9/X11:
   - added `show-counts` (Display tab, default on, label "Show item counts on
     the icon"); when off, `_updateBadges()` hides both badge labels;

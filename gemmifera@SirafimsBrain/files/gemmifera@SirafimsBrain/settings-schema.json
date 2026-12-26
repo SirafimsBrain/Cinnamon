@@ -10,7 +10,7 @@
         "page-display": {
             "type": "page",
             "title": "Display",
-            "sections": ["section-counts"]
+            "sections": ["section-counts", "section-transform"]
         },
         "page-about": {
             "type": "page",
@@ -36,6 +36,11 @@
             "type": "section",
             "title": "Counts on the panel icon",
             "keys": ["show-counts", "count-text-color", "count-image-color"]
+        },
+        "section-transform": {
+            "type": "section",
+            "title": "Transformation",
+            "keys": ["decode-unicode-escapes"]
         },
         "section-about": {
             "type": "section",
@@ -126,6 +131,12 @@
         "default": "#ffffff",
         "description": "Image count color",
         "tooltip": "Color of the number of image entries shown at the top right of the panel icon."
+    },
+    "decode-unicode-escapes": {
+        "type": "checkbox",
+        "default": false,
+        "description": "Convert \\uXXXX Unicode escapes",
+        "tooltip": "When enabled, literal \\uXXXX sequences in copied text are stored as the characters they denote, so restored text differs from what was copied. Leave disabled to keep copied text byte for byte. Entries copied while this option is enabled stay converted."
     },
     "about-icon": {
         "type": "custom",
