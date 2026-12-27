@@ -8,7 +8,8 @@ self-contained formats, and restores any entry with one click. Image entries
 get 16:9 thumbnails and a hover preview, while two optional count badges on
 the panel icon show how many text-like and image entries are available.
 
-The applet is implemented 100% with the standard Cinnamon 6.6 stack. It uses
+The applet requires Cinnamon 6.6 or newer and is implemented 100% with the
+standard Cinnamon 6.6 stack. It uses
 only Cinnamon/Muffin, St, GIO, GLib and GdkPixbuf APIs plus the Python 3 and
 Gtk 3.0 libraries that Cinnamon already ships. There are no third-party
 dependencies, external tools, background daemons, network calls or downloads.
@@ -19,7 +20,7 @@ is listed in `metadata.json`.
 | Item | Details |
 | --- | --- |
 | **UUID** | `gemmifera@SirafimsBrain` |
-| **Supported Cinnamon** | 6.6 (tested on LMDE 7, Cinnamon 6.6.9, X11) |
+| **Supported Cinnamon** | 6.6 or newer (tested on LMDE 7, Cinnamon 6.6.9, X11) |
 | **Dependencies** | None beyond a standard Cinnamon 6.6 installation (100% built on stock Cinnamon components) |
 | **History storage** | Private user directory by default, or memory-only |
 | **Interface languages** | English (source and fallback), Russian |
@@ -159,7 +160,11 @@ three tabs:
 
 ## Requirements
 
-- **Cinnamon 6.6** (tested on LMDE 7 with Cinnamon 6.6.9 in an X11 session).
+- **Cinnamon 6.6 or newer.** `metadata.json` declares
+  `"cinnamon-version": ["6.6"]`, which Cinnamon Spices reads as 6.6 and all
+  later versions. Linux Mint 22, 22.1 and 22.2 ship older Cinnamon versions
+  and do not get this applet. Tested on LMDE 7 with Cinnamon 6.6.9 in an X11
+  session.
 - **Zero third-party dependencies.** The applet is implemented 100% on the
   standard Cinnamon 6.6 installation: Cinnamon/Muffin's `Meta.Selection`,
   `St.Clipboard`, `GdkPixbuf`, GIO/GLib, and the `python3` + PyGObject Gtk 3.0
@@ -169,8 +174,8 @@ three tabs:
 
 ## Known limitations
 
-- Only Cinnamon 6.6 on X11 (LMDE 7, Cinnamon 6.6.9) has been tested; other
-  Cinnamon versions and session types are unverified.
+- Only Cinnamon 6.6.9 on X11 (LMDE 7) has been tested; newer Cinnamon
+  versions and other session types are unverified.
 - In persistent mode, clipboard content is stored on disk in a private user
   directory until rotated out or cleared. Use memory-only mode if you do not
   want clipboard history written to disk.

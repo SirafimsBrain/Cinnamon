@@ -8,8 +8,11 @@ of the applet package and is not sent to Cinnamon Spices.
 
 - UUID: `gemmifera@SirafimsBrain`
 - Name: Gemmifera
-- Version: 1.1.9 (publication review: refreshed screenshot, README facts
-  and dependency emphasis, Russian translation wording and punctuation).
+- Version: 1.1.10 (reviewer cosmetics: unused `gemmifera-text` and
+  `gemmifera-action-icon` style classes removed, dimensions label dimmed via
+  actor opacity, README states the Cinnamon 6.6+ requirement).
+  Version 1.1.9 was the publication review: refreshed screenshot, README
+  facts and dependency emphasis, Russian translation wording and punctuation.
   Version 1.1.8 made plain text capture prefer explicit UTF-8 targets such
   as `UTF8_STRING` and `text/plain;charset=utf-8` over bare `text/plain`.
   Version 1.1.7 moved the optional `\uXXXX` conversion to display and
@@ -223,8 +226,9 @@ Memory-only image entries keep PNG preview bytes and are drawn with
   `_imageFormatLabel(entry.mime)` (`PNG`, `JPEG`, `WEBP`, `BMP`, `TIFF`, `GIF`,
   other `image/*` subtypes uppercased without `x-`, fallback `IMG`) and the
   dimensions with one `%s %d x %d` template and the `gemmifera-meta` style
-  class (`font-size: 0.9em; opacity: 0.75`, inherited theme colour); the
-  word "Image" is not shown, so no extra translation is needed. The icon
+  class (`font-size: 0.9em`, inherited theme colour, actor `opacity: 191`
+  set in `applet.js` because St CSS has no opacity property); the word
+  "Image" is not shown, so no extra translation is needed. The icon
   action buttons (pin/unpin and delete) are placed in a horizontal
   `St.BoxLayout` (`gemmifera-actions`, 4 px spacing) inside an
   `St.Bin(x_align: END)` which is added **last** with
@@ -542,6 +546,23 @@ Checked against `linuxmint/cinnamon-spices-applets` README,
 - Remaining: live visual check of the final build in Cinnamon is still a
   manual step; structural, syntax, translation and `validate-spice` checks
   passed.
+
+### Post-review cosmetics (1.1.10)
+
+- `gemmifera-text` (history labels) and `gemmifera-action-icon` (symbolic
+  action icons) had no CSS rules; the unused class names were removed from
+  `applet.js` so every style hook has rules.
+- `src/st/st-theme-node.c` in Cinnamon has no `opacity` property (the
+  Cinnamon default theme's `opacity` lines are ignored the same way), so
+  `.gemmifera-meta` now sets only `font-size: 0.9em`, and the dimensions
+  label gets Clutter actor `opacity: 191` (0.75 * 255) in `applet.js`,
+  keeping the theme-inherited colour.
+- README states the Cinnamon 6.6+ requirement explicitly: `cinnamon-version:
+  ["6.6"]` means 6.6 and newer, and Linux Mint 22-22.2 ship older Cinnamon
+  versions and do not get the applet.
+- Version bumped to 1.1.10 (bugfix/visual polish, no new functionality);
+  `.pot`/`ru.po` headers updated, template msgids unchanged (53).
+- No code behavior changed beyond the metadata label dimming fix.
 
 ## 11. Validation and tests
 
