@@ -8,8 +8,10 @@ of the applet package and is not sent to Cinnamon Spices.
 
 - UUID: `gemmifera@SirafimsBrain`
 - Name: Gemmifera
-- Version: 1.1.8 (plain text capture prefers explicit UTF-8 targets such as
-  `UTF8_STRING` and `text/plain;charset=utf-8` over bare `text/plain`).
+- Version: 1.1.9 (publication review: refreshed screenshot, README facts
+  and dependency emphasis, Russian translation wording and punctuation).
+  Version 1.1.8 made plain text capture prefer explicit UTF-8 targets such
+  as `UTF8_STRING` and `text/plain;charset=utf-8` over bare `text/plain`.
   Version 1.1.7 moved the optional `\uXXXX` conversion to display and
   restore while storage stays verbatim. Version 1.0.6 made
   counts on the panel icon toggleable from the Display tab (default on) and
@@ -518,7 +520,30 @@ Checked against `linuxmint/cinnamon-spices-applets` README,
   settings widgets; GPLv3 license included; no `.mo`, no dev files, no
   root `icon.png`.
 
-## 10. Validation and tests
+## 10. Publication review (2026-12-27, 1.1.9)
+
+- Structure check against upstream `linuxmint/cinnamon-spices-applets`:
+  `validate-spice gemmifera@SirafimsBrain` reports no errors; the dev-only
+  `__doc.md` stays only in `dev` and is removed from `main`.
+- `screenshot.png` replaced with the live 642x269 screenshot of the menu
+  (mixed text/image rows, hover preview, panel icon with badges).
+- README reviewed against the code: clarified that `\uXXXX` conversion
+  applies on display and restore while stored entries stay verbatim;
+  corrected the pin-limit wording (pin flags are cleared on load of the
+  index, not at runtime when the limit is lowered); removed the stale "row
+  marker" wording; added an explicit statement that the applet is
+  implemented 100% with standard Cinnamon 6.6 components and has no
+  third-party dependencies, external tools, daemons or downloads.
+- Russian translation reviewed: fixed grammar of the unavailable-files
+  message, units (`элементов`, `пикс.`), `Преобразование`, `Показывать
+  количество записей на иконке`, and the `\uXXXX` tooltip wording.
+- No source translatable strings changed, so the 53-msgid template set stays
+  the same; headers updated to 1.1.9.
+- Remaining: live visual check of the final build in Cinnamon is still a
+  manual step; structural, syntax, translation and `validate-spice` checks
+  passed.
+
+## 11. Validation and tests
 
 Run from the repository root after changes:
 
