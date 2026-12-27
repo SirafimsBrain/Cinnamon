@@ -36,10 +36,10 @@
 }
 
 /* Secondary visual weight for the image dimensions label; colour is inherited
- * from the theme and dimmed with opacity rather than hardcoded. */
+ * from the theme. St CSS has no opacity property, so the 0.75 dimming is set
+ * on the label actor in applet.js. */
 .gemmifera-meta {
     font-size: 0.9em;
-    opacity: 0.75;
 }
 
 /* Pinned row: a subtle neutral tint fades from left to right. It is

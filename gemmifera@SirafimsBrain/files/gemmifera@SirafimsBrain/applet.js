@@ -550,7 +550,6 @@ class GemmiferaApplet extends Applet.IconApplet {
             icon_name: iconName,
             icon_type: St.IconType.SYMBOLIC,
             icon_size: 16,
-            style_class: "gemmifera-action-icon",
         });
         const button = new St.Button({
             style_class: "gemmifera-action-button",
@@ -609,7 +608,6 @@ class GemmiferaApplet extends Applet.IconApplet {
                         (entry.mime || "")));
             const label = new St.Label({
                 text: labelText,
-                style_class: "gemmifera-text",
                 x_expand: true,
                 y_expand: true,
                 y_align: Clutter.ActorAlign.CENTER,
@@ -636,10 +634,14 @@ class GemmiferaApplet extends Applet.IconApplet {
             });
             iconBin.set_height(boxHeight);
             item.addActor(iconBin, { span: 0 });
+            // St CSS has no opacity property, so the secondary dimming
+            // (0.75 * 255 = 191) is applied to the actor; the colour stays
+            // inherited from the theme.
             const label = new St.Label({
                 text: _("%s %d x %d").format(_imageFormatLabel(entry.mime), entry.width, entry.height),
                 style_class: "gemmifera-meta",
                 y_align: Clutter.ActorAlign.CENTER,
+                opacity: 191,
             });
             item.addActor(label, { span: 1 });
 
