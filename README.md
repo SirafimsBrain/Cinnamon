@@ -15,23 +15,12 @@ the start (session-independent backends, feature detection).
 
 ## Spices in this repository
 
-| Spice | Type | Description | Docs |
+| Spice | Type | Description | Documentation |
 |---|---|---|---|
-| [Sabauda](sabauda@SirafimsBrain/README.md) | Applet | Desktop screenshots from the panel (scaffold — not functional yet) | [README](sabauda@SirafimsBrain/README.md) · [technical doc](sabauda@SirafimsBrain/__doc.md) |
-| [Gemmifera](gemmifera@SirafimsBrain/README.md) | Applet | Clipboard history manager with persistent history, image thumbnails, hover previews and panel count badges | [README](gemmifera@SirafimsBrain/README.md) · [technical doc](gemmifera@SirafimsBrain/__doc.md) |
+| [Sabauda](sabauda@SirafimsBrain/README.md) | Applet | Desktop screenshots from the panel with a built-in annotation editor | [README](sabauda@SirafimsBrain/README.md) |
+| [Gemmifera](gemmifera@SirafimsBrain/README.md) | Applet | Clipboard history manager with persistent history, image thumbnails, hover previews and panel count badges | [README](gemmifera@SirafimsBrain/README.md) |
 
-## Development quickstart
-
-```bash
-# with the upstream cinnamon-spices-applets scripts cloned alongside:
-./validate-spice sabauda@SirafimsBrain   # structure/validation check
-./test-spice     sabauda@SirafimsBrain   # install a devtest copy locally
-./test-spice -r                          # clean devtest copies
-```
-
-Technical details, interfaces and open questions for each spice live in
-its `__doc.md` next to the code; user-facing descriptions in its
-`README.md`.
+User-facing documentation lives in each spice's `README.md`.
 
 ## License
 

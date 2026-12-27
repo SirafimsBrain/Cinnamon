@@ -136,7 +136,7 @@
         "type": "checkbox",
         "default": false,
         "description": "Convert \\uXXXX Unicode escapes",
-        "tooltip": "When enabled, literal \\uXXXX sequences in copied text are stored as the characters they denote, so restored text differs from what was copied. Leave disabled to keep copied text byte for byte. Entries copied while this option is enabled stay converted."
+        "tooltip": "When enabled, literal \\uXXXX sequences are shown in the history menu and restored to the clipboard as the characters they denote. Stored entries are not changed; when disabled, the original text is shown and restored."
     },
     "about-icon": {
         "type": "custom",

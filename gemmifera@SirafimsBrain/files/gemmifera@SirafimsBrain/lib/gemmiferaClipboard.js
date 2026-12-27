@@ -19,12 +19,10 @@ const Meta = imports.gi.Meta;
 const St = imports.gi.St;
 const ByteArray = imports.byteArray;
 
-const TEXT_MIMES = [
-    "text/plain;charset=utf-8",
-    "text/plain;charset=UTF-8",
-    "UTF8_STRING",
-    "text/plain",
-];
+// Plain-text targets recognized by the classifier. The actual target is
+// chosen by _findTextMime(): explicit UTF-8 targets win over bare
+// text/plain, whose payload can differ (some sites/apps put escaped JSON
+// text there while UTF8_STRING holds the real UTF-8 text).
 // Raster image candidates. The effective list is intersected with the
 // formats the installed gdk-pixbuf loaders really understand (see
 // _availableImageMimes), so a system without a webp loader never accepts
@@ -142,6 +140,30 @@ function _isSecretContent(mimes) {
     return false;
 }
 
+// Picks the best plain-text target. Explicit UTF-8 offers (UTF8_STRING or
+// text/plain with charset=utf-8) win regardless of the order returned by
+// Meta.Selection; bare text/plain is used only when no UTF-8 target exists.
+function _findTextMime(mimes) {
+    let fallback = null;
+    for (const mime of mimes) {
+        if (typeof mime !== "string") {
+            continue;
+        }
+        const base = _baseMime(mime);
+        if (base !== "text/plain" && base !== "utf8_string") {
+            continue;
+        }
+        const normalized = String(mime).toLowerCase().replace(/[\s"]/g, "");
+        if (normalized === "utf8_string" || normalized.indexOf("charset=utf-8") !== -1) {
+            return mime;
+        }
+        if (fallback === null) {
+            fallback = mime;
+        }
+    }
+    return fallback;
+}
+
 // Classifies a MIME list. Returns {kind, mime} where mime is the original
 // string to pass to transfer_async(), or null for service-only/empty and
 // unsupported content. `options` mirrors the capture-* settings.
@@ -176,7 +198,7 @@ function _classifyMimes(mimes, options) {
         }
     }
     if (want("captureText")) {
-        const textMime = _findMime(mimes, TEXT_MIMES.map(_baseMime));
+        const textMime = _findTextMime(mimes);
         if (textMime) {
             return { kind: "text", mime: textMime };
         }
@@ -231,12 +253,12 @@ function _decodeTextBytes(bytes) {
 
 // Decodes literal \uXXXX escape sequences (JSON-style text copied from
 // some websites) into real characters. This is an opt-in transformation
-// only (see the decode-unicode-escapes setting): copied text is otherwise
-// stored byte for byte. Surrogate pairs are combined, an escaped
-// backslash (\\) is kept as is, and text without valid escapes is returned
-// unchanged. A lone surrogate escape is left literal: it has no character
-// to denote, and String.fromCharCode() would produce an unpaired surrogate
-// that ByteArray.fromString() can only corrupt or reject.
+// used only when showing and restoring text (see the decode-unicode-escapes
+// setting); stored text is always kept byte for byte. Surrogate pairs are
+// combined, an escaped backslash (\\) is kept as is, and text without valid
+// escapes is returned unchanged. A lone surrogate escape is left literal:
+// it has no character to denote, and String.fromCharCode() would produce an
+// unpaired surrogate that ByteArray.fromString() can only corrupt or reject.
 function _decodeUnicodeEscapes(text) {
     if (typeof text !== "string" || text.indexOf("\\u") === -1) {
         return text;
@@ -334,22 +356,12 @@ var ClipboardWatcher = class ClipboardWatcher {
         this._captureFiles = opts.captureFiles !== false;
         // Opaque (unknown self-contained) formats are opt-in.
         this._captureOther = opts.captureOther === true;
-        // Converting literal \uXXXX escapes in copied text is opt-in too:
-        // by default the payload is stored byte for byte.
-        this._decodeUnicodeEscapes = opts.decodeUnicodeEscapes === true;
         this._skippedLogged = Object.create(null);
     }
 
     // Enables or disables skipping clipboard content marked as secret.
     setExcludeSecrets(value) {
         this._excludeSecrets = value !== false;
-    }
-
-    // Enables or disables converting literal \uXXXX escapes in copied
-    // text. Applies to later captures only; entries already stored keep
-    // the form they were captured in.
-    setDecodeUnicodeEscapes(value) {
-        this._decodeUnicodeEscapes = value === true;
     }
 
     // Applies capture-* settings to the running watcher.
@@ -544,15 +556,13 @@ var ClipboardWatcher = class ClipboardWatcher {
                 return;
             }
             // Keep the original bytes for valid UTF-8 so the stored text
-            // matches the clipboard (including any embedded NUL); store
-            // the UTF-8 re-encoding for transcoded legacy payloads.
-            // Literal \uXXXX escapes are converted only when the user
-            // opted in (decode-unicode-escapes, off by default).
-            const text = this._decodeUnicodeEscapes ?
-                _decodeUnicodeEscapes(decoded.text) : decoded.text;
-            const dataBytes = (decoded.transcoded || text !== decoded.text) ?
-                ByteArray.fromString(text) : bytes;
-            this._onContent({ kind: "text", text: text, bytes: dataBytes });
+            // matches the clipboard byte for byte (including any embedded
+            // NUL); store the UTF-8 re-encoding for transcoded legacy
+            // payloads. Literal \uXXXX escapes stay verbatim in storage;
+            // the optional conversion runs only on display and restore.
+            const dataBytes = decoded.transcoded ?
+                ByteArray.fromString(decoded.text) : bytes;
+            this._onContent({ kind: "text", text: decoded.text, bytes: dataBytes });
         });
     }
 
@@ -624,9 +634,21 @@ function writeContentBytes(mime, bytes, watcher, callback) {
 // text/plain;charset=utf-8 (muffin then also offers UTF8_STRING). Note
 // that a memory source created this way does not offer plain
 // "text/plain"/STRING, so clients understanding only STRING cannot paste
-// restored text; that is a St.Clipboard platform limitation.
-function writeTextBytes(bytes, watcher, callback) {
-    writeContentBytes("text/plain;charset=utf-8", bytes, watcher, callback);
+// restored text; that is a St.Clipboard platform limitation. When
+// decodeEscapes is true, literal \uXXXX sequences in the restored text are
+// written as the characters they denote; the stored bytes stay untouched
+// and the original bytes are written unchanged when no escape is present.
+function writeTextBytes(bytes, watcher, callback, decodeEscapes) {
+    let payload = bytes;
+    if (decodeEscapes === true) {
+        const raw = bytes instanceof GLib.Bytes ? bytes.get_data() : bytes;
+        const text = _decodeTextBytes(raw);
+        const decoded = _decodeUnicodeEscapes(text);
+        if (decoded !== text) {
+            payload = ByteArray.fromString(decoded);
+        }
+    }
+    writeContentBytes("text/plain;charset=utf-8", payload, watcher, callback);
 }
 
 // Writes a copied-files / uri-list entry back, always as "copy".

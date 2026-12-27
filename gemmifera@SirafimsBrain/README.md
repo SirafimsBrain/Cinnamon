@@ -8,6 +8,11 @@ self-contained formats, and restores any entry with one click. Image entries
 get 16:9 thumbnails and a hover preview, while two optional count badges on
 the panel icon show how many text-like and image entries are available.
 
+The applet is implemented 100% with the standard Cinnamon 6.6 stack. It uses
+only Cinnamon/Muffin, St, GIO, GLib and GdkPixbuf APIs plus the Python 3 and
+Gtk 3.0 libraries that Cinnamon already ships. There are no third-party
+dependencies, external tools, background daemons, network calls or downloads.
+
 Gemmifera uses [Semantic Versioning](https://semver.org/); the current version
 is listed in `metadata.json`.
 
@@ -15,7 +20,7 @@ is listed in `metadata.json`.
 | --- | --- |
 | **UUID** | `gemmifera@SirafimsBrain` |
 | **Supported Cinnamon** | 6.6 (tested on LMDE 7, Cinnamon 6.6.9, X11) |
-| **External dependencies** | None beyond a standard Cinnamon installation |
+| **Dependencies** | None beyond a standard Cinnamon 6.6 installation (100% built on stock Cinnamon components) |
 | **History storage** | Private user directory by default, or memory-only |
 | **Interface languages** | English (source and fallback), Russian |
 | **License** | GPL-3.0 |
@@ -53,7 +58,7 @@ promoted to the top instead of creating a second row.
 
 | Kind | Captured from | Restored as | Default |
 | --- | --- | --- | --- |
-| **Text** | `text/plain`, `UTF8_STRING` (UTF-8, with a windows-1252 fallback for legacy X11 sources), byte-for-byte including embedded NUL bytes; literal `\uXXXX` escapes are converted only when that opt-in Display option is enabled | `text/plain;charset=utf-8` | On |
+| **Text** | `UTF8_STRING` and `text/plain;charset=utf-8` preferred over bare `text/plain` (UTF-8, with a windows-1252 fallback for legacy X11 sources), stored byte-for-byte including embedded NUL bytes; literal `\uXXXX` escapes are shown and restored as characters only when that opt-in Display option is enabled (stored entries stay verbatim) | `text/plain;charset=utf-8` | On |
 | **Images** | Raster images offered as PNG, JPEG, WebP, BMP, TIFF or GIF, limited to formats with an installed gdk-pixbuf loader | PNG (PNG entries verbatim; other raster formats converted asynchronously, with fallback to the original bytes if conversion fails) | On |
 | **Copied files and links** | `x-special/gnome-copied-files` (for example from Nemo) and `text/uri-list` | A copy file list, never a remembered cut; missing files are reported and skipped, and the restore is aborted if all files are gone | On |
 | **Other formats** | Self-contained `text/html`, `application/xhtml+xml`, `image/svg+xml`, `application/json`, `text/csv` and `text/calendar` | Verbatim under the same MIME type | Off |
@@ -76,13 +81,13 @@ ignored and logged once per distinct format set.
 | **Index file** | At most 100 entries and 2 MiB; an oversized index is rejected on load |
 
 Oversized items are skipped with a log message, never stored truncated. When
-the history size is lowered below the number of pinned entries, excess pin
-flags are cleared and the new limit is saved; the same check runs again when
+the history size is lowered below the number of pinned entries, the new limit
+is saved and unpinned entries are trimmed; excess pin flags are cleared when
 the index is loaded after a restart.
 
-Pin and unpin update the row marker, row tint, button icon, tooltip and
-accessible name in place, without rebuilding the open menu. Deleting an entry
-keeps the menu open and removes both the row and its stored files.
+Pin and unpin update the row tint, button icon, tooltip and accessible name
+in place, without rebuilding the open menu. Deleting an entry keeps the menu
+open and removes both the row and its stored files.
 
 ### Storage and privacy
 
@@ -149,16 +154,18 @@ three tabs:
 | **Settings** | Shortcuts | Open clipboard history | `Alt+Super+V` | Key combination that opens or closes the history menu |
 | **Display** | Counts on the panel icon | Show item counts on the icon | On | Show the text-like and image counts over the panel icon |
 | **Display** | Counts on the panel icon | Text count color / Image count color | `#ffffff` / `#ffffff` | Colours of the two numbers on the panel icon |
-| **Display** | Transformation | Convert `\uXXXX` Unicode escapes | Off | Store literal `\uXXXX` sequences in copied text as the characters they denote; restored text then differs from what was copied. Off keeps copied text byte for byte |
+| **Display** | Transformation | Convert `\uXXXX` Unicode escapes | Off | Show and restore literal `\uXXXX` sequences in copied text as the characters they denote. Stored entries are not changed; off shows and restores the original text |
 | **About** | About | Gemmifera icon / description | — | Application icon and summary |
 
 ## Requirements
 
 - **Cinnamon 6.6** (tested on LMDE 7 with Cinnamon 6.6.9 in an X11 session).
-- No external tools, daemons or third-party libraries are required. The applet
-  uses Cinnamon/Muffin's `Meta.Selection`, `St.Clipboard`, `GdkPixbuf`,
-  GIO/GLib, and `python3` with PyGObject Gtk 3.0 for the *Clear history* and
-  *About* settings widgets — all part of a standard Cinnamon installation.
+- **Zero third-party dependencies.** The applet is implemented 100% on the
+  standard Cinnamon 6.6 installation: Cinnamon/Muffin's `Meta.Selection`,
+  `St.Clipboard`, `GdkPixbuf`, GIO/GLib, and the `python3` + PyGObject Gtk 3.0
+  libraries that Cinnamon already uses for its settings widgets (*Clear
+  history* and *About*).
+- No external binaries, daemons, libraries, packages or downloads are needed.
 
 ## Known limitations
 
