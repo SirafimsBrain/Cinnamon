@@ -55,6 +55,47 @@ No gemmifera errors and no settings-schema errors after load.
 3. **Not tested yet (pending manual test by the user):** panel icon visibility; applet menu opening and items; settings dialog opening and saving; clipboard capture of text/image/file entries and previews; pin/unpin/delete and clear-history helpers (`AboutIcon.py`/`ClearHistory.py`); localization rendering; persistence across logout/reboot (only an in-session `cinnamon --replace` restart was exercised); Wayland session under 6.8 (this stand is X11).
 4. **Method notes:** `validate-spice` was unavailable on the VM; JS was syntax-checked with `node --check` (the successful load in Cinnamon itself is stronger evidence); the almost-black screenshot is not usable as visual proof.
 
+## Manual-test addendum — localization, 2026-12-28 17:53–17:55 EET
+
+After a VM reboot the user opened the applet settings and saw mixed
+localization: tabs and some labels in Russian, but settings descriptions
+and the `History` section title in English, and hybrids such as
+`Thumbnail height (пикселей)`.
+
+Checked on the host side:
+
+- `po/ru.po` itself is complete: all `settings-schema.json`
+  description/tooltip/title strings and all JS `_()` strings present in
+  the `.pot` have Russian translations (the only empty `msgstr` is the
+  file header).
+- The cause was the test installation method, not the translations: the
+  applet was installed by manual copy, so no compiled catalog existed —
+  `~/.local/share/locale/**/gemmifera@SirafimsBrain.mo` was absent, only
+  `po/ru.po` inside the applet folder.
+- Cinnamon 6.8 does not compile `.po` files on manual copy. The settings
+  UI (`xlet-settings.py:translate`) and the applet runtime look up the
+  domain `gemmifera@SirafimsBrain` in `~/.local/share/locale` (fallback
+  `/usr/share/locale`). The `.mo` is produced only by the Spices
+  installer: `cinnamon/harvester.py` (~line 696) runs
+  `msgfmt -c po/<lang>.po -o ~/.local/share/locale/<lang>/LC_MESSAGES/<uuid>.mo`
+  during a System Settings installation.
+- The Russian fragments visible before compilation came from Cinnamon's
+  own `cinnamon` gettext domain (settings window chrome, the `pixels`
+  unit → `пикселей`, `не назначено`), not from the applet domain; hence
+  hybrids like `Thumbnail height (пикселей)`.
+
+Fix applied on the test stand only (same command Harvester uses):
+`msgfmt -c ru.po -o ~/.local/share/locale/ru/LC_MESSAGES/gemmifera@SirafimsBrain.mo`.
+Python `gettext` lookup against that catalog then returns e.g.
+`History → История`, `Capture text → Захватывать текст`,
+`Thumbnail height → Высота миниатюр`. Reopening the settings window
+after this (and, for the applet's own menu strings, a Cinnamon restart)
+is pending visual confirmation by the user.
+
+No source or translation changes were needed in the repository. Note for
+future manual installs: either install via System Settings, or compile
+`.po` → `.mo` into `~/.local/share/locale/<lang>/LC_MESSAGES/` as above.
+
 ## Verdict
 
 - Installation/load on Linux Mint 27 / Cinnamon 6.8.7 (X11): **PASS**
