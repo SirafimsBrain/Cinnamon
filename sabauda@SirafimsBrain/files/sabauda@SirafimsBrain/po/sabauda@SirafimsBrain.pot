@@ -323,7 +323,10 @@ msgstr ""
 msgid "Delay before capture"
 msgstr ""
 
-msgid "Wait this many seconds before taking the screenshot."
+msgid "Wait this many seconds before taking the screenshot. Used only by the clock (delay) buttons in the applet menu; clicking a menu item itself always captures immediately."
+msgstr ""
+
+msgid "Capture with delay"
 msgstr ""
 
 msgid "Include mouse pointer"

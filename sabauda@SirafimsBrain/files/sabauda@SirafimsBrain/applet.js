@@ -10,8 +10,12 @@ const Settings = imports.ui.settings;
 const Gettext = imports.gettext;
 const GLib = imports.gi.GLib;
 const GdkPixbuf = imports.gi.GdkPixbuf;
+const St = imports.gi.St;
+const Clutter = imports.gi.Clutter;
+const Atk = imports.gi.Atk;
 const Main = imports.ui.main;
 const Flashspot = imports.ui.flashspot;
+const Tooltips = imports.ui.tooltips;
 
 let _ = function(str) {
     return str;
@@ -29,6 +33,12 @@ let CapabilitiesModule = null;
 let CapabilitiesClass = null;
 let Colors = null;
 
+// Pre-capture countdown digits on the applet icon. Hardcoded for now;
+// settings for color and size may follow.
+const COUNTDOWN_COLOR = "#ff0000";
+const COUNTDOWN_MIN_FONT_SIZE = 8;
+const FALLBACK_ICON_SIZE = 24;
+
 class SabaudaApplet extends Applet.IconApplet {
     constructor(metadata, orientation, panel_height, instance_id) {
         super(orientation, panel_height, instance_id);
@@ -38,6 +48,7 @@ class SabaudaApplet extends Applet.IconApplet {
         this.set_applet_icon_path(GLib.build_filenamev([appletPath, "icon.png"]));
         this.set_applet_tooltip(_("Sabauda"));
         this.setAllowedLayout(Applet.AllowedLayout.BOTH);
+        this._createCountdownLabel();
 
         this._settings = new Settings.AppletSettings(this, metadata.uuid, instance_id);
         this._settings.bind("save-directory", "saveDirectory");
@@ -116,6 +127,7 @@ class SabaudaApplet extends Applet.IconApplet {
 
         this._capturing = false;
         this._delaySourceId = 0;
+        this._delayReject = null;
         this._editor = null;
         this._temporaryScreenshotPath = null;
         this._lastScreenshotPath = null;
@@ -222,16 +234,68 @@ class SabaudaApplet extends Applet.IconApplet {
         this._annotateFile(this._lastScreenshotPath, true, tool);
     }
 
+    // Icon-only clock button for one capture row: clicking the row label
+    // captures immediately, clicking this button captures after the
+    // configured delay. The button handles its own press events, so
+    // clicking it does not activate the row underneath (same pattern as
+    // the Gemmifera action buttons). The icon is a bundled symbolic SVG
+    // (see icons/), recoloured by St.Icon with the theme foreground
+    // colour; the localized label lives in the tooltip/accessible name.
+    _createClockButton(mode) {
+        const icon = new St.Icon({
+            icon_name: "sabauda-delay",
+            icon_type: St.IconType.SYMBOLIC,
+            icon_size: 16,
+        });
+        const button = new St.Button({
+            style_class: "sabauda-action-button",
+            child: icon,
+            reactive: true,
+            can_focus: true,
+            track_hover: true,
+            accessible_role: Atk.Role.BUTTON,
+        });
+        button.set_accessible_name(_("Capture with delay"));
+        button._tooltip = null;
+        button._tooltipText = _("Capture with delay");
+        // Create the tooltip on first hover: each Tooltips.Tooltip
+        // creates a Gio.Settings instance.
+        button.connect("notify::hover", () => {
+            if (!button._tooltip) {
+                button._tooltip = new Tooltips.Tooltip(button, button._tooltipText);
+            }
+        });
+        button.connect("clicked", () => this._onCaptureItem(mode, true));
+        return button;
+    }
+
     _buildMenu() {
         const items = [
             [ _("Full screen"), "fullscreen" ],
             [ _("Window"), "window" ],
             [ _("Select area"), "area" ],
         ];
+        this._captureMenuItems = {};
         for (const [label, mode] of items) {
-            const item = new PopupMenu.PopupMenuItem(label);
-            item.connect("activate", () => this._onCaptureItem(mode));
+            const item = new PopupMenu.PopupBaseMenuItem();
+            // span: 1 (not -1): a child with span -1 takes all remaining
+            // width, so the clock button must come after it as the last
+            // child with span -1.
+            const labelActor = new St.Label({
+                text: label,
+                x_expand: true,
+                y_expand: true,
+                y_align: Clutter.ActorAlign.CENTER,
+            });
+            item.addActor(labelActor, { span: 1 });
+            const actions = new St.BoxLayout({ style_class: "sabauda-actions" });
+            const clockButton = this._createClockButton(mode);
+            actions.add_actor(clockButton);
+            const actionsBin = new St.Bin({ x_align: St.Align.END, child: actions });
+            item.addActor(actionsBin, { span: -1, expand: true, align: St.Align.END });
+            item.connect("activate", () => this._onCaptureItem(mode, false));
             this.menu.addMenuItem(item);
+            this._captureMenuItems[mode] = { item, label: labelActor, clockButton };
         }
 
         this._annotateItem = new PopupMenu.PopupMenuItem(_("Annotate the last screenshot"));
@@ -256,11 +320,11 @@ class SabaudaApplet extends Applet.IconApplet {
         this._annotateItem.label.set_style("font-style: normal;");
     }
 
-    _onCaptureItem(mode) {
+    _onCaptureItem(mode, withDelay = false) {
         // Let the menu close first so it does not show up in the screenshot.
         this.menu.close();
         GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
-            this._capture(mode);
+            this._capture(mode, withDelay);
             return GLib.SOURCE_REMOVE;
         });
     }
@@ -360,12 +424,117 @@ class SabaudaApplet extends Applet.IconApplet {
         }
     }
 
+    _iconSizeForCountdown() {
+        const size = this._applet_icon && this._applet_icon.get_icon_size ?
+            this._applet_icon.get_icon_size() : 0;
+        return size > 0 ? size : FALLBACK_ICON_SIZE;
+    }
+
+    // Layered over the applet icon (same pattern as the Gemmifera badges):
+    // a non-reactive label in a fixed-layout stack, so panel clicks still
+    // toggle the menu. Hidden except during the pre-capture delay, where
+    // it shows the remaining seconds as large red digits.
+    _createCountdownLabel() {
+        const iconSize = this._iconSizeForCountdown();
+        this._countdownStack = new St.Widget({
+            layout_manager: new Clutter.FixedLayout(),
+        });
+        this._countdownStack.set_size(iconSize, iconSize);
+        this._countdownLabel = new St.Label({ text: "", reactive: false });
+        const wrap = new St.Bin({
+            x_align: St.Align.MIDDLE,
+            y_align: St.Align.MIDDLE,
+        });
+        wrap.set_fill(false, false);
+        this._applet_icon_box.set_child(wrap);
+        wrap.set_child(this._countdownStack);
+        this._applet_icon.set_position(0, 0);
+        this._countdownStack.add_child(this._applet_icon);
+        this._countdownStack.add_child(this._countdownLabel);
+        this._countdownLabel.hide();
+    }
+
+    _showCountdown(seconds) {
+        if (!this._countdownLabel || !this._countdownStack) {
+            return;
+        }
+        const iconSize = this._iconSizeForCountdown();
+        this._countdownStack.set_size(iconSize, iconSize);
+        this._countdownLabel.set_text(String(seconds));
+        this._countdownLabel.show();
+        // Start near the icon height and shrink until the digits (two for
+        // delays of 10 s and more) fit the icon box.
+        let fontSize = Math.max(COUNTDOWN_MIN_FONT_SIZE, Math.round(iconSize * 0.9));
+        let width = 0;
+        let height = 0;
+        for (;;) {
+            this._countdownLabel.set_style(
+                "color: " + COUNTDOWN_COLOR + ";" +
+                " font-size: " + fontSize + "px;" +
+                " font-weight: bold;" +
+                " padding: 0px;" +
+                " margin: 0px;");
+            width = this._countdownLabel.get_preferred_width(-1)[1];
+            height = this._countdownLabel.get_preferred_height(-1)[1];
+            if (width <= iconSize || fontSize <= COUNTDOWN_MIN_FONT_SIZE) {
+                break;
+            }
+            fontSize--;
+        }
+        this._countdownLabel.set_position(
+            Math.max(0, Math.round((iconSize - width) / 2)),
+            Math.max(0, Math.round((iconSize - height) / 2)));
+    }
+
+    _hideCountdown() {
+        if (!this._countdownLabel) {
+            return;
+        }
+        try {
+            this._countdownLabel.hide();
+        } catch (e) {
+            global.logError("Sabauda: could not hide the countdown label: " + e.message);
+        }
+    }
+
+    // Cancels a running delay: removes the timer, hides the digits and
+    // settles the _waitForDelay promise as cancelled, so _capture unwinds
+    // through its catch/finally instead of hanging on a removed source.
+    _cancelDelay() {
+        if (this._delaySourceId) {
+            GLib.source_remove(this._delaySourceId);
+            this._delaySourceId = 0;
+        }
+        this._hideCountdown();
+        if (this._delayReject) {
+            const reject = this._delayReject;
+            this._delayReject = null;
+            reject(new Capture.CaptureError("", true));
+        }
+    }
+
     _waitForDelay(seconds) {
-        return new Promise((resolve) => {
-            this._delaySourceId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, seconds, () => {
-                this._delaySourceId = 0;
+        return new Promise((resolve, reject) => {
+            if (seconds <= 0) {
                 resolve();
-                return GLib.SOURCE_REMOVE;
+                return;
+            }
+            let remaining = seconds;
+            this._delayReject = reject;
+            this._showCountdown(remaining);
+            this._delaySourceId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => {
+                remaining--;
+                if (remaining <= 0) {
+                    this._delaySourceId = 0;
+                    this._delayReject = null;
+                    // Hide before resolving so the digits never land in a
+                    // fullscreen capture that includes the panel.
+                    this._hideCountdown();
+                    resolve();
+                    return GLib.SOURCE_REMOVE;
+                }
+                this._showCountdown(remaining);
+                return GLib.SOURCE_CONTINUE;
             });
         });
     }
@@ -502,7 +671,7 @@ class SabaudaApplet extends Applet.IconApplet {
         }
     }
 
-    async _capture(mode) {
+    async _capture(mode, withDelay = false) {
         if (this._capturing) {
             return;
         }
@@ -517,7 +686,9 @@ class SabaudaApplet extends Applet.IconApplet {
 
         this._capturing = true;
         try {
-            const delay = Math.max(0, parseInt(this.delaySeconds, 10) || 0);
+            // Only the clock (delay) menu buttons wait here; clicking a
+            // menu item itself always captures immediately.
+            const delay = withDelay ? Math.max(0, parseInt(this.delaySeconds, 10) || 0) : 0;
             if (delay > 0) {
                 global.log("Sabauda: waiting " + delay + " s before capture");
                 await this._waitForDelay(delay);
@@ -635,6 +806,7 @@ class SabaudaApplet extends Applet.IconApplet {
             }
         } finally {
             this._capturing = false;
+            this._hideCountdown();
             if (this._temporaryScreenshotPath) {
                 try {
                     GLib.unlink(this._temporaryScreenshotPath);
@@ -651,10 +823,7 @@ class SabaudaApplet extends Applet.IconApplet {
     }
 
     on_applet_removed_from_panel() {
-        if (this._delaySourceId) {
-            GLib.source_remove(this._delaySourceId);
-            this._delaySourceId = 0;
-        }
+        this._cancelDelay();
         if (this._editor) {
             this._editor.close();
             this._editor = null;

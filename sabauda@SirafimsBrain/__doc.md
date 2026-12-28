@@ -1,10 +1,11 @@
 # Sabauda — technical documentation
 
-> Status: **base implementation (0.11.2).** The `Cinnamon.Screenshot`
+> Status: **base implementation (0.12.2).** The `Cinnamon.Screenshot`
 > backend implements fullscreen, window and area capture. The applet menu
 > triggers them, optionally saves PNG files to the configured directory,
-> copies the image to the clipboard, shows notifications and supports delay,
-> pointer, frame and flash settings. A native annotation editor (pointer,
+> copies the image to the clipboard, shows notifications and supports delay
+> with a countdown shown as large digits on the applet icon, pointer, frame
+> and flash settings. A native annotation editor (pointer,
 > rectangle, ellipse, arrow, straight line, freehand line, highlight, text,
 > blur rectangle, blur ellipse, blur brush) is implemented on top of
 > Cairo/Pango inside the Cinnamon process — no extra package is needed. It
@@ -48,7 +49,7 @@ Reference spices consulted for structure/metadata only (no code copied):
 | UUID (directory names everywhere) | `sabauda@SirafimsBrain` |
 | Display name (`metadata.json:name`) | `Sabauda` |
 | Author (`info.json:author`, GitHub user) | `SirafimsBrain` |
-| Version (`metadata.json:version`) | `0.9.1` (bump rules: see repo `AGENTS.md`) |
+| Version (`metadata.json:version`) | `0.12.2` (bump rules: see repo `AGENTS.md`) |
 | License | GPLv3 (repo root `LICENSE`) |
 | Repository | https://github.com/SirafimsBrain/Cinnamon |
 
@@ -137,9 +138,15 @@ function main(metadata, orientation, panel_height, instance_id) {
 
 Current `applet.js`: applet icon from `icon.png` + tooltip + context menu
 (`new Applet.AppletPopupMenu`) with "Full screen", "Window", "Select
-area" and "Annotate the last screenshot". Each capture item closes the
-menu, waits 200 ms for the popdown animation, applies the configured delay,
-optionally shows the area selector, builds an output path
+area" and "Annotate the last screenshot". Each capture row also carries a
+clock button (`sabauda-delay` symbolic SVG from `icons/`, in the last
+`span: -1` action cell): clicking the row label captures immediately,
+clicking its clock button captures after the configured
+`delay-seconds` (shown as large red countdown digits layered over the
+applet icon, hidden again before the capture itself so they never land
+in a screenshot). Either way the menu closes first, waits 200 ms for
+the popdown animation, then optionally shows the area selector, builds
+an output path
 (`<save-directory>/<filename-pattern>.png`, creating the directory if
 needed) and calls the `Cinnamon.Screenshot` backend. When the configured
 directory is empty or still the default `~/Pictures/Screenshots`, the
@@ -302,7 +309,7 @@ Implemented keys (bound in `applet.js` via `Settings.AppletSettings`):
 | `save-to-file` | switch | `false` | save captures as files without asking; when off, captures use a temporary file that is deleted afterwards |
 | `copy-clipboard` | switch | `true` | copy the PNG to the clipboard via `St.Clipboard` |
 | `notify` | switch | `true` | desktop notification on save or error |
-| `delay-seconds` | spinbutton | `0` | 0–60 s wait before capture |
+| `delay-seconds` | spinbutton | `5` | 0–60 s wait before capture, used only by the clock (delay) buttons in the applet menu; clicking a menu item itself always captures immediately (existing stored values are preserved across the default change) |
 | `include-pointer` | switch | `false` | draw mouse pointer |
 | `include-frame` | switch | `true` | include window border/title bar in window mode |
 | `flash` | switch | `false` | flash the captured area after capture |
@@ -743,8 +750,8 @@ Ordered by value and by how much they depend on other work.
    package). GIF can be written with the already-present Python Pillow on
    supported Mint/LMDE systems, but requires a Python integration path;
    ImageMagick is the optional `.deb` alternative (§11.2).
-4. **Capture options** — timer with a visible countdown, custom delay,
-   multi-monitor "all screens" stitching.
+4. **Capture options** — timer with a visible countdown on the applet icon
+   (done in 0.12.2), custom delay, multi-monitor "all screens" stitching.
 5. **Wayland fallback** — `org.freedesktop.portal.Screenshot` over
    `Gio.DBusProxy` in GJS (no `python-dbus` needed) for Cinnamon 6.8.
 6. **Window capture refinements** — window list, window highlighting
@@ -1143,6 +1150,57 @@ architecture notes found and fixed:
   move, recoloring, text edit, object list labels, deletion, popup toggles,
   settings binding and no Sabauda errors in `~/.xsession-errors`). The
   palette and list popup visuals still need a manual look in Cinnamon.
+
+### 13.7 Changes in 0.12.2 (countdown digits on the applet icon)
+
+- The pre-capture delay is now visible: while `_capture` waits, a
+  non-reactive `St.Label` layered over the applet icon (fixed-layout stack
+  inside `_applet_icon_box`, the same pattern as the Gemmifera badges)
+  shows the remaining seconds as large bold red digits. The font size
+  starts near the icon height and shrinks until the digits (two for delays
+  of 10 s and more) fit the icon box; color and size are hardcoded
+  constants (`COUNTDOWN_COLOR` etc. in `applet.js`) — settings for them
+  may follow later. Digits are language-neutral, so no gettext changes.
+- `_waitForDelay()` was rewritten from a single deadline timer to a 1 s
+  tick (`GLib.timeout_add` + `SOURCE_CONTINUE`) that updates the label;
+  on zero it hides the label *before* resolving, so the digits never land
+  in a fullscreen capture that includes the panel. Total wait is unchanged.
+- Cancellation is now settled properly: `_cancelDelay()` (called from
+  `on_applet_removed_from_panel`) removes the timer, hides the label and
+  rejects the wait promise with a cancelled `CaptureError`, so `_capture`
+  unwinds through its catch/finally instead of hanging forever on a
+  removed GLib source. `_capture`'s `finally` also hides the label
+  (idempotent) for error paths.
+- Delay now applies only on demand: the three capture rows are
+  `PopupBaseMenuItem`s with a right-hand clock button (bundled
+  `icons/sabauda-delay-symbolic.svg`, `stylesheet.css` action-button
+  styles, lazy localized tooltip — the Gemmifera action-button pattern).
+  `_onCaptureItem(mode, withDelay)` / `_capture(mode, withDelay)` thread
+  the flag; a plain row click always captures immediately, the clock
+  button waits `delay-seconds` (countdown digits above). For area mode
+  the wait comes first, then the selector opens. The schema default of
+  `delay-seconds` is now 5 s (fresh installs / reset-to-defaults only;
+  stored per-user values are preserved, no migration).
+- Verified 2026-12-28 on Cinnamon 6.6.9/X11: `node --check`, JSON
+  validation and `msgfmt -c` clean; upstream `validate-spice` (fetched
+  unvendored, run from the repo root) reports "No errors found";
+  `scripts/install-dev.sh` installed the symlink dev copy, recompiled all
+  translations and `ReloadXlet` loaded the applet with no JS errors.
+  Driving the real handlers through `org.Cinnamon.Eval`
+  (`_onCaptureItem("fullscreen")` with the instance delay set to 5 s) showed
+  the label sequence 5→4→3→2→1 (hidden at 0, `_capturing` held throughout),
+  the capture completed and the annotation editor opened/closed cleanly;
+  a panel-area `org.Cinnamon.ScreenshotArea` crop during the wait shows
+  the red digit(s) centered on the icon, including a two-digit "12" that
+  fits the 24 px icon box. Reloading the applet mid-countdown logged
+  `Sabauda: capture cancelled`, produced no screenshot and left the new
+  instance clean. Digit color/size settings are a later step. The clock
+  column was verified the same day with real X11 clicks (XTest) on the
+  opened menu: a panel crop shows the clock icons on the three capture
+  rows (none on "Annotate the last screenshot"); clicking a clock button
+  started the countdown and captured ~5 s later with no immediate
+  duplicate, while clicking the row label captured at once with no
+  "waiting" log line and no countdown digits.
 
 Remaining known issues are listed in §8: portal/CLI capture fallbacks are
 still planned, and real pointer interaction on HiDPI/multi-monitor

@@ -121,13 +121,13 @@
     },
     "delay-seconds": {
         "type": "spinbutton",
-        "default": 0,
+        "default": 5,
         "min": 0,
         "max": 60,
         "step": 1,
         "units": "seconds",
         "description": "Delay before capture",
-        "tooltip": "Wait this many seconds before taking the screenshot."
+        "tooltip": "Wait this many seconds before taking the screenshot. Used only by the clock (delay) buttons in the applet menu; clicking a menu item itself always captures immediately."
     },
     "include-pointer": {
         "type": "switch",
@@ -427,6 +427,6 @@
     },
     "about-version": {
         "type": "label",
-        "description": "Version 0.11.2"
+        "description": "Version 0.12.2"
     }
 }
