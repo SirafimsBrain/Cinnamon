@@ -33,8 +33,8 @@ let CapabilitiesModule = null;
 let CapabilitiesClass = null;
 let Colors = null;
 
-// Pre-capture countdown digits on the applet icon. Hardcoded for now;
-// settings for color and size may follow.
+// Pre-capture countdown digits on the applet icon. The color comes from
+// the countdown-color setting; this constant is only its fallback.
 const COUNTDOWN_COLOR = "#ff0000";
 const COUNTDOWN_MIN_FONT_SIZE = 8;
 const FALLBACK_ICON_SIZE = 24;
@@ -61,6 +61,7 @@ class SabaudaApplet extends Applet.IconApplet {
             this.fileFormat = newValue;
         });
         this._settings.bind("delay-seconds", "delaySeconds");
+        this._settings.bind("countdown-color", "countdownColor");
         this._settings.bind("include-pointer", "includePointer");
         this._settings.bind("include-frame", "includeFrame");
         this._settings.bind("save-to-file", "saveToFile");
@@ -153,6 +154,52 @@ class SabaudaApplet extends Applet.IconApplet {
 
         this.menu = new Applet.AppletPopupMenu(this, orientation);
         this._menuManager.addMenu(this.menu);
+        // Both menus share this applet actor as their source actor and the
+        // same PopupMenuManager. While one of them holds the modal grab, the
+        // manager's enter-event/key-focus-in handler on the source actor calls
+        // _changeMenu() for the other menu. Any pointer motion over the icon
+        // (for example the jitter right after a right-click over RDP) then
+        // closes the context menu and opens the capture menu instead, and
+        // both menus compete for the modal grab, which can block Cinnamon.
+        // Disconnecting only these two handlers on this applet's own manager
+        // removes the hover-switch path without overriding any core method.
+        // This workaround can be removed once Cinnamon's PopupMenuManager
+        // ignores enter events from a menu that shares the active menu's
+        // source actor (upstream linuxmint/cinnamon#14306, PR #14307).
+        const manager = this._menuManager;
+        if (manager) {
+            try {
+                const managerSignals = manager._signals;
+                if (managerSignals && typeof managerSignals.disconnect === "function") {
+                    managerSignals.disconnect("enter-event", this.actor);
+                    managerSignals.disconnect("key-focus-in", this.actor);
+                } else {
+                    global.logError("Sabauda: menu manager signal store is missing; hover-switching guard inactive");
+                }
+            } catch (e) {
+                global.logError("Sabauda: could not disconnect menu hover-switching handlers: " + e.message);
+            }
+        }
+        this.menu.connect("open-state-changed", (menu, open) => {
+            if (open) {
+                // Mutual exclusion with the applet context menu: opening one
+                // menu directly does not close the other one in
+                // PopupMenuManager, so both could stay open over one grab.
+                // The manager's own open-state handler runs before this one
+                // (it was connected by addMenu() above), so the opening menu
+                // is already active and closing the other one keeps the grab.
+                if (this._applet_context_menu && this._applet_context_menu.isOpen) {
+                    this._applet_context_menu.close(true);
+                }
+            }
+        });
+        if (this._applet_context_menu) {
+            this._applet_context_menu.connect("open-state-changed", (menu, open) => {
+                if (open && this.menu && this.menu.isOpen) {
+                    this.menu.close(true);
+                }
+            });
+        }
         this._buildMenu();
     }
 
@@ -462,6 +509,13 @@ class SabaudaApplet extends Applet.IconApplet {
         this._countdownStack.set_size(iconSize, iconSize);
         this._countdownLabel.set_text(String(seconds));
         this._countdownLabel.show();
+        // The color chooser writes rgb()/rgba() (or hex here); anything
+        // else falls back to the default red. Re-read on every tick, so a
+        // settings change applies to a countdown already running.
+        const configured = String(this.countdownColor || "").trim();
+        const color = /^#[0-9a-fA-F]{6}$/.test(configured) ||
+            /^rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+(\s*,\s*[\d.]+)?\s*\)$/.test(configured) ?
+            configured : COUNTDOWN_COLOR;
         // Start near the icon height and shrink until the digits (two for
         // delays of 10 s and more) fit the icon box.
         let fontSize = Math.max(COUNTDOWN_MIN_FONT_SIZE, Math.round(iconSize * 0.9));
@@ -469,7 +523,7 @@ class SabaudaApplet extends Applet.IconApplet {
         let height = 0;
         for (;;) {
             this._countdownLabel.set_style(
-                "color: " + COUNTDOWN_COLOR + ";" +
+                "color: " + color + ";" +
                 " font-size: " + fontSize + "px;" +
                 " font-weight: bold;" +
                 " padding: 0px;" +

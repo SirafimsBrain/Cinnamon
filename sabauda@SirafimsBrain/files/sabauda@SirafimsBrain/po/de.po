@@ -4,7 +4,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: sabauda@SirafimsBrain 0.12.2\n"
+"Project-Id-Version: sabauda@SirafimsBrain 0.13.2\n"
 "Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
 "POT-Creation-Date: 2026-12-19 12:00\n"
 "PO-Revision-Date: 2026-12-19 12:00\n"
@@ -333,6 +333,12 @@ msgstr "Vor dem Erstellen des Screenshots so viele Sekunden warten. Wird nur von
 msgid "Capture with delay"
 msgstr "Aufnahme mit Verzögerung"
 
+msgid "Countdown digit color"
+msgstr "Farbe der Countdown-Ziffern"
+
+msgid "Color of the countdown digits shown on the applet icon during a delayed capture."
+msgstr "Farbe der Countdown-Ziffern auf dem Applet-Symbol während einer verzögerten Aufnahme."
+
 msgid "Include mouse pointer"
 msgstr "Mauszeiger einbeziehen"
 
@@ -510,8 +516,8 @@ msgstr "Sabauda-Symbol"
 msgid "Sabauda is a screenshot applet for the Cinnamon desktop. It captures the full screen, a window or a selected area, copies the result to the clipboard, optionally saves it to a file and opens a built-in annotation editor with drawing, blur and text tools."
 msgstr "Sabauda ist ein Screenshot-Applet für die Cinnamon-Arbeitsumgebung. Eserfasst den gesamten Bildschirm, ein Fenster oder einen ausgewähltenBereich, kopiert das Ergebnis in die Zwischenablage, speichert es optionalin eine Datei und öffnet einen integrierten Anmerkungseditor mit Zeichen-,Unschärfe- und Textwerkzeugen."
 
-msgid "Version 0.12.2"
-msgstr "Version 0.12.2"
+msgid "Version 0.13.2"
+msgstr "Version 0.13.2"
 
 msgid "Screenshot applet with fullscreen, window, area capture and a built-in annotation editor."
 msgstr "Screenshot-Applet mit Vollbild-, Fenster- und Bereichsaufnahme sowie integriertem Annotationseditor."

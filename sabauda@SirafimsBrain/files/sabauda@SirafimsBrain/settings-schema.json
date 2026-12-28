@@ -40,7 +40,7 @@
         "section-capture": {
             "type": "section",
             "title": "Capture",
-            "keys": ["delay-seconds", "include-pointer", "include-frame", "flash", "original-size"]
+            "keys": ["delay-seconds", "countdown-color", "include-pointer", "include-frame", "flash", "original-size"]
         },
         "section-annotation": {
             "type": "section", "title": "Annotations",
@@ -128,6 +128,12 @@
         "units": "seconds",
         "description": "Delay before capture",
         "tooltip": "Wait this many seconds before taking the screenshot. Used only by the clock (delay) buttons in the applet menu; clicking a menu item itself always captures immediately."
+    },
+    "countdown-color": {
+        "type": "colorchooser",
+        "default": "#ff0000",
+        "description": "Countdown digit color",
+        "tooltip": "Color of the countdown digits shown on the applet icon during a delayed capture."
     },
     "include-pointer": {
         "type": "switch",
@@ -427,6 +433,6 @@
     },
     "about-version": {
         "type": "label",
-        "description": "Version 0.12.2"
+        "description": "Version 0.13.2"
     }
 }

@@ -1,6 +1,6 @@
 # Sabauda — technical documentation
 
-> Status: **base implementation (0.12.2).** The `Cinnamon.Screenshot`
+> Status: **base implementation (0.13.2).** The `Cinnamon.Screenshot`
 > backend implements fullscreen, window and area capture. The applet menu
 > triggers them, optionally saves PNG files to the configured directory,
 > copies the image to the clipboard, shows notifications and supports delay
@@ -49,7 +49,7 @@ Reference spices consulted for structure/metadata only (no code copied):
 | UUID (directory names everywhere) | `sabauda@SirafimsBrain` |
 | Display name (`metadata.json:name`) | `Sabauda` |
 | Author (`info.json:author`, GitHub user) | `SirafimsBrain` |
-| Version (`metadata.json:version`) | `0.12.2` (bump rules: see repo `AGENTS.md`) |
+| Version (`metadata.json:version`) | `0.13.2` (bump rules: see repo `AGENTS.md`) |
 | License | GPLv3 (repo root `LICENSE`) |
 | Repository | https://github.com/SirafimsBrain/Cinnamon |
 
@@ -280,7 +280,7 @@ panel** (section Annotation panel), **Tools** (per-tool enable switches),
 enabled) and **About** (custom icon widget `AboutIcon.py` using the shipped
 `about.png`, description and version labels). All layout page and section
 titles are translated through the xlet gettext domain. Row counts per tab:
-Basic settings 11, Annotations 6, Annotation panel 8, Tools 11, Shortcuts
+Basic settings 12, Annotations 6, Annotation panel 8, Tools 11, Shortcuts
 12 (fewer while some tools are disabled, see below) and About 3. The window
 therefore fits even 768p laptop screens without relying on the
 `xlet-settings` `check_sizing` fallback: that handler runs on `realize`,
@@ -310,6 +310,7 @@ Implemented keys (bound in `applet.js` via `Settings.AppletSettings`):
 | `copy-clipboard` | switch | `true` | copy the PNG to the clipboard via `St.Clipboard` |
 | `notify` | switch | `true` | desktop notification on save or error |
 | `delay-seconds` | spinbutton | `5` | 0–60 s wait before capture, used only by the clock (delay) buttons in the applet menu; clicking a menu item itself always captures immediately (existing stored values are preserved across the default change) |
+| `countdown-color` | colorchooser | `#ff0000` | color of the countdown digits on the applet icon during a delayed capture; the code accepts the chooser's `rgb()/rgba()` form and hex, anything else falls back to `#ff0000` |
 | `include-pointer` | switch | `false` | draw mouse pointer |
 | `include-frame` | switch | `true` | include window border/title bar in window mode |
 | `flash` | switch | `false` | flash the captured area after capture |
@@ -1201,6 +1202,35 @@ architecture notes found and fixed:
   started the countdown and captured ~5 s later with no immediate
   duplicate, while clicking the row label captured at once with no
   "waiting" log line and no countdown digits.
+
+### 13.8 Changes in 0.13.2 (countdown digit color setting, menu race guard)
+
+- New `countdown-color` setting (Basic settings → Capture, colorchooser,
+  default `#ff0000`) bound to `this.countdownColor` and used by
+  `_showCountdown` instead of the hardcoded constant, which remains as
+  the fallback for values that are neither `#rrggbb` nor `rgb()/rgba()`.
+  The style is recomputed on every countdown tick, so changing the color
+  applies even to a countdown already running.
+- Menu race guard, ported from Gemmifera: the capture menu and the applet
+  context menu share the source actor and `PopupMenuManager`, whose
+  enter-event/key-focus-in handlers can hover-switch between them while
+  one holds the modal grab (upstream linuxmint/cinnamon#14306). The
+  constructor now disconnects those two handlers on this applet's own
+  manager and adds mutual exclusion: opening either menu closes the
+  other. Removable once upstream ignores enter events from a menu
+  sharing the active menu's source actor.
+- The `.pot` version strings were left at 0.11.2 by the 0.12.2 commit
+  (a rolled-back template regeneration); they now match 0.13.2 like the
+  `.po` files.
+- Verified 2026-12-28 on Cinnamon 6.6.9/X11: `node --check`, JSON and
+  `msgfmt -c` clean, upstream `validate-spice` clean, dev install +
+  `ReloadXlet` loaded with no Sabauda errors (the bound
+  `countdownColor` reads the `#ff0000` default). Setting the bound
+  property to `#00e000` and showing the countdown produced green digit
+  pixels in a panel crop (28 green-dominant, 0 red) and was restored to
+  `#ff0000` afterwards. Opening the capture menu and the context menu
+  alternately through `org.Cinnamon.Eval` left exactly one of them open
+  each time, in both directions.
 
 Remaining known issues are listed in §8: portal/CLI capture fallbacks are
 still planned, and real pointer interaction on HiDPI/multi-monitor
