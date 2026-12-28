@@ -96,6 +96,64 @@ No source or translation changes were needed in the repository. Note for
 future manual installs: either install via System Settings, or compile
 `.po` → `.mo` into `~/.local/share/locale/<lang>/LC_MESSAGES/` as above.
 
+## Manual test — copying a file, 2026-12-28 17:58–17:59 EET
+
+The user copied `test.txt` (2 bytes, content `1\n`) in Nemo from
+`~/Документы/` and pasted it into `~/Загрузки/`. Screenshots at 17:58 and
+17:59 show the applet menu and the new history entry. Host-side analysis
+of the applet storage and logs on the VM:
+
+- **Capture: correct.** `~/.local/share/gemmifera@SirafimsBrain/history.json`
+  (updated 17:59) gained a newest, first entry
+  `kind: "files"`, `mime: "x-special/gnome-copied-files"`, `length: 1`,
+  `preview: "test.txt"`, with the clipboard payload stored verbatim in
+  `texts/files-857a6ddf-….txt`:
+  `copy\nfile:///home/sirafim/%D0%94%D0%BE%D0%BA%D1%83%D0%BC%D0%B5%D0%BD%D1%82%D1%8B/test.txt`.
+  The pasted copy `~/Загрузки/test.txt` exists with identical content.
+- **Menu rendering: correct.** The entry is displayed at the top of the
+  history as `1 files: test.txt` — the `"%d files: %s"` template
+  (`applet.js:606`) with `length` 1 and the file basename preview.
+- **Panel badges: correct, 3/1 → 4/1.** In the 17:58 screenshot the icon
+  badges read 3 (top-left) and 1 (bottom-right); after the file copy
+  (17:59) they read 4 and 1. By design (`applet.js:372-374`) text, files
+  and opaque entries share the top-left badge and images use the
+  bottom-right one, so the files entry correctly incremented the
+  text-like count from 3 to 4 while the image count stayed 1.
+- **Corroborating entries from the same manual session:** history holds
+  5 entries (3 text, 1 files, 1 image). The image entry matches the
+  17:58 screenshot (`PNG 526 × 339` with thumbnail and hover preview):
+  `originals/img-….png` (148395 bytes) and a generated
+  `thumbnails/thumb-….png` (27031 bytes) are stored, dimensions
+  526×339 recorded in `history.json`. One text entry is pinned.
+- **No gemmifera errors.** After the 17:51 reboot the applet loaded in
+  56 ms with `clipboard monitoring started through Meta.Selection`; no
+  JS errors from gemmifera appear in `~/.xsession-errors`.
+- **JS errors at copy times are not gemmifera's.** At 17:56:33,
+  17:56:59, 17:57:05, 17:57:39 and 17:59:26 the log shows
+  `TypeError: parent.make_directory_with_parents_async is not a function`
+  with a stack trace in
+  `spicy-clipboard-applet@Twilight0/applet.js` (`_saveHistory` →
+  `_addToHistory` → `_monitorClipboard`). That second clipboard applet
+  is also loaded on this stand (since 17:51:52) and reacts to the same
+  clipboard changes. This is a test-stand impurity, not a gemmifera
+  defect — but for clean future results the stand should have only one
+  clipboard applet active, since two history applets can also race on
+  restore-to-clipboard.
+- **Localization nuance at 17:59:** the menu label still read
+  `1 files: test.txt` in English although `ru.po` contains
+  `"%d files: %s" → "%d файл(ов): %s"`. The Cinnamon process had been
+  started at 17:51, before the `.mo` was compiled at 17:54; the applet's
+  own gettext domain therefore had not picked the catalog up yet (the
+  settings window, a new process, already showed Russian). A Cinnamon
+  restart (Alt+F2 → `r`) should localize the applet menu as well. In a
+  System Settings install the `.mo` exists before the applet first
+  starts, so this is a test-sequence artifact, not a shipped defect.
+
+Verdict for this manual test: file-copy capture, storage, menu entry
+and badge counting all behaved as designed under Cinnamon 6.8.7/X11.
+Restore-from-history for the files entry (clicking it to re-copy the
+file URI list) was not exercised in this pass.
+
 ## Verdict
 
 - Installation/load on Linux Mint 27 / Cinnamon 6.8.7 (X11): **PASS**
