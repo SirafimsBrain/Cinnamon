@@ -25,15 +25,16 @@ var CaptureError = class CaptureError extends Error {
 var CinnamonScreenshotBackend = class CinnamonScreenshotBackend {
     constructor(options = {}) {
         this._includeCursor = options.includeCursor === true;
-        this._includeFrame = options.includeFrame !== false;
     }
 
     static detect() {
         return typeof Cinnamon.Screenshot === "function";
     }
 
-    // mode: "fullscreen" | "window" | "area"
+    // mode: "fullscreen" | "area"
     // options: { filename: string, rect?: { x, y, width, height } }
+    // A single monitor is captured through the area mode with the monitor
+    // rectangle, so multi-monitor geometry stays under applet control.
     // Resolves with { path, width, height }.
     capture(mode, options = {}) {
         return new Promise((resolve, reject) => {
@@ -65,8 +66,6 @@ var CinnamonScreenshotBackend = class CinnamonScreenshotBackend {
                 const screenshot = new Cinnamon.Screenshot();
                 if (mode === "fullscreen") {
                     screenshot.screenshot(this._includeCursor, filename, callback);
-                } else if (mode === "window") {
-                    screenshot.screenshot_window(this._includeFrame, this._includeCursor, filename, callback);
                 } else if (mode === "area") {
                     const rect = options.rect;
                     if (!rect || rect.width <= 0 || rect.height <= 0) {

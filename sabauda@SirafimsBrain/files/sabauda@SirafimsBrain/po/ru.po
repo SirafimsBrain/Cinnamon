@@ -4,10 +4,10 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: sabauda@SirafimsBrain 0.13.2\n"
+"Project-Id-Version: sabauda@SirafimsBrain 0.14.2\n"
 "Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
-"POT-Creation-Date: 2026-12-19 12:00\n"
-"PO-Revision-Date: 2026-12-19 12:00\n"
+"POT-Creation-Date: 2026-12-29 12:00\n"
+"PO-Revision-Date: 2026-12-29 12:00\n"
 "Last-Translator: SirafimsBrain\n"
 "Language-Team: ru\n"
 "Language: ru\n"
@@ -21,8 +21,8 @@ msgstr "Sabauda"
 msgid "Full screen"
 msgstr "Во весь экран"
 
-msgid "Window"
-msgstr "Окно"
+msgid "Select monitor"
+msgstr "Выбрать монитор"
 
 msgid "Select area"
 msgstr "Выделить область"
@@ -77,6 +77,21 @@ msgstr "Снимок сохранён"
 
 msgid "The annotation editor could not load its Cairo/Pango dependencies: %s"
 msgstr "Редактор аннотаций не смог загрузить зависимости Cairo/Pango: %s"
+
+msgid "PNG (*.png)"
+msgstr "PNG (*.png)"
+
+msgid "JPEG (*.jpg)"
+msgstr "JPEG (*.jpg)"
+
+msgid "WebP (*.webp)"
+msgstr "WebP (*.webp)"
+
+msgid "BMP (*.bmp)"
+msgstr "BMP (*.bmp)"
+
+msgid "TIFF (*.tiff)"
+msgstr "TIFF (*.tiff)"
 
 msgid "Could not open the screenshot %s: %s"
 msgstr "Не удалось открыть снимок %s: %s"
@@ -203,6 +218,15 @@ msgstr "Не удалось заменить исходный снимок."
 
 msgid "Could not start area selection."
 msgstr "Не удалось начать выбор области."
+
+msgid "Monitor %d (%d×%d)"
+msgstr "Монитор %d (%d×%d)"
+
+msgid "No monitors were found."
+msgstr "Мониторы не найдены."
+
+msgid "Could not start monitor selection."
+msgstr "Не удалось начать выбор монитора."
 
 msgid "The Cairo typelib is missing, so the annotation editor cannot start."
 msgstr "Отсутствует библиотека Cairo, поэтому редактор аннотаций не может запуститься."
@@ -344,12 +368,6 @@ msgstr "Показывать указатель мыши"
 
 msgid "Draw the mouse pointer in the screenshot."
 msgstr "Рисовать указатель мыши на снимке."
-
-msgid "Include window frame"
-msgstr "Показывать рамку окна"
-
-msgid "Include the window border and title bar in window mode."
-msgstr "Включать рамку и заголовок окна в режиме снимка окна."
 
 msgid "Flash after capture"
 msgstr "Вспышка после снимка"
@@ -513,14 +531,14 @@ msgstr "Сочетание клавиш для выбора инструмент
 msgid "Sabauda icon"
 msgstr "Значок Sabauda"
 
-msgid "Sabauda is a screenshot applet for the Cinnamon desktop. It captures the full screen, a window or a selected area, copies the result to the clipboard, optionally saves it to a file and opens a built-in annotation editor with drawing, blur and text tools."
-msgstr "Sabauda — апплет скриншотов для рабочего стола Cinnamon. Он делает снимоквсего экрана, окна или выбранной области, копирует результат в буферобмена, при необходимости сохраняет его в файл и открывает встроенныйредактор аннотаций с инструментами рисования, размытия и текста."
+msgid "Sabauda is a screenshot applet for the Cinnamon desktop. It captures the full screen, a selected monitor or a selected area, copies the result to the clipboard, optionally saves it to a file and opens a built-in annotation editor with drawing, blur and text tools."
+msgstr "Sabauda — апплет скриншотов для рабочего стола Cinnamon. Он делает снимок всего экрана, выбранного монитора или выбранной области, копирует результат в буфер обмена, при необходимости сохраняет его в файл и открывает встроенный редактор аннотаций с инструментами рисования, размытия и текста."
 
-msgid "Version 0.13.2"
-msgstr "Версия 0.13.2"
+msgid "Version 0.14.2"
+msgstr "Версия 0.14.2"
 
-msgid "Screenshot applet with fullscreen, window, area capture and a built-in annotation editor."
-msgstr "Апплет для снимков экрана: весь экран, окно, область и встроенный редактор аннотаций."
+msgid "Screenshot applet with fullscreen, monitor, area capture and a built-in annotation editor."
+msgstr "Апплет для снимков экрана: весь экран, монитор, область и встроенный редактор аннотаций."
 
 msgid "Annotation panel"
 msgstr "Панель аннотаций"

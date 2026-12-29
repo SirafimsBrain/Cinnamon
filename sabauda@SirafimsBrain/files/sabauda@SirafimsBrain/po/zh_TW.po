@@ -4,10 +4,10 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: sabauda@SirafimsBrain 0.13.2\n"
+"Project-Id-Version: sabauda@SirafimsBrain 0.14.2\n"
 "Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
-"POT-Creation-Date: 2026-12-19 12:00\n"
-"PO-Revision-Date: 2026-12-19 12:00\n"
+"POT-Creation-Date: 2026-12-29 12:00\n"
+"PO-Revision-Date: 2026-12-29 12:00\n"
 "Last-Translator: SirafimsBrain\n"
 "Language-Team: zh_TW\n"
 "Language: zh\n"
@@ -21,8 +21,8 @@ msgstr "Sabauda"
 msgid "Full screen"
 msgstr "全螢幕"
 
-msgid "Window"
-msgstr "視窗"
+msgid "Select monitor"
+msgstr "選擇螢幕"
 
 msgid "Select area"
 msgstr "選擇區域"
@@ -77,6 +77,21 @@ msgstr "已儲存截圖"
 
 msgid "The annotation editor could not load its Cairo/Pango dependencies: %s"
 msgstr "標註編輯器無法載入 Cairo/Pango 相依元件：%s"
+
+msgid "PNG (*.png)"
+msgstr "PNG (*.png)"
+
+msgid "JPEG (*.jpg)"
+msgstr "JPEG (*.jpg)"
+
+msgid "WebP (*.webp)"
+msgstr "WebP (*.webp)"
+
+msgid "BMP (*.bmp)"
+msgstr "BMP (*.bmp)"
+
+msgid "TIFF (*.tiff)"
+msgstr "TIFF (*.tiff)"
 
 msgid "Could not open the screenshot %s: %s"
 msgstr "無法開啟截圖 %s：%s"
@@ -203,6 +218,15 @@ msgstr "無法取代原始截圖。"
 
 msgid "Could not start area selection."
 msgstr "無法開始選擇區域。"
+
+msgid "Monitor %d (%d×%d)"
+msgstr "螢幕 %d (%d×%d)"
+
+msgid "No monitors were found."
+msgstr "找不到螢幕。"
+
+msgid "Could not start monitor selection."
+msgstr "無法開始選擇螢幕。"
 
 msgid "The Cairo typelib is missing, so the annotation editor cannot start."
 msgstr "缺少 Cairo 型別程式庫，因此無法啟動標註編輯器。"
@@ -344,12 +368,6 @@ msgstr "包含滑鼠游標"
 
 msgid "Draw the mouse pointer in the screenshot."
 msgstr "在截圖中繪製滑鼠游標。"
-
-msgid "Include window frame"
-msgstr "包含視窗框架"
-
-msgid "Include the window border and title bar in window mode."
-msgstr "在視窗模式下包含視窗邊框與標題列。"
 
 msgid "Flash after capture"
 msgstr "截圖後閃光"
@@ -513,14 +531,14 @@ msgstr "啟用模糊筆刷工具的按鍵組合。"
 msgid "Sabauda icon"
 msgstr "Sabauda 圖示"
 
-msgid "Sabauda is a screenshot applet for the Cinnamon desktop. It captures the full screen, a window or a selected area, copies the result to the clipboard, optionally saves it to a file and opens a built-in annotation editor with drawing, blur and text tools."
-msgstr "Sabauda 是 Cinnamon桌面的螢幕擷取程式。它可擷取整個畫面、視窗或選取區域，將結果複製到剪貼簿，可選擇儲存為檔案，並開啟內建註解編輯器，提供繪圖、模糊與文字工具。"
+msgid "Sabauda is a screenshot applet for the Cinnamon desktop. It captures the full screen, a selected monitor or a selected area, copies the result to the clipboard, optionally saves it to a file and opens a built-in annotation editor with drawing, blur and text tools."
+msgstr "Sabauda 是 Cinnamon 桌面的螢幕擷取程式。它可擷取整個畫面、選取的螢幕或選取區域，將結果複製到剪貼簿，可選擇儲存為檔案，並開啟內建註解編輯器，提供繪圖、模糊與文字工具。"
 
-msgid "Version 0.13.2"
-msgstr "版本 0.13.2"
+msgid "Version 0.14.2"
+msgstr "版本 0.14.2"
 
-msgid "Screenshot applet with fullscreen, window, area capture and a built-in annotation editor."
-msgstr "支援全螢幕、視窗、區域截圖並內建標註編輯器的截圖小程式。"
+msgid "Screenshot applet with fullscreen, monitor, area capture and a built-in annotation editor."
+msgstr "支援全螢幕、單一螢幕、區域截圖並內建標註編輯器的截圖小程式。"
 
 msgid "Annotation panel"
 msgstr "標註面板"

@@ -40,7 +40,7 @@
         "section-capture": {
             "type": "section",
             "title": "Capture",
-            "keys": ["delay-seconds", "countdown-color", "include-pointer", "include-frame", "flash", "original-size"]
+            "keys": ["delay-seconds", "countdown-color", "include-pointer", "flash", "original-size"]
         },
         "section-annotation": {
             "type": "section", "title": "Annotations",
@@ -140,12 +140,6 @@
         "default": false,
         "description": "Include mouse pointer",
         "tooltip": "Draw the mouse pointer in the screenshot."
-    },
-    "include-frame": {
-        "type": "switch",
-        "default": true,
-        "description": "Include window frame",
-        "tooltip": "Include the window border and title bar in window mode."
     },
     "flash": {
         "type": "switch",
@@ -429,10 +423,10 @@
     },
     "about-description": {
         "type": "label",
-        "description": "Sabauda is a screenshot applet for the Cinnamon desktop. It captures the full screen, a window or a selected area, copies the result to the clipboard, optionally saves it to a file and opens a built-in annotation editor with drawing, blur and text tools."
+        "description": "Sabauda is a screenshot applet for the Cinnamon desktop. It captures the full screen, a selected monitor or a selected area, copies the result to the clipboard, optionally saves it to a file and opens a built-in annotation editor with drawing, blur and text tools."
     },
     "about-version": {
         "type": "label",
-        "description": "Version 0.13.2"
+        "description": "Version 0.14.2"
     }
 }

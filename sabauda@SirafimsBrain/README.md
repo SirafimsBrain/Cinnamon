@@ -1,12 +1,12 @@
 # Sabauda
 
 Screenshot applet for the Cinnamon desktop (Linux Mint / LMDE):
-quick full-screen, window and area captures from the panel, saved to
-disk and copied to the clipboard.
+quick full-screen, single-monitor and selected-area captures from the panel,
+saved to disk and copied to the clipboard.
 
-> **Status: under development (0.11.2).** Basic capture works on
-> Cinnamon 6.6 / X11: full screen, window and area modes, optional save to
-> disk, clipboard copy, notifications, delay and capture settings. The
+> **Status: under development (0.14.2).** Basic capture works on
+> Cinnamon 6.6 / X11: full screen, monitor selection and area modes, optional
+> save to disk, clipboard copy, notifications, delay and capture settings. The
 > native annotation editor has a floating, movable icon toolbar with a
 > thickness control, a color palette with recent colors, blur tools
 > (rectangle, ellipse, brush), smooth freehand strokes, in-place text
@@ -18,7 +18,7 @@ disk and copied to the clipboard.
 
 ## Features
 
-- Full screen, active window and selected area capture from the panel menu
+- Full screen, monitor selection and selected area capture from the panel menu
 - Screenshots optionally saved to a configurable directory and file name
   pattern (the default follows the user's localized Pictures folder) in a
   chosen file format (PNG by default, also JPEG, WebP, BMP and TIFF);
@@ -28,7 +28,7 @@ disk and copied to the clipboard.
   name and the image format; the Save as dialog uses the configured save
   directory, file name pattern and default file format as initial values
 - Screenshot copied to the clipboard as an image
-- Optional desktop notifications, delay, mouse pointer, window frame and flash
+- Optional desktop notifications, delay, mouse pointer and flash
 - Built-in annotation editor: pointer, rectangle, ellipse, arrow, straight
   line, freehand line, highlighter, text, blur tools (rectangle, ellipse,
   brush) and crop, with undo and redo (crop included). Cropping keeps objects

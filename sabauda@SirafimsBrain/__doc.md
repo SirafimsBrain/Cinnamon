@@ -1,7 +1,7 @@
 # Sabauda — technical documentation
 
-> Status: **base implementation (0.13.2).** The `Cinnamon.Screenshot`
-> backend implements fullscreen, window and area capture. The applet menu
+> Status: **base implementation (0.14.2).** The `Cinnamon.Screenshot`
+> backend implements fullscreen, monitor and area capture. The applet menu
 > triggers them, optionally saves PNG files to the configured directory,
 > copies the image to the clipboard, shows notifications and supports delay
 > with a countdown shown as large digits on the applet icon, pointer, frame
@@ -31,7 +31,7 @@ root (`sabauda@SirafimsBrain/__doc.md`), **outside** `files/`, exactly like
 ## 1. What Sabauda is
 
 Sabauda is a Cinnamon **panel applet** for taking desktop screenshots:
-full screen, active window, selected area, and delayed capture, with the
+full screen, selected monitor, selected area, and delayed capture, with the
 result saved to disk and copied to the clipboard. Why a separate applet
 when Cinnamon ships screenshot shortcuts? The panel entry point, configurable
 defaults (output directory, file name pattern, delay, options, notification)
@@ -49,7 +49,7 @@ Reference spices consulted for structure/metadata only (no code copied):
 | UUID (directory names everywhere) | `sabauda@SirafimsBrain` |
 | Display name (`metadata.json:name`) | `Sabauda` |
 | Author (`info.json:author`, GitHub user) | `SirafimsBrain` |
-| Version (`metadata.json:version`) | `0.13.2` (bump rules: see repo `AGENTS.md`) |
+| Version (`metadata.json:version`) | `0.14.2` (bump rules: see repo `AGENTS.md`) |
 | License | GPLv3 (repo root `LICENSE`) |
 | Repository | https://github.com/SirafimsBrain/Cinnamon |
 
@@ -113,6 +113,7 @@ sabauda@SirafimsBrain/
         │   ├── capture.js          # Cinnamon.Screenshot backend + CaptureError
         │   ├── clipboard.js        # copy saved PNG to clipboard via St.Clipboard
         │   ├── areaSelector.js     # modal area-selection overlay for "area" mode
+        │   ├── monitorSelector.js  # modal monitor picker for "monitor" mode
         │   ├── annotationEditor.js # modal Cairo/Pango annotation editor
         │   ├── colors.js           # shared colour parsing/hex/RGBA helpers
         │   └── capabilities.js     # optional-feature detection (never crash on a missing lib)
@@ -137,15 +138,16 @@ function main(metadata, orientation, panel_height, instance_id) {
 ```
 
 Current `applet.js`: applet icon from `icon.png` + tooltip + context menu
-(`new Applet.AppletPopupMenu`) with "Full screen", "Window", "Select
-area" and "Annotate the last screenshot". Each capture row also carries a
+(`new Applet.AppletPopupMenu`) with "Full screen", "Select monitor",
+"Select area" and "Annotate the last screenshot". Each capture row also carries a
 clock button (`sabauda-delay` symbolic SVG from `icons/`, in the last
 `span: -1` action cell): clicking the row label captures immediately,
 clicking its clock button captures after the configured
 `delay-seconds` (shown as large red countdown digits layered over the
 applet icon, hidden again before the capture itself so they never land
 in a screenshot). Either way the menu closes first, waits 200 ms for
-the popdown animation, then optionally shows the area selector, builds
+the popdown animation, then optionally shows the monitor picker or the area
+selector, builds
 an output path
 (`<save-directory>/<filename-pattern>.png`, creating the directory if
 needed) and calls the `Cinnamon.Screenshot` backend. When the configured
@@ -179,7 +181,8 @@ stay in one place:
 ```text
 CaptureBackend.detect()        -> bool   (usable in this session?)
 CaptureBackend.capture(mode)   -> Promise<{ path, width, height, area }>  (or throws CaptureError)
-mode ∈ "fullscreen" | "window" | "area"
+mode ∈ "fullscreen" | "area"
+(the applet's "monitor" mode is an area capture of one monitor rectangle)
 ```
 
 Selection order is by runtime feature detection, never by parsing
@@ -193,7 +196,8 @@ Verified on this machine in Cinnamon 6.6.9's own sources:
 - `imports.gi.Cinnamon.Screenshot` object with async methods
   `screenshot_area(...)`, `screenshot_window(...)`, `screenshot(...)`
   writing directly to a filename (used by
-  `/usr/share/cinnamon/js/ui/screenshot.js`).
+  `/usr/share/cinnamon/js/ui/screenshot.js`). Sabauda uses `screenshot` for
+  fullscreen and `screenshot_area` for monitor and area captures.
 - The same operations are exported on D-Bus by Cinnamon itself:
   `org.Cinnamon.ScreenshotArea / ScreenshotWindow / Screenshot`
   (`/usr/share/cinnamon/js/ui/cinnamonDBus.js`) and, for
@@ -214,7 +218,12 @@ Notes:
   with Clutter stage coordinates directly and expects the same units.
   HiDPI/multi-monitor area scaling still needs a manual test on such a
   display.
-- `include_cursor` / `include_frame` parameters are wired to settings.
+- `include_cursor` is wired to the pointer setting. The former window mode
+  and its `include_frame` setting were removed in 0.14.2: `screenshot_window`
+  did not give a predictable result on a multi-monitor desktop (it captured
+  only the primary monitor). Monitor selection calls `screenshot_area` with
+  the rectangle from `Main.layoutManager.monitors`, which is deterministic on
+  one or more monitors.
   Flash is implemented applet-side with `imports.ui.flashspot.Flashspot`
   using the area returned by the screenshot callback.
 
@@ -312,7 +321,6 @@ Implemented keys (bound in `applet.js` via `Settings.AppletSettings`):
 | `delay-seconds` | spinbutton | `5` | 0–60 s wait before capture, used only by the clock (delay) buttons in the applet menu; clicking a menu item itself always captures immediately (existing stored values are preserved across the default change) |
 | `countdown-color` | colorchooser | `#ff0000` | color of the countdown digits on the applet icon during a delayed capture; the code accepts the chooser's `rgb()/rgba()` form and hex, anything else falls back to `#ff0000` |
 | `include-pointer` | switch | `false` | draw mouse pointer |
-| `include-frame` | switch | `true` | include window border/title bar in window mode |
 | `flash` | switch | `false` | flash the captured area after capture |
 | `annotate-after-capture` | switch | `true` | open the annotation editor right after a capture |
 | `annotation-color` | colorchooser | `#df2b2b` | default annotation colour (colour swatch button); the applet parser accepts both `rgb()/rgba()` values written by the chooser and hexadecimal RGB values |
@@ -401,14 +409,18 @@ is used as written.
 3. Interactive area selection overlay (`lib/areaSelector.js`) was syntax
    checked and the backend area capture was tested with a fixed rectangle,
    but the drag/Escape interaction still needs a manual test in Cinnamon.
-4. HiDPI and multi-monitor area scaling with `global.ui_scale` still needs
-   a manual test on such a display setup.
+   The monitor picker (`lib/monitorSelector.js`) uses the same modal overlay
+   pattern and needs the same manual click/Escape check.
+4. HiDPI area scaling with `global.ui_scale` still needs a manual test on
+   such a display setup; the current multi-monitor test setup has
+   `global.ui_scale = 1`.
 5. Whether `Cinnamon.Screenshot` under Muffin-Wayland (6.8) keeps the
    6.6 signature is an upstream unknown; the portal backend (§5.2) is
    the hedge. Re-check `cinnamon/src` changelog when 6.8 is testable.
-6. Multi-monitor "all monitors" stitching and window-shadow trimming
-   (the known `gnome-screenshot` corner-transparency artefact on
-   server-side decorations) are follow-ups, not v1 scope.
+6. Multi-monitor "all monitors" stitching is not a separate mode: fullscreen
+   captures the whole stage (all monitors) and monitor selection captures one
+   monitor. Window capture with selection or highlighting is a follow-up,
+   not v1 scope.
 7. The annotation editor writes PNG/JPEG/WebP/BMP/TIFF (§7). Cropping is
    implemented as a compromise (§10.2): annotations fully inside the crop
    stay, the others are removed; annotations are not clipped or rotated
@@ -697,11 +709,11 @@ must always work.
 
 | Feature | Depends on | Status |
 |---|---|---|
-| Fullscreen / window / area capture | `imports.gi.Cinnamon.Screenshot` | done (§5.1) |
+| Fullscreen / monitor / area capture | `imports.gi.Cinnamon.Screenshot` | done (§5.1) |
 | Save PNG, filename pattern, directory | `GLib` | done (§6, §7) |
 | Copy to clipboard | `St.Clipboard` | done (§7) |
 | Notifications, flash | `imports.ui.main`, `imports.ui.flashspot` | done |
-| Area selection overlay | `St`, `Clutter` | done |
+| Area and monitor selection overlays | `St`, `Clutter` | done |
 | Annotation editor | `Cairo`, `Pango`, `PangoCairo`, `St`, `GdkPixbuf` | done (§10) |
 | Undo/redo (including crop), vector annotations | in-process JS | done (§10) |
 | Desktop notifications of blocked features | `Main.notify` | done |
@@ -755,7 +767,8 @@ Ordered by value and by how much they depend on other work.
    (done in 0.12.2), custom delay, multi-monitor "all screens" stitching.
 5. **Wayland fallback** — `org.freedesktop.portal.Screenshot` over
    `Gio.DBusProxy` in GJS (no `python-dbus` needed) for Cinnamon 6.8.
-6. **Window capture refinements** — window list, window highlighting
+6. **Window capture** — removed from the UI in 0.14.2 and replaced by the
+   working monitor selection. Window list and highlighting may return later
    (needs `gir1.2-wnck-3.0`, blocked gracefully until installed).
 7. **Share / upload** — deliberately last: it introduces a network
    dependency and a privacy question that this project has not answered.
@@ -768,8 +781,9 @@ Tested in the live session (Cinnamon 6.6.9, X11, two monitors):
   `wnck-typelib: available` (Wnck is present here),
   `gif-export: disabled` (not implemented; GdkPixbuf cannot write GIF),
   `gnome-screenshot-binary: available`.
-- Applet loads, menu shows `Full screen | Window | Select area | Annotate
-  the last screenshot`.
+- Applet loads, menu showed `Full screen | Window | Select area | Annotate
+  the last screenshot` (window mode was replaced by monitor selection in
+  0.14.2; see §13.9).
 - The editor opens as a modal overlay; the toolbar and the canvas are
   drawn over the desktop on the monitor under the pointer.
 - All six annotation types render correctly (verified on a generated PNG).
@@ -1231,6 +1245,49 @@ architecture notes found and fixed:
   `#ff0000` afterwards. Opening the capture menu and the context menu
   alternately through `org.Cinnamon.Eval` left exactly one of them open
   each time, in both directions.
+
+### 13.9 Changes in 0.14.2 (monitor selection replaces window mode, review fixes)
+
+- Window mode removed. On the two-monitor test desktop (2560x1440 at 0,0 and
+  1920x1200 at 2560,240, `global.ui_scale = 1`, primary monitor index 1),
+  `Cinnamon.Screenshot.screenshot_window` produced a capture of the primary
+  monitor instead of a separate window, so there was no reliable window
+  selection path in `Cinnamon.Screenshot` for a multi-monitor layout.
+- New `Select monitor` menu row (replacing `Window`) and
+  `lib/monitorSelector.js`: a modal stage overlay that draws every monitor
+  from `Main.layoutManager.monitors`, highlights the monitor under the
+  pointer (falling back to the primary monitor), and captures the clicked
+  monitor (left click or Enter). Escape or a non-left click cancels. With a
+  single monitor the rectangle is returned without an overlay. The applet
+  sends the chosen rectangle to the existing backend area mode
+  (`Cinnamon.Screenshot.screenshot_area`), so monitor geometry stays under
+  applet control.
+- Removed the obsolete `include-frame` setting, its binding and the
+  `screenshot_window` branch in `lib/capture.js`. Updated `metadata.json`,
+  `settings-schema.json` (about description and version 0.14.2), the root
+  README and all catalogs.
+- Review fixes: `_copyToClipboard` now converts a non-PNG screenshot to a
+  temporary PNG before copying, because the clipboard advertises
+  `image/png`; the temporary file is removed afterwards. `_onCaptureItem`
+  ignores a second activation while the 200 ms menu-close timeout is pending
+  and the timeout is removed when the applet leaves the panel. The Save as
+  filter labels `PNG (*.png)`, `JPEG (*.jpg)`, `WebP (*.webp)`,
+  `BMP (*.bmp)` and `TIFF (*.tiff)` were already passed through `_()` but
+  were missing from the template and all catalogs; they were added.
+- Verified 2026-12-29 on Cinnamon 6.6.9/X11: `node --check` for `applet.js`
+  and `lib/*.js`, `python3 -m json.tool` for `metadata.json` and
+  `settings-schema.json`, `msgfmt -c` for `de.po`, `ru.po` and `zh_TW.po`;
+  xgettext message ids in the JS files match the `.pot` (no missing
+  strings). `scripts/install-dev.sh` recompiled translations and
+  `ReloadXlet` logged `Settings successfully upgraded` and `Loaded applet
+  sabauda@SirafimsBrain` with no Sabauda errors. A non-visual
+  `org.Cinnamon.Eval` check built the monitor selector for the live two
+  monitors (`entries = 2`, label `Monitor 1 (2560×1440)`), switched the
+  highlight and destroyed it cleanly. `org.Cinnamon.ScreenshotArea` with
+  the two monitor rectangles wrote files of exactly 2560x1440 and
+  1920x1200. Interactive mouse click/Escape testing of the monitor overlay
+  in Cinnamon is still left for the manual review; the upstream
+  `validate-spice` script is not present in this checkout.
 
 Remaining known issues are listed in §8: portal/CLI capture fallbacks are
 still planned, and real pointer interaction on HiDPI/multi-monitor

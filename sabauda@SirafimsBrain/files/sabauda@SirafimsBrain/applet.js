@@ -1,5 +1,5 @@
 // Sabauda - screenshot applet for Cinnamon.
-// Base implementation: capture fullscreen/window/area, save to disk,
+// Base implementation: capture fullscreen/monitor/area, save to disk,
 // copy to clipboard, desktop notification and delay, plus a native
 // annotation editor. See ../../__doc.md.
 
@@ -26,6 +26,8 @@ let Capture = null;
 let Clipboard = null;
 let AreaSelectorModule = null;
 let AreaSelectorClass = null;
+let MonitorSelectorModule = null;
+let MonitorSelectorClass = null;
 let AnnotationEditorModule = null;
 let AnnotationEditorClass = null;
 let AnnotationEditorLoadError = "";
@@ -63,7 +65,6 @@ class SabaudaApplet extends Applet.IconApplet {
         this._settings.bind("delay-seconds", "delaySeconds");
         this._settings.bind("countdown-color", "countdownColor");
         this._settings.bind("include-pointer", "includePointer");
-        this._settings.bind("include-frame", "includeFrame");
         this._settings.bind("save-to-file", "saveToFile");
         this._settings.bind("copy-clipboard", "copyClipboard");
         this._settings.bind("notify", "notifyOnSave");
@@ -127,6 +128,7 @@ class SabaudaApplet extends Applet.IconApplet {
         this._rebindHotkeys();
 
         this._capturing = false;
+        this._menuCloseTimeoutId = 0;
         this._delaySourceId = 0;
         this._delayReject = null;
         this._editor = null;
@@ -319,7 +321,7 @@ class SabaudaApplet extends Applet.IconApplet {
     _buildMenu() {
         const items = [
             [ _("Full screen"), "fullscreen" ],
-            [ _("Window"), "window" ],
+            [ _("Select monitor"), "monitor" ],
             [ _("Select area"), "area" ],
         ];
         this._captureMenuItems = {};
@@ -368,9 +370,13 @@ class SabaudaApplet extends Applet.IconApplet {
     }
 
     _onCaptureItem(mode, withDelay = false) {
+        if (this._capturing || this._menuCloseTimeoutId) {
+            return;
+        }
         // Let the menu close first so it does not show up in the screenshot.
         this.menu.close();
-        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
+        this._menuCloseTimeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
+            this._menuCloseTimeoutId = 0;
             this._capture(mode, withDelay);
             return GLib.SOURCE_REMOVE;
         });
@@ -714,14 +720,39 @@ class SabaudaApplet extends Applet.IconApplet {
 
     // Copies path to the clipboard and returns an error message, or an empty
     // string on success. Logging stays here so callers only show the result.
+    // The clipboard advertises image/png, so a capture saved in another
+    // format is converted to a temporary PNG first.
     async _copyToClipboard(path) {
+        let copyPath = path;
+        let temporaryPath = null;
+        if (!/\.png$/i.test(path)) {
+            temporaryPath = GLib.build_filenamev([GLib.get_tmp_dir(),
+                "sabauda-clipboard-" + GLib.DateTime.new_now_local().to_unix()
+                + "-" + Math.floor(Math.random() * 1000000) + ".png"]);
+            try {
+                this._convertImage(path, temporaryPath, "png");
+                copyPath = temporaryPath;
+            } catch (e) {
+                const message = this._errorMessage(e);
+                global.logError("Sabauda: clipboard conversion failed: " + message);
+                return message;
+            }
+        }
         try {
-            await Clipboard.copyFile(path);
+            await Clipboard.copyFile(copyPath);
             return "";
         } catch (e) {
             const message = this._errorMessage(e);
             global.logError("Sabauda: clipboard copy failed: " + message);
             return message;
+        } finally {
+            if (temporaryPath && GLib.file_test(temporaryPath, GLib.FileTest.EXISTS)) {
+                try {
+                    GLib.unlink(temporaryPath);
+                } catch (e) {
+                    global.logError("Sabauda: could not remove the temporary clipboard image: " + e.message);
+                }
+            }
         }
     }
 
@@ -748,9 +779,10 @@ class SabaudaApplet extends Applet.IconApplet {
                 await this._waitForDelay(delay);
             }
 
-            // Select the area first: a cancelled selection must not create
-            // the output directory or a temporary file.
+            // Select the area or monitor first: a cancelled selection must
+            // not create the output directory or a temporary file.
             let rect = null;
+            let captureMode = mode;
             if (mode === "area") {
                 const selector = new AreaSelectorClass();
                 rect = await selector.open();
@@ -759,6 +791,16 @@ class SabaudaApplet extends Applet.IconApplet {
                     global.log("Sabauda: area selection cancelled");
                     return;
                 }
+            } else if (mode === "monitor") {
+                const selector = new MonitorSelectorClass();
+                rect = await selector.open();
+                if (!rect) {
+                    // Cancelled by the user: not an error.
+                    global.log("Sabauda: monitor selection cancelled");
+                    return;
+                }
+                // A monitor is a stage rectangle: capture it with area mode.
+                captureMode = "area";
             }
 
             // When saving is disabled the capture goes to a temporary file
@@ -789,9 +831,8 @@ class SabaudaApplet extends Applet.IconApplet {
 
             const backend = new Capture.CinnamonScreenshotBackend({
                 includeCursor: this.includePointer === true,
-                includeFrame: this.includeFrame !== false,
             });
-            const result = await backend.capture(mode, options);
+            const result = await backend.capture(captureMode, options);
             if (targetPath) {
                 if (outputFormat !== "png") {
                     try {
@@ -877,6 +918,10 @@ class SabaudaApplet extends Applet.IconApplet {
     }
 
     on_applet_removed_from_panel() {
+        if (this._menuCloseTimeoutId) {
+            GLib.source_remove(this._menuCloseTimeoutId);
+            this._menuCloseTimeoutId = 0;
+        }
         this._cancelDelay();
         if (this._editor) {
             this._editor.close();
@@ -911,6 +956,8 @@ function main(metadata, orientation, panel_height, instance_id) {
     Clipboard = imports.lib.clipboard;
     AreaSelectorModule = imports.lib.areaSelector;
     AreaSelectorClass = AreaSelectorModule.AreaSelector;
+    MonitorSelectorModule = imports.lib.monitorSelector;
+    MonitorSelectorClass = MonitorSelectorModule.MonitorSelector;
     CapabilitiesModule = imports.lib.capabilities;
     CapabilitiesClass = CapabilitiesModule.Capabilities;
     CapabilitiesModule.setGettext(_);
@@ -932,6 +979,7 @@ function main(metadata, orientation, panel_height, instance_id) {
     Capture.setGettext(_);
     Clipboard.setGettext(_);
     AreaSelectorModule.setGettext(_);
+    MonitorSelectorModule.setGettext(_);
 
     return new SabaudaApplet(metadata, orientation, panel_height, instance_id);
 }

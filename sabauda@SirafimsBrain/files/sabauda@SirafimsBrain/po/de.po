@@ -4,10 +4,10 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: sabauda@SirafimsBrain 0.13.2\n"
+"Project-Id-Version: sabauda@SirafimsBrain 0.14.2\n"
 "Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
-"POT-Creation-Date: 2026-12-19 12:00\n"
-"PO-Revision-Date: 2026-12-19 12:00\n"
+"POT-Creation-Date: 2026-12-29 12:00\n"
+"PO-Revision-Date: 2026-12-29 12:00\n"
 "Last-Translator: SirafimsBrain\n"
 "Language-Team: de\n"
 "Language: de\n"
@@ -21,8 +21,8 @@ msgstr "Sabauda"
 msgid "Full screen"
 msgstr "Ganzer Bildschirm"
 
-msgid "Window"
-msgstr "Fenster"
+msgid "Select monitor"
+msgstr "Monitor auswählen"
 
 msgid "Select area"
 msgstr "Bereich auswählen"
@@ -77,6 +77,21 @@ msgstr "Screenshot gespeichert"
 
 msgid "The annotation editor could not load its Cairo/Pango dependencies: %s"
 msgstr "Der Annotationseditor konnte seine Cairo/Pango-Abhängigkeiten nicht laden: %s"
+
+msgid "PNG (*.png)"
+msgstr "PNG (*.png)"
+
+msgid "JPEG (*.jpg)"
+msgstr "JPEG (*.jpg)"
+
+msgid "WebP (*.webp)"
+msgstr "WebP (*.webp)"
+
+msgid "BMP (*.bmp)"
+msgstr "BMP (*.bmp)"
+
+msgid "TIFF (*.tiff)"
+msgstr "TIFF (*.tiff)"
 
 msgid "Could not open the screenshot %s: %s"
 msgstr "Der Screenshot %s konnte nicht geöffnet werden: %s"
@@ -203,6 +218,15 @@ msgstr "Der ursprüngliche Screenshot konnte nicht ersetzt werden."
 
 msgid "Could not start area selection."
 msgstr "Die Bereichsauswahl konnte nicht gestartet werden."
+
+msgid "Monitor %d (%d×%d)"
+msgstr "Monitor %d (%d×%d)"
+
+msgid "No monitors were found."
+msgstr "Keine Monitore gefunden."
+
+msgid "Could not start monitor selection."
+msgstr "Die Monitorauswahl konnte nicht gestartet werden."
 
 msgid "The Cairo typelib is missing, so the annotation editor cannot start."
 msgstr "Die Cairo-Typelib fehlt, daher kann der Annotationseditor nicht starten."
@@ -344,12 +368,6 @@ msgstr "Mauszeiger einbeziehen"
 
 msgid "Draw the mouse pointer in the screenshot."
 msgstr "Den Mauszeiger im Screenshot zeichnen."
-
-msgid "Include window frame"
-msgstr "Fensterrahmen einbeziehen"
-
-msgid "Include the window border and title bar in window mode."
-msgstr "Im Fenstermodus den Fensterrahmen und die Titelleiste einbeziehen."
 
 msgid "Flash after capture"
 msgstr "Blitz nach der Aufnahme"
@@ -513,14 +531,14 @@ msgstr "Tastenkombination, die den Unschärfepinsel aktiviert."
 msgid "Sabauda icon"
 msgstr "Sabauda-Symbol"
 
-msgid "Sabauda is a screenshot applet for the Cinnamon desktop. It captures the full screen, a window or a selected area, copies the result to the clipboard, optionally saves it to a file and opens a built-in annotation editor with drawing, blur and text tools."
-msgstr "Sabauda ist ein Screenshot-Applet für die Cinnamon-Arbeitsumgebung. Eserfasst den gesamten Bildschirm, ein Fenster oder einen ausgewähltenBereich, kopiert das Ergebnis in die Zwischenablage, speichert es optionalin eine Datei und öffnet einen integrierten Anmerkungseditor mit Zeichen-,Unschärfe- und Textwerkzeugen."
+msgid "Sabauda is a screenshot applet for the Cinnamon desktop. It captures the full screen, a selected monitor or a selected area, copies the result to the clipboard, optionally saves it to a file and opens a built-in annotation editor with drawing, blur and text tools."
+msgstr "Sabauda ist ein Screenshot-Applet für die Cinnamon-Arbeitsumgebung. Es erfasst den gesamten Bildschirm, einen ausgewählten Monitor oder einen ausgewählten Bereich, kopiert das Ergebnis in die Zwischenablage, speichert es optional in eine Datei und öffnet einen integrierten Anmerkungseditor mit Zeichen-, Unschärfe- und Textwerkzeugen."
 
-msgid "Version 0.13.2"
-msgstr "Version 0.13.2"
+msgid "Version 0.14.2"
+msgstr "Version 0.14.2"
 
-msgid "Screenshot applet with fullscreen, window, area capture and a built-in annotation editor."
-msgstr "Screenshot-Applet mit Vollbild-, Fenster- und Bereichsaufnahme sowie integriertem Annotationseditor."
+msgid "Screenshot applet with fullscreen, monitor, area capture and a built-in annotation editor."
+msgstr "Screenshot-Applet mit Vollbild-, Monitor- und Bereichsaufnahme sowie integriertem Annotationseditor."
 
 msgid "Annotation panel"
 msgstr "Annotationsleiste"
