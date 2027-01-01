@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Alternative Energy Manager icon. SPDX-License-Identifier: GPL-3.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <rect x="3" y="2.6" width="10" height="11.8" rx="1.8" fill="none" stroke="#bebebe" stroke-width="1.2"/>
+  <rect x="5.6" y="1" width="4.8" height="2.1" rx="0.6" fill="#bebebe"/>
+  <path d="M8 12.4 C4.8 10.2 5.0 7.6 6.8 7.6 C7.5 7.6 8 8.1 8 8.6 C8 8.1 8.5 7.6 9.2 7.6 C11.0 7.6 11.2 10.2 8 12.4 Z" fill="#ed333b"/>
+</svg>

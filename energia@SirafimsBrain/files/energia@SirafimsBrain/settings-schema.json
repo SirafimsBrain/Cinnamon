@@ -1,0 +1,103 @@
+{
+    "layout1": {
+        "type": "layout",
+        "pages": [
+            "page-general",
+            "page-icon",
+            "page-tlp"
+        ]
+    },
+    "page-general": {
+        "type": "page",
+        "title": "General",
+        "sections": [
+            "section-display"
+        ]
+    },
+    "page-icon": {
+        "type": "page",
+        "title": "Panel icon",
+        "sections": [
+            "section-icon"
+        ]
+    },
+    "page-tlp": {
+        "type": "page",
+        "title": "TLP",
+        "sections": [
+            "section-tlp"
+        ]
+    },
+    "section-display": {
+        "type": "section",
+        "title": "Display",
+        "keys": [
+            "labelinfo",
+            "showmulti"
+        ]
+    },
+    "section-icon": {
+        "type": "section",
+        "title": "Panel icon",
+        "keys": [
+            "show-icon-label",
+            "icon-label-color",
+            "show-tlp-profile"
+        ]
+    },
+    "section-tlp": {
+        "type": "section",
+        "title": "TLP",
+        "keys": [
+            "use-tlp",
+            "tlp-battery"
+        ]
+    },
+    "labelinfo": {
+        "type": "combobox",
+        "description": "Display",
+        "default": "nothing",
+        "options": {
+            "Show percentage": "percentage",
+            "Show time remaining": "time",
+            "Show percentage and time remaining": "percentage_time",
+            "Hide label": "nothing"
+        }
+    },
+    "showmulti": {
+        "type": "switch",
+        "default": false,
+        "description": "Always show all batteries",
+        "tooltip": "Show all batteries in the panel, regardless of whether one of them is marked primary."
+    },
+    "show-icon-label": {
+        "type": "checkbox",
+        "default": false,
+        "description": "Show percentage on the icon",
+        "tooltip": "Draw the battery percentage as digits over the panel icon. The digits shrink to fit the icon."
+    },
+    "icon-label-color": {
+        "type": "colorchooser",
+        "default": "#ffffff",
+        "description": "Icon text color",
+        "tooltip": "Color of the percentage digits drawn over the panel icon."
+    },
+    "show-tlp-profile": {
+        "type": "checkbox",
+        "default": true,
+        "description": "Show TLP profile on the icon",
+        "tooltip": "Draw the first letter of the active TLP profile in the top-left corner of the panel icon."
+    },
+    "use-tlp": {
+        "type": "checkbox",
+        "default": true,
+        "description": "Control TLP when available",
+        "tooltip": "Show TLP controls in the menu when TLP 1.10 or newer is installed. When TLP is missing or older, the applet works as a standard power applet."
+    },
+    "tlp-battery": {
+        "type": "entry",
+        "default": "",
+        "description": "Battery for charge thresholds",
+        "tooltip": "Battery name used by TLP battery care actions, for example BAT0. Leave empty to use the first detected battery."
+    }
+}

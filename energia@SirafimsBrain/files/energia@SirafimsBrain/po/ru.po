@@ -1,0 +1,435 @@
+# Russian translation for energia@SirafimsBrain.
+# This file is put in the public domain.
+# SirafimsBrain, 2026
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: energia@SirafimsBrain 0.1.0\n"
+"Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
+"POT-Creation-Date: 2027-01-01 20:00+0000\n"
+"PO-Revision-Date: 2027-01-01 20:00+0000\n"
+"Last-Translator: SirafimsBrain\n"
+"Language-Team: Russian\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
+
+msgid "Charging - %d hour until fully charged"
+msgid_plural "Charging - %d hours until fully charged"
+msgstr[0] "Зарядка — до полного заряда %d час"
+msgstr[1] "Зарядка — до полного заряда %d часа"
+msgstr[2] "Зарядка — до полного заряда %d часов"
+
+msgid "hour"
+msgid_plural "hours"
+msgstr[0] "час"
+msgstr[1] "часа"
+msgstr[2] "часов"
+
+msgid "minute"
+msgid_plural "minutes"
+msgstr[0] "минута"
+msgstr[1] "минуты"
+msgstr[2] "минут"
+
+msgid "Charging - %d minute until fully charged"
+msgid_plural "Charging - %d minutes until fully charged"
+msgstr[0] "Зарядка — до полного заряда %d минута"
+msgstr[1] "Зарядка — до полного заряда %d минуты"
+msgstr[2] "Зарядка — до полного заряда %d минут"
+
+msgid "Using battery power - %d hour remaining"
+msgid_plural "Using battery power - %d hours remaining"
+msgstr[0] "Работа от батареи — остался %d час"
+msgstr[1] "Работа от батареи — осталось %d часа"
+msgstr[2] "Работа от батареи — осталось %d часов"
+
+msgid "Using battery power - %d minute remaining"
+msgid_plural "Using battery power - %d minutes remaining"
+msgstr[0] "Работа от батареи — осталась %d минута"
+msgstr[1] "Работа от батареи — осталось %d минуты"
+msgstr[2] "Работа от батареи — осталось %d минут"
+
+msgid "Battery full"
+msgstr "Батарея заряжена"
+
+msgid "Battery almost full"
+msgstr "Батарея почти заряжена"
+
+msgid "Battery good"
+msgstr "Батарея в норме"
+
+msgid "Low battery"
+msgstr "Низкий заряд батареи"
+
+msgid "Critically low battery"
+msgstr "Критически низкий заряд батареи"
+
+msgid "Unknown"
+msgstr "Неизвестно"
+
+msgid "AC adapter"
+msgstr "Адаптер питания"
+
+msgid "Laptop battery"
+msgstr "Батарея ноутбука"
+
+msgid "UPS"
+msgstr "ИБП"
+
+msgid "Monitor"
+msgstr "Монитор"
+
+msgid "Mouse"
+msgstr "Мышь"
+
+msgid "Keyboard"
+msgstr "Клавиатура"
+
+msgid "PDA"
+msgstr "КПК"
+
+msgid "Cell phone"
+msgstr "Сотовый телефон"
+
+msgid "Media player"
+msgstr "Медиаплеер"
+
+msgid "Tablet"
+msgstr "Планшет"
+
+msgid "Computer"
+msgstr "Компьютер"
+
+msgid "Gaming input"
+msgstr "Игровой ввод"
+
+msgid "Pen"
+msgstr "Перо"
+
+msgid "Touchpad"
+msgstr "Сенсорная панель"
+
+msgid "Modem"
+msgstr "Модем"
+
+msgid "Network"
+msgstr "Сеть"
+
+msgid "Headset"
+msgstr "Гарнитура"
+
+msgid "Speakers"
+msgstr "Динамики"
+
+msgid "Headphones"
+msgstr "Наушники"
+
+msgid "Video"
+msgstr "Видео"
+
+msgid "Audio device"
+msgstr "Аудиоустройство"
+
+msgid "Remote control"
+msgstr "Пульт"
+
+msgid "Printer"
+msgstr "Принтер"
+
+msgid "Scanner"
+msgstr "Сканер"
+
+msgid "Camera"
+msgstr "Камера"
+
+msgid "Wearable"
+msgstr "Носимое устройство"
+
+msgid "Toy"
+msgstr "Игрушка"
+
+msgid "Bluetooth device"
+msgstr "Устройство Bluetooth"
+
+msgid "Power Saver"
+msgstr "Экономия энергии"
+
+msgid "Balanced"
+msgstr "Сбалансированный"
+
+msgid "Performance"
+msgstr "Производительность"
+
+#, javascript-format
+msgid "%s %d%%"
+msgstr "%s %d%%"
+
+msgid "Brightness"
+msgstr "Яркость"
+
+msgid "Keyboard backlight"
+msgstr "Подсветка клавиатуры"
+
+msgid "Power Settings"
+msgstr "Настройки питания"
+
+#, javascript-format
+msgid "%s - TLP: %s (manual)"
+msgstr "%s — TLP: %s (вручную)"
+
+#, javascript-format
+msgid "%s - TLP: %s"
+msgstr "%s — TLP: %s"
+
+#, javascript-format
+msgid "TLP: %s (manual)"
+msgstr "TLP: %s (вручную)"
+
+#, javascript-format
+msgid "TLP: %s"
+msgstr "TLP: %s"
+
+msgid "Charging"
+msgstr "Заряжается"
+
+#, javascript-format
+msgid "Charging - %d %s %d %s until fully charged"
+msgstr "Зарядка — до полного заряда %d %s %d %s"
+
+msgid "Fully charged"
+msgstr "Полностью заряжена"
+
+msgid "Using battery power"
+msgstr "Работа от батареи"
+
+#, javascript-format
+msgid "Using battery power - %d %s %d %s remaining"
+msgstr "Работа от батареи — осталось %d %s %d %s"
+
+msgid "Fully discharged"
+msgstr "Полностью разряжена"
+
+msgid "Not charging"
+msgstr "Не заряжается"
+
+#, javascript-format
+msgid "%d:%02d"
+msgstr "%d:%02d"
+
+#, javascript-format
+msgid "%d%%"
+msgstr "%d%%"
+
+#, javascript-format
+msgid "%d%% (%d:%02d)"
+msgstr "%d%% (%d:%02d)"
+
+#, javascript-format
+msgid "%s (%d%%)"
+msgstr "%s (%d%%)"
+
+msgid "TLP"
+msgstr "TLP"
+
+msgid "Power profile could not be changed"
+msgstr "Не удалось изменить профиль питания"
+
+#, javascript-format
+msgid "TLP %s is too old; version 1.10 or newer is required"
+msgstr "TLP %s устарел; требуется версия 1.10 или новее"
+
+#, javascript-format
+msgid "Manual mode: %s"
+msgstr "Ручной режим: %s"
+
+msgid "Manual mode"
+msgstr "Ручной режим"
+
+msgid "Automatic profile switching"
+msgstr "Автоматическое переключение профиля"
+
+#, javascript-format
+msgid "TLP %s: %s - %s"
+msgstr "TLP %s: %s — %s"
+
+msgid "The TLP profiles daemon (tlp-pd) is not available"
+msgstr "Служба профилей TLP (tlp-pd) недоступна"
+
+msgid "TLP mode"
+msgstr "Режим TLP"
+
+msgid "Automatic (follow AC and battery)"
+msgstr "Автоматически (по источнику питания)"
+
+msgid "Apply AC profile manually"
+msgstr "Вручную применить профиль сети"
+
+msgid "AC profile"
+msgstr "Профиль сети"
+
+msgid "Apply battery profile manually"
+msgstr "Вручную применить профиль батареи"
+
+msgid "Battery profile"
+msgstr "Профиль батареи"
+
+msgid "Battery care"
+msgstr "Забота о батарее"
+
+msgid "Device power management"
+msgstr "Управление питанием устройств"
+
+msgid "Enable USB autosuspend now"
+msgstr "Включить автосон USB сейчас"
+
+msgid "Enable USB autosuspend"
+msgstr "Включение автосна USB"
+
+msgid "Power off optical drive"
+msgstr "Отключить оптический привод"
+
+msgid "Effective TLP settings"
+msgstr "Действующие настройки TLP"
+
+msgid "Scan TLP hardware"
+msgstr "Проверить оборудование TLP"
+
+#, javascript-format
+msgid "Long life mode (%s)"
+msgstr "Режим долгого срока службы (%s)"
+
+#, javascript-format
+msgid "Conservation mode (%s)"
+msgstr "Режим экономии заряда (%s)"
+
+msgid "Long life mode enabled"
+msgstr "Режим долгого срока службы включён"
+
+msgid "Long life mode disabled"
+msgstr "Режим долгого срока службы выключен"
+
+msgid "Conservation mode enabled"
+msgstr "Режим экономии заряда включён"
+
+msgid "Conservation mode disabled"
+msgstr "Режим экономии заряда выключен"
+
+#, javascript-format
+msgid "Charge thresholds: %d%% to %d%%"
+msgstr "Пороги заряда: от %d%% до %d%%"
+
+#, javascript-format
+msgid "Stop threshold: %d%%"
+msgstr "Верхний порог: %d%%"
+
+msgid "Start"
+msgstr "Старт"
+
+msgid "Stop"
+msgstr "Стоп"
+
+msgid "Apply charge thresholds"
+msgstr "Применить пороги заряда"
+
+msgid "Invalid charge thresholds"
+msgstr "Неверные пороги заряда"
+
+msgid "The start threshold must be lower than the stop threshold"
+msgstr "Нижний порог должен быть меньше верхнего порога"
+
+msgid "Battery care is not available on this hardware"
+msgstr "Забота о батарее недоступна на этом оборудовании"
+
+msgid "Charge to full"
+msgstr "Зарядить полностью"
+
+msgid "Charge once"
+msgstr "Зарядить один раз"
+
+msgid "Discharge battery"
+msgstr "Разрядить батарею"
+
+msgid "Recalibrate battery"
+msgstr "Перекалибровать батарею"
+
+msgid "Authorization was cancelled"
+msgstr "Авторизация отменена"
+
+msgid "TLP action failed"
+msgstr "Действие TLP не выполнено"
+
+msgid "Unknown error"
+msgstr "Неизвестная ошибка"
+
+#, javascript-format
+msgid "%s: done"
+msgstr "%s: готово"
+
+msgid "TLP: done"
+msgstr "TLP: готово"
+
+msgid "General"
+msgstr "Общие"
+
+msgid "Display"
+msgstr "Отображение"
+
+msgid "Show percentage"
+msgstr "Показывать процент"
+
+msgid "Show time remaining"
+msgstr "Показывать оставшееся время"
+
+msgid "Show percentage and time remaining"
+msgstr "Показывать процент и оставшееся время"
+
+msgid "Hide label"
+msgstr "Скрыть подпись"
+
+msgid "Always show all batteries"
+msgstr "Всегда показывать все батареи"
+
+msgid "Show all batteries in the panel, regardless of whether one of them is marked primary."
+msgstr "Показывать все батареи на панели, даже если одна из них отмечена основной."
+
+msgid "Panel icon"
+msgstr "Значок на панели"
+
+msgid "Show percentage on the icon"
+msgstr "Показывать процент на значке"
+
+msgid "Draw the battery percentage as digits over the panel icon. The digits shrink to fit the icon."
+msgstr "Показывать процент заряда цифрами поверх значка на панели. Цифры уменьшаются, чтобы поместиться в значок."
+
+msgid "Icon text color"
+msgstr "Цвет текста на значке"
+
+msgid "Color of the percentage digits drawn over the panel icon."
+msgstr "Цвет цифр процента, нарисованных поверх значка на панели."
+
+msgid "Show TLP profile on the icon"
+msgstr "Показывать профиль TLP на значке"
+
+msgid "Draw the first letter of the active TLP profile in the top-left corner of the panel icon."
+msgstr "Показывать первую букву активного профиля TLP в левом верхнем углу значка на панели."
+
+msgid "Control TLP when available"
+msgstr "Управлять TLP, если он доступен"
+
+msgid "Show TLP controls in the menu when TLP 1.10 or newer is installed. When TLP is missing or older, the applet works as a standard power applet."
+msgstr "Показывать элементы управления TLP в меню, если установлен TLP 1.10 или новее. Если TLP отсутствует или устарел, апплет работает как стандартный апплет питания."
+
+msgid "Battery for charge thresholds"
+msgstr "Батарея для порогов заряда"
+
+msgid "Battery name used by TLP battery care actions, for example BAT0. Leave empty to use the first detected battery."
+msgstr "Имя батареи для действий заботы о батарее TLP, например BAT0. Оставьте пустым, чтобы использовать первую найденную батарею."
+
+msgid "Alternative Energy Manager"
+msgstr "Альтернативный менеджер энергии"
+
+msgid "Power applet for Cinnamon with full power management and TLP control."
+msgstr "Апплет питания для Cinnamon с полным управлением питанием и поддержкой TLP."

@@ -1,0 +1,15 @@
+/* Alternative Energy Manager - theme-aware styles.
+   Menu rows use standard Cinnamon theme classes; only compact layout and
+   neutral translucent helpers are defined here. */
+
+.energia-tlp-info {
+    font-size: 0.9em;
+}
+
+.energia-tlp-effective {
+    font-size: 0.85em;
+}
+
+.energia-tlp-value {
+    font-size: 0.9em;
+}

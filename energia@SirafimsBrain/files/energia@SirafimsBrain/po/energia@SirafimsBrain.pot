@@ -1,0 +1,424 @@
+# ALTERNATIVE ENERGY MANAGER
+# This file is put in the public domain.
+# SirafimsBrain, 2026
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: energia@SirafimsBrain 0.1.0\n"
+"Report-Msgid-Bugs-To: https://github.com/linuxmint/cinnamon-spices-applets/issues\n"
+"POT-Creation-Date: 2027-01-01 20:00+0000\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Charging - %d hour until fully charged"
+msgid_plural "Charging - %d hours until fully charged"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "hour"
+msgid_plural "hours"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "minute"
+msgid_plural "minutes"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Charging - %d minute until fully charged"
+msgid_plural "Charging - %d minutes until fully charged"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Using battery power - %d hour remaining"
+msgid_plural "Using battery power - %d hours remaining"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Using battery power - %d minute remaining"
+msgid_plural "Using battery power - %d minutes remaining"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Battery full"
+msgstr ""
+
+msgid "Battery almost full"
+msgstr ""
+
+msgid "Battery good"
+msgstr ""
+
+msgid "Low battery"
+msgstr ""
+
+msgid "Critically low battery"
+msgstr ""
+
+msgid "Unknown"
+msgstr ""
+
+msgid "AC adapter"
+msgstr ""
+
+msgid "Laptop battery"
+msgstr ""
+
+msgid "UPS"
+msgstr ""
+
+msgid "Monitor"
+msgstr ""
+
+msgid "Mouse"
+msgstr ""
+
+msgid "Keyboard"
+msgstr ""
+
+msgid "PDA"
+msgstr ""
+
+msgid "Cell phone"
+msgstr ""
+
+msgid "Media player"
+msgstr ""
+
+msgid "Tablet"
+msgstr ""
+
+msgid "Computer"
+msgstr ""
+
+msgid "Gaming input"
+msgstr ""
+
+msgid "Pen"
+msgstr ""
+
+msgid "Touchpad"
+msgstr ""
+
+msgid "Modem"
+msgstr ""
+
+msgid "Network"
+msgstr ""
+
+msgid "Headset"
+msgstr ""
+
+msgid "Speakers"
+msgstr ""
+
+msgid "Headphones"
+msgstr ""
+
+msgid "Video"
+msgstr ""
+
+msgid "Audio device"
+msgstr ""
+
+msgid "Remote control"
+msgstr ""
+
+msgid "Printer"
+msgstr ""
+
+msgid "Scanner"
+msgstr ""
+
+msgid "Camera"
+msgstr ""
+
+msgid "Wearable"
+msgstr ""
+
+msgid "Toy"
+msgstr ""
+
+msgid "Bluetooth device"
+msgstr ""
+
+msgid "Power Saver"
+msgstr ""
+
+msgid "Balanced"
+msgstr ""
+
+msgid "Performance"
+msgstr ""
+
+#, javascript-format
+msgid "%s %d%%"
+msgstr ""
+
+msgid "Brightness"
+msgstr ""
+
+msgid "Keyboard backlight"
+msgstr ""
+
+msgid "Power Settings"
+msgstr ""
+
+#, javascript-format
+msgid "%s - TLP: %s (manual)"
+msgstr ""
+
+#, javascript-format
+msgid "%s - TLP: %s"
+msgstr ""
+
+#, javascript-format
+msgid "TLP: %s (manual)"
+msgstr ""
+
+#, javascript-format
+msgid "TLP: %s"
+msgstr ""
+
+msgid "Charging"
+msgstr ""
+
+#, javascript-format
+msgid "Charging - %d %s %d %s until fully charged"
+msgstr ""
+
+msgid "Fully charged"
+msgstr ""
+
+msgid "Using battery power"
+msgstr ""
+
+#, javascript-format
+msgid "Using battery power - %d %s %d %s remaining"
+msgstr ""
+
+msgid "Fully discharged"
+msgstr ""
+
+msgid "Not charging"
+msgstr ""
+
+#, javascript-format
+msgid "%d:%02d"
+msgstr ""
+
+#, javascript-format
+msgid "%d%%"
+msgstr ""
+
+#, javascript-format
+msgid "%d%% (%d:%02d)"
+msgstr ""
+
+#, javascript-format
+msgid "%s (%d%%)"
+msgstr ""
+
+msgid "TLP"
+msgstr ""
+
+msgid "Power profile could not be changed"
+msgstr ""
+
+#, javascript-format
+msgid "TLP %s is too old; version 1.10 or newer is required"
+msgstr ""
+
+#, javascript-format
+msgid "Manual mode: %s"
+msgstr ""
+
+msgid "Manual mode"
+msgstr ""
+
+msgid "Automatic profile switching"
+msgstr ""
+
+#, javascript-format
+msgid "TLP %s: %s - %s"
+msgstr ""
+
+msgid "The TLP profiles daemon (tlp-pd) is not available"
+msgstr ""
+
+msgid "TLP mode"
+msgstr ""
+
+msgid "Automatic (follow AC and battery)"
+msgstr ""
+
+msgid "Apply AC profile manually"
+msgstr ""
+
+msgid "AC profile"
+msgstr ""
+
+msgid "Apply battery profile manually"
+msgstr ""
+
+msgid "Battery profile"
+msgstr ""
+
+msgid "Battery care"
+msgstr ""
+
+msgid "Device power management"
+msgstr ""
+
+msgid "Enable USB autosuspend now"
+msgstr ""
+
+msgid "Enable USB autosuspend"
+msgstr ""
+
+msgid "Power off optical drive"
+msgstr ""
+
+msgid "Effective TLP settings"
+msgstr ""
+
+msgid "Scan TLP hardware"
+msgstr ""
+
+#, javascript-format
+msgid "Long life mode (%s)"
+msgstr ""
+
+#, javascript-format
+msgid "Conservation mode (%s)"
+msgstr ""
+
+msgid "Long life mode enabled"
+msgstr ""
+
+msgid "Long life mode disabled"
+msgstr ""
+
+msgid "Conservation mode enabled"
+msgstr ""
+
+msgid "Conservation mode disabled"
+msgstr ""
+
+#, javascript-format
+msgid "Charge thresholds: %d%% to %d%%"
+msgstr ""
+
+#, javascript-format
+msgid "Stop threshold: %d%%"
+msgstr ""
+
+msgid "Start"
+msgstr ""
+
+msgid "Stop"
+msgstr ""
+
+msgid "Apply charge thresholds"
+msgstr ""
+
+msgid "Invalid charge thresholds"
+msgstr ""
+
+msgid "The start threshold must be lower than the stop threshold"
+msgstr ""
+
+msgid "Battery care is not available on this hardware"
+msgstr ""
+
+msgid "Charge to full"
+msgstr ""
+
+msgid "Charge once"
+msgstr ""
+
+msgid "Discharge battery"
+msgstr ""
+
+msgid "Recalibrate battery"
+msgstr ""
+
+msgid "Authorization was cancelled"
+msgstr ""
+
+msgid "TLP action failed"
+msgstr ""
+
+msgid "Unknown error"
+msgstr ""
+
+#, javascript-format
+msgid "%s: done"
+msgstr ""
+
+msgid "TLP: done"
+msgstr ""
+
+msgid "General"
+msgstr ""
+
+msgid "Display"
+msgstr ""
+
+msgid "Show percentage"
+msgstr ""
+
+msgid "Show time remaining"
+msgstr ""
+
+msgid "Show percentage and time remaining"
+msgstr ""
+
+msgid "Hide label"
+msgstr ""
+
+msgid "Always show all batteries"
+msgstr ""
+
+msgid "Show all batteries in the panel, regardless of whether one of them is marked primary."
+msgstr ""
+
+msgid "Panel icon"
+msgstr ""
+
+msgid "Show percentage on the icon"
+msgstr ""
+
+msgid "Draw the battery percentage as digits over the panel icon. The digits shrink to fit the icon."
+msgstr ""
+
+msgid "Icon text color"
+msgstr ""
+
+msgid "Color of the percentage digits drawn over the panel icon."
+msgstr ""
+
+msgid "Show TLP profile on the icon"
+msgstr ""
+
+msgid "Draw the first letter of the active TLP profile in the top-left corner of the panel icon."
+msgstr ""
+
+msgid "Control TLP when available"
+msgstr ""
+
+msgid "Show TLP controls in the menu when TLP 1.10 or newer is installed. When TLP is missing or older, the applet works as a standard power applet."
+msgstr ""
+
+msgid "Battery for charge thresholds"
+msgstr ""
+
+msgid "Battery name used by TLP battery care actions, for example BAT0. Leave empty to use the first detected battery."
+msgstr ""
+
+msgid "Alternative Energy Manager"
+msgstr ""
+
+msgid "Power applet for Cinnamon with full power management and TLP control."
+msgstr ""
