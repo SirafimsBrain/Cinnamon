@@ -11,7 +11,7 @@ adds TLP 1.10+ control when TLP is available.
 | --- | --- |
 | UUID | `energia@SirafimsBrain` |
 | Display name | Alternative Energy Manager |
-| Version | 0.1.0 |
+| Version | 0.1.1 |
 | Type | Cinnamon applet, `max-instances: 1` |
 | License | GPL-3.0 (`info.json`, `files/<UUID>/LICENSE`) |
 | Target | LMDE 7, Linux Mint Cinnamon 6.6.9, X11 |
@@ -379,6 +379,15 @@ Observed live state:
 
 ## 10. Changes
 
+- 0.1.1 — bugfix pass over the prototype: helper accepts multi-digit
+  battery names (`BAT10`+), NaN guards for slider values and device
+  seconds/percentage, destroyed-applet guards and signal cleanup for the
+  brightness sliders and profile changes, probe cache written only after a
+  successful `tlp-stat` run, live sysfs battery mode preferred over cached
+  probe data, `ThinkPad Battery Status` probe sections parsed, panel
+  icon-size changes refresh the overlay, effective-profile fallback for the
+  icon letter/tooltip, battery-care actions hidden when no battery is
+  present, threshold slider snapped to 5% steps.
 - 0.1.0 — initial development version: standard Cinnamon 6.6 power applet
   functionality on custom SVG icons, optional TLP 1.10+ controls via D-Bus
   profiles and a pkexec/Python helper, icon overlays for percentage and TLP

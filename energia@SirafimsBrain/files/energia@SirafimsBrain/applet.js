@@ -110,6 +110,10 @@ function _cssColor(value, fallback) {
 }
 
 function _clamp(value, min, max) {
+    // PopupSliderMenuItem throws on NaN, so never propagate it.
+    if (typeof value !== "number" || isNaN(value)) {
+        return min;
+    }
     return Math.max(min, Math.min(max, value));
 }
 
@@ -262,6 +266,11 @@ class ThresholdSlider extends PopupMenu.PopupSliderMenuItem {
                 0,
                 100);
             this._percent = rounded;
+            if (sliderValue !== rounded / 100) {
+                this._syncing = true;
+                this.setValue(rounded / 100);
+                this._syncing = false;
+            }
             this._updateLabel();
             if (this._onChanged) {
                 this._onChanged(rounded);
@@ -311,6 +320,9 @@ class BrightnessSlider extends PopupMenu.PopupSliderMenuItem {
         this.tooltip = new Tooltips.Tooltip(this.actor, label);
 
         Interfaces.getDBusProxyAsync(busName, (proxy, error) => {
+            if (this._applet._destroyed) {
+                return;
+            }
             if (error || !proxy) {
                 global.logError("Energia: could not connect to " + busName + ": " +
                     (error && error.message ? error.message : "unavailable"));
@@ -324,7 +336,7 @@ class BrightnessSlider extends PopupMenu.PopupSliderMenuItem {
     }
 
     _dbusAcquired(percentage, error) {
-        if (error || !this._proxy) {
+        if (this._applet._destroyed || error || !this._proxy) {
             return;
         }
         try {
@@ -351,10 +363,10 @@ class BrightnessSlider extends PopupMenu.PopupSliderMenuItem {
         });
         this.actor.show();
 
-        this._proxy.connectSignal("Changed", () => {
+        this._changedSignalId = this._proxy.connectSignal("Changed", () => {
             this._getBrightness();
         });
-        this._applet.menu.connect("open-state-changed", (menu, open) => {
+        this._menuOpenSignalId = this._applet.menu.connect("open-state-changed", (menu, open) => {
             if (open) {
                 this._getBrightnessForcedUpdate();
             }
@@ -396,7 +408,7 @@ class BrightnessSlider extends PopupMenu.PopupSliderMenuItem {
             return;
         }
         this._proxy.GetPercentageRemote((percentage, error) => {
-            if (error) {
+            if (this._applet._destroyed || error) {
                 return;
             }
             this._updateBrightnessLabel(percentage);
@@ -409,7 +421,7 @@ class BrightnessSlider extends PopupMenu.PopupSliderMenuItem {
             return;
         }
         this._proxy.SetPercentageRemote(value, (percentage, error) => {
-            if (!error) {
+            if (!error && !this._applet._destroyed) {
                 this._updateBrightnessLabel(percentage);
             }
         });
@@ -423,6 +435,25 @@ class BrightnessSlider extends PopupMenu.PopupSliderMenuItem {
         this.tooltip.set_text(this._tooltipText);
         if (this._dragging) {
             this.tooltip.show();
+        }
+    }
+
+    cleanup() {
+        if (this._proxy && this._changedSignalId) {
+            try {
+                this._proxy.disconnectSignal(this._changedSignalId);
+            } catch (e) {
+                // proxy is gone
+            }
+            this._changedSignalId = 0;
+        }
+        if (this._menuOpenSignalId) {
+            try {
+                this._applet.menu.disconnect(this._menuOpenSignalId);
+            } catch (e) {
+                // menu is gone
+            }
+            this._menuOpenSignalId = 0;
         }
     }
 
@@ -457,7 +488,7 @@ class DeviceItem extends PopupMenu.PopupBaseMenuItem {
             const alias = aliases[i];
             try {
                 const parts = alias.split(":=");
-                if (parts[0] == device_id) {
+                if (parts[0] == device_id && parts[1]) {
                     description = parts[1];
                 }
             } catch (e) {
@@ -650,6 +681,21 @@ class EnergiaApplet extends Applet.TextIconApplet {
         this._iconProfileLabel.hide();
     }
 
+    _effectiveProfileId() {
+        if (this._activeProfile) {
+            return this._activeProfile;
+        }
+        if (this._tlpState) {
+            if (this._tlpState.manualMode && this._tlpState.manualMode.profile) {
+                return this._tlpState.manualMode.profile;
+            }
+            if (this._tlpState.lastProfile) {
+                return this._tlpState.lastProfile;
+            }
+        }
+        return null;
+    }
+
     _updateIconOverlay() {
         if (!this._iconStack || !this._iconPercentLabel || !this._iconProfileLabel) {
             return;
@@ -689,7 +735,7 @@ class EnergiaApplet extends Applet.TextIconApplet {
             this._iconPercentLabel.hide();
         }
 
-        const profileId = this._tlpEnabled ? this._activeProfile : null;
+        const profileId = this._tlpEnabled ? this._effectiveProfileId() : null;
         const letter = profileId ? _profileLetter(profileId) : "";
         if (this.showTlpProfile && letter) {
             const fontSize = Math.max(MIN_ICON_FONT_SIZE, Math.round(size * 0.42));
@@ -714,9 +760,9 @@ class EnergiaApplet extends Applet.TextIconApplet {
         if (this._panelIconName === name && this._applet_icon.gicon) {
             return;
         }
-        this._panelIconName = name;
         const gicon = this._iconGicon(name);
         if (gicon) {
+            this._panelIconName = name;
             this._applet_icon.gicon = gicon;
         }
         this._applet_icon.set_style_class_name("system-status-icon");
@@ -841,8 +887,9 @@ class EnergiaApplet extends Applet.TextIconApplet {
 
     _applyTooltip() {
         let text = this._baseTooltip || "";
-        if (this._tlpEnabled && this._activeProfile) {
-            const name = _profileName(this._activeProfile);
+        const effectiveProfile = this._tlpEnabled ? this._effectiveProfileId() : null;
+        if (effectiveProfile) {
+            const name = _profileName(effectiveProfile);
             const manual = this._tlpState && this._tlpState.manualMode;
             if (text) {
                 text = manual ? _("%s - TLP: %s (manual)").format(text, name)
@@ -935,7 +982,8 @@ class EnergiaApplet extends Applet.TextIconApplet {
     _getDeviceStatus(device) {
         let status = "";
         const [device_id, vendor, model, device_kind, icon, percentage, state, battery_level, seconds] = device;
-        const time = Math.round(seconds / 60);
+        const safeSeconds = (typeof seconds === "number" && !isNaN(seconds)) ? seconds : 0;
+        const time = Math.round(safeSeconds / 60);
         const minutes = time % 60;
         const hours = Math.floor(time / 60);
 
@@ -1002,18 +1050,20 @@ class EnergiaApplet extends Applet.TextIconApplet {
             Math.round(percentage) : null;
 
         let labelText = "";
-        const time = Math.round(seconds / 60);
+        const safeSeconds = (typeof seconds === "number" && !isNaN(seconds)) ? seconds : 0;
+        const safePercentage = this._panelPercentage !== null ? this._panelPercentage : 0;
+        const time = Math.round(safeSeconds / 60);
         const minutes = time % 60;
         const hours = Math.floor(time / 60);
         if (this.labelinfo === "nothing") {
             labelText = "";
-        } else if (this.labelinfo === "time" && seconds != 0) {
+        } else if (this.labelinfo === "time" && safeSeconds != 0) {
             labelText = _("%d:%02d").format(hours, minutes);
         } else if (this.labelinfo === "percentage" ||
-                   (this.labelinfo === "percentage_time" && seconds == 0)) {
-            labelText = _("%d%%").format(Math.round(percentage));
+                   (this.labelinfo === "percentage_time" && safeSeconds == 0)) {
+            labelText = _("%d%%").format(safePercentage);
         } else if (this.labelinfo === "percentage_time") {
-            labelText = _("%d%% (%d:%02d)").format(Math.round(percentage), hours, minutes);
+            labelText = _("%d%% (%d:%02d)").format(safePercentage, hours, minutes);
         }
         this.set_applet_label(labelText);
         this._setPanelIcon(this._batteryIconForState(percentage, state));
@@ -1131,17 +1181,20 @@ class EnergiaApplet extends Applet.TextIconApplet {
             for (let i = 0; i < precise.length; i++) {
                 const device = precise[i];
                 const [device_id, vendor, model, kind, icon, percentage, state, level, seconds] = device;
-                const time = Math.round(seconds / 60);
+                const safeSeconds = (typeof seconds === "number" && !isNaN(seconds)) ? seconds : 0;
+                const safePercentage =
+                    (typeof percentage === "number" && !isNaN(percentage)) ? Math.round(percentage) : 0;
+                const time = Math.round(safeSeconds / 60);
                 const minutes = time % 60;
                 const hours = Math.floor(time / 60);
                 let part = "";
-                if (this.labelinfo === "time" && seconds != 0) {
+                if (this.labelinfo === "time" && safeSeconds != 0) {
                     part = _("%d:%02d").format(hours, minutes);
                 } else if (this.labelinfo === "percentage" ||
-                           (this.labelinfo === "percentage_time" && seconds == 0)) {
-                    part = _("%d%%").format(Math.round(percentage));
+                           (this.labelinfo === "percentage_time" && safeSeconds == 0)) {
+                    part = _("%d%%").format(safePercentage);
                 } else if (this.labelinfo === "percentage_time") {
-                    part = _("%d%% (%d:%02d)").format(Math.round(percentage), hours, minutes);
+                    part = _("%d%% (%d:%02d)").format(safePercentage, hours, minutes);
                 }
                 if (part) {
                     const prefix = precise.length > 1 ? i + ": " : "";
@@ -1169,6 +1222,10 @@ class EnergiaApplet extends Applet.TextIconApplet {
         }
         this._updateIconOverlay();
         this._applyTooltip();
+    }
+
+    on_panel_icon_size_changed(size) {
+        this._updateIconOverlay();
     }
 
     on_panel_height_changed() {
@@ -1338,6 +1395,9 @@ class EnergiaApplet extends Applet.TextIconApplet {
             null,
             (proxy, res) => {
                 this._profilesBusy = false;
+                if (this._destroyed) {
+                    return;
+                }
                 try {
                     proxy.call_finish(res);
                 } catch (e) {
@@ -1390,6 +1450,7 @@ class EnergiaApplet extends Applet.TextIconApplet {
             return;
         }
         if (this.useTlp === false) {
+            this._tlpDetectGen++;
             this._tlpEnabled = false;
             this._tlpTooOld = false;
             this._tlpSection.removeAll();
@@ -1462,13 +1523,15 @@ class EnergiaApplet extends Applet.TextIconApplet {
         const liveBattery = state.battery;
         const config = state.config || {};
 
-        let mode = probeCare && probeCare.mode && probeCare.mode !== "none" ?
-            probeCare.mode : null;
-        if (!mode && liveBattery && liveBattery.mode) {
+        let mode = null;
+        if (liveBattery && liveBattery.mode) {
             mode = liveBattery.mode;
         }
         if (!mode && probeBattery && probeBattery.mode) {
             mode = probeBattery.mode;
+        }
+        if (!mode && probeCare && probeCare.mode && probeCare.mode !== "none") {
+            mode = probeCare.mode;
         }
         if (!mode) {
             mode = "none";
@@ -1522,6 +1585,7 @@ class EnergiaApplet extends Applet.TextIconApplet {
             stop: stop !== null ? _clamp(stop, 0, 100) : 95,
             supportsStart: supportsStart,
             supportsStop: supportsStop,
+            hasBattery: !!liveBattery,
         };
     }
 
@@ -1556,6 +1620,7 @@ class EnergiaApplet extends Applet.TextIconApplet {
             stop: 95,
             supportsStart: false,
             supportsStop: false,
+            hasBattery: !!state.battery,
         };
         const config = state.config || {};
         const version = this._tlpInfo && this._tlpInfo.version ? this._tlpInfo.version : "?";
@@ -1713,27 +1778,29 @@ class EnergiaApplet extends Applet.TextIconApplet {
             careMenu.menu.addMenuItem(infoRow);
         }
 
-        careMenu.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-        careMenu.menu.addMenuItem(this._makeActionItem(
-            _("Charge to full"),
-            "energia-battery-charging-100.svg",
-            false,
-            () => this._runTlpAction("fullcharge", [batteryName], _("Charge to full"))));
-        careMenu.menu.addMenuItem(this._makeActionItem(
-            _("Charge once"),
-            "energia-battery-charging-050.svg",
-            false,
-            () => this._runTlpAction("chargeonce", [batteryName], _("Charge once"))));
-        careMenu.menu.addMenuItem(this._makeActionItem(
-            _("Discharge battery"),
-            "energia-battery-000.svg",
-            false,
-            () => this._runTlpAction("discharge", [batteryName], _("Discharge battery"))));
-        careMenu.menu.addMenuItem(this._makeActionItem(
-            _("Recalibrate battery"),
-            "energia-refresh.svg",
-            false,
-            () => this._runTlpAction("recalibrate", [batteryName], _("Recalibrate battery"))));
+        if (care.hasBattery) {
+            careMenu.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+            careMenu.menu.addMenuItem(this._makeActionItem(
+                _("Charge to full"),
+                "energia-battery-charging-100.svg",
+                false,
+                () => this._runTlpAction("fullcharge", [batteryName], _("Charge to full"))));
+            careMenu.menu.addMenuItem(this._makeActionItem(
+                _("Charge once"),
+                "energia-battery-charging-050.svg",
+                false,
+                () => this._runTlpAction("chargeonce", [batteryName], _("Charge once"))));
+            careMenu.menu.addMenuItem(this._makeActionItem(
+                _("Discharge battery"),
+                "energia-battery-000.svg",
+                false,
+                () => this._runTlpAction("discharge", [batteryName], _("Discharge battery"))));
+            careMenu.menu.addMenuItem(this._makeActionItem(
+                _("Recalibrate battery"),
+                "energia-refresh.svg",
+                false,
+                () => this._runTlpAction("recalibrate", [batteryName], _("Recalibrate battery"))));
+        }
     }
 
     _runTlpAction(action, args, label) {
@@ -1760,7 +1827,7 @@ class EnergiaApplet extends Applet.TextIconApplet {
                 return;
             }
 
-            if (payload.probe) {
+            if (payload.probe && payload.probe.stat_exit === 0) {
                 try {
                     this._tlpProbe = Tlp.parseProbe(
                         payload.probe.stat_system,
@@ -1794,6 +1861,12 @@ class EnergiaApplet extends Applet.TextIconApplet {
 
     on_applet_removed_from_panel() {
         this._destroyed = true;
+        if (this._brightness) {
+            this._brightness.cleanup();
+        }
+        if (this._keyboard) {
+            this._keyboard.cleanup();
+        }
         Main.systrayManager.unregisterTrayIconReplacement(this._metadata.uuid);
 
         if (this._csdPowerWatchId) {

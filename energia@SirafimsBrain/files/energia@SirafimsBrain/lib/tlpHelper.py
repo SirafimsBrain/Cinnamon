@@ -23,7 +23,7 @@ import sys
 TLP = "/usr/sbin/tlp"
 TLP_STAT = "/usr/bin/tlp-stat"
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
-BATTERY_RE = re.compile(r"^BAT[0-9]$")
+BATTERY_RE = re.compile(r"^BAT[0-9]+$")
 THRESHOLD_RE = re.compile(r"^[0-9]{1,3}$")
 
 NO_ARG_ACTIONS = {"probe", "start", "ac", "bat", "usb", "bayoff"}

@@ -109,8 +109,6 @@ var detect = function(appPath, callback) {
         callback(result);
         return;
     }
-    result.installed = true;
-
     let proc;
     try {
         proc = Gio.Subprocess.new(
@@ -142,6 +140,7 @@ var detect = function(appPath, callback) {
             return;
         }
         result.version = match[1];
+        result.installed = true;
         result.supported = compareVersions(result.version, "1.10.0") >= 0;
         if (!result.supported) {
             result.reason = "old-version";
@@ -493,7 +492,7 @@ var parseProbe = function(statSystem, statBattery) {
     }
 
     const rangeLines = [];
-    const beforeBatteries = batteryText.split(/\+\+\+\s+Battery Status:/)[0];
+    const beforeBatteries = batteryText.split(/\++.*Battery Status:/)[0];
     const rangeSource = beforeBatteries.split("\n");
     for (let i = 0; i < rangeSource.length; i++) {
         const line = rangeSource[i].trim();
@@ -504,7 +503,7 @@ var parseProbe = function(statSystem, statBattery) {
     batteryCare.ranges = rangeLines;
     const rangeText = rangeLines.join("\n");
 
-    const sections = batteryText.split(/^\+\+\+\s+Battery Status:\s*/m);
+    const sections = batteryText.split(/^\++.*Battery Status:\s*/m);
     for (let i = 1; i < sections.length; i++) {
         const section = sections[i];
         const firstLine = section.split("\n")[0].trim();
